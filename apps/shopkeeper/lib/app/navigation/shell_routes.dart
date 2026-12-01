@@ -16,8 +16,19 @@ ShellRoute buildAppShellRoute(
       for (final destination in appDestinations.skip(1))
         GoRoute(
           path: destination.path,
-          builder: (context, state) =>
-              ModulePlaceholder(title: destination.label),
+          builder: (context, state) {
+            if (destination.path == '/settings') {
+              return Center(
+                child: FilledButton.icon(
+                  onPressed: () => context.go('/license-renewal'),
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: const Text('License Renew Karein'),
+                ),
+              );
+            }
+
+            return ModulePlaceholder(title: destination.label);
+          },
         ),
     ],
   );

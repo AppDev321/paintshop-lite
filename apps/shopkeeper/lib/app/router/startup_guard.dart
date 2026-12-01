@@ -5,13 +5,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/activation/data/activation_provider.dart';
-import '../../features/activation/presentation/screens/activation_screen.dart';
-import '../../features/subscription/data/subscription_access_provider.dart';
-
-import '../startup/startup_screen.dart';
 import '../../features/activation/data/shop_setup_service.dart';
+import '../../features/activation/presentation/screens/activation_screen.dart';
 import '../../features/activation/presentation/screens/initial_shop_setup_screen.dart';
+import '../../features/subscription/data/subscription_access_provider.dart';
+import '../../features/subscription/presentation/screens/offline_license_import_screen.dart';
 import '../../features/workers/presentation/screens/worker_selection_screen.dart';
+import '../startup/startup_screen.dart';
 
 class StartupGuard {
   StartupGuard(this._ref);
@@ -24,6 +24,7 @@ class StartupGuard {
   static const activationPath = '/activate';
   static const setupPath = '/initial-setup';
   static const restrictedPath = '/license-restricted';
+  static const renewalPath = '/license-renewal';
 
   FutureOr<String?> redirect(BuildContext context, GoRouterState state) {
     if (state.uri.path == startupPath) return null;
@@ -40,6 +41,9 @@ class StartupGuard {
       if (details == null) {
         target = activationPath;
       } else {
+        if (state.uri.path == renewalPath) {
+          return null;
+        }
         final access = await _ref
             .read(subscriptionAccessProvider)
             .check(shopId: details.shopId, deviceId: details.deviceId);
@@ -117,12 +121,11 @@ class StartupGuard {
     ),
     GoRoute(
       path: restrictedPath,
-      builder: (context, state) => const _StartupMessage(
-        icon: Icons.lock_outline,
-        title: 'License check karein',
-        message: 'License, device storage ya date aur time check karein. Zaroorat par admin se rabta karein.',
-        retry: true,
-      ),
+      builder: (context, state) => const OfflineLicenseImportScreen(),
+    ),
+    GoRoute(
+      path: renewalPath,
+      builder: (context, state) => const OfflineLicenseImportScreen(),
     ),
   ];
 }
@@ -184,6 +187,7 @@ class _StartupMessage extends StatelessWidget {
 
 class _StartupLoader extends StatefulWidget {
   const _StartupLoader({required this.guard, required this.routerState});
+
   final StartupGuard guard;
   final GoRouterState routerState;
 
