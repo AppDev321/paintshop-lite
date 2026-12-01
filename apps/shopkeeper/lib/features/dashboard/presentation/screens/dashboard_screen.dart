@@ -6,12 +6,8 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Paint Shop'),
-      ),
-      body: const Center(
-        child: Text('Khush Aamdeed'),
-      ),
+      appBar: AppBar(title: const Text('Paint Shop')),
+      body: const Center(child: Text('Khush Aamdeed')),
     );
   }
 }
