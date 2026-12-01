@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,24 +7,33 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/activation/data/activation_provider.dart';
 import '../../features/activation/presentation/screens/activation_screen.dart';
 import '../../features/subscription/data/subscription_access_provider.dart';
-import '../../features/subscription/domain/shop_license.dart';
-import '../startup/startup_screen.dart';
 
+import '../startup/startup_screen.dart';
+import '../../features/activation/data/shop_setup_service.dart';
+import '../../features/activation/presentation/screens/initial_shop_setup_screen.dart';
+import '../../features/workers/presentation/screens/worker_selection_screen.dart';
 
 class StartupGuard {
   StartupGuard(this._ref);
 
   final Ref _ref;
 
+  static const startupPath = '/startup';
+  static const workerPath = '/select-worker';
+  static const restorePath = '/restore-required';
   static const activationPath = '/activate';
   static const setupPath = '/initial-setup';
   static const restrictedPath = '/license-restricted';
-  static const startupPath = '/startup';
+
+  FutureOr<String?> redirect(BuildContext context, GoRouterState state) {
+    if (state.uri.path == startupPath) return null;
+    return resolveDestination(context, state);
+  }
 
   Future<String?> resolveDestination(
-      BuildContext context,
-      GoRouterState state,
-      ) async {
+    BuildContext context,
+    GoRouterState state,
+  ) async {
     String target;
     try {
       final details = await _ref.read(activationStorageProvider).read();
@@ -32,12 +43,32 @@ class StartupGuard {
         final access = await _ref
             .read(subscriptionAccessProvider)
             .check(shopId: details.shopId, deviceId: details.deviceId);
-        target = switch (access.status) {
-          LicenseStatus.valid || LicenseStatus.gracePeriod => setupPath,
-          LicenseStatus.expired ||
-          LicenseStatus.invalid ||
-          LicenseStatus.clockRollback => restrictedPath,
-        };
+        if (!access.canWrite) {
+          target = restrictedPath;
+        } else {
+          final setup = await _ref.read(shopSetupProvider).state(details);
+          switch (setup) {
+            case ShopSetupState.needsSetup:
+              target = setupPath;
+              break;
+            case ShopSetupState.needsRestore:
+              target = restorePath;
+              break;
+            case ShopSetupState.needsWorker:
+              target = workerPath;
+              break;
+            case ShopSetupState.ready:
+              if (state.uri.path == workerPath) return null;
+              final entryPaths = [
+                startupPath,
+                activationPath,
+                setupPath,
+                restrictedPath,
+                restorePath,
+              ];
+              return entryPaths.contains(state.uri.path) ? '/' : null;
+          }
+        }
       }
     } catch (_) {
       target = restrictedPath;
@@ -45,24 +76,11 @@ class StartupGuard {
     return state.uri.path == target ? null : target;
   }
 
-  Future<String?> redirect(
-      BuildContext context,
-      GoRouterState state,
-      ) async {
-    if (state.uri.path == startupPath) {
-      return null;
-    }
-
-    return resolveDestination(context, state);
-  }
-
   List<RouteBase> get routes => [
     GoRoute(
       path: startupPath,
-      builder: (context, state) => _StartupLoader(
-        guard: this,
-        routerState: state,
-      ),
+      builder: (context, state) =>
+          _StartupLoader(guard: this, routerState: state),
     ),
     GoRoute(
       path: activationPath,
@@ -74,10 +92,27 @@ class StartupGuard {
     ),
     GoRoute(
       path: setupPath,
+      builder: (context, state) => InitialShopSetupScreen(
+        onCompleted: () {
+          if (context.mounted) context.go(workerPath);
+        },
+      ),
+    ),
+    GoRoute(
+      path: workerPath,
+      builder: (context, state) => WorkerSelectionScreen(
+        onSelected: () {
+          if (context.mounted) context.go('/');
+        },
+      ),
+    ),
+    GoRoute(
+      path: restorePath,
       builder: (context, state) => const _StartupMessage(
-        icon: Icons.check_circle_outline,
-        title: 'Device activate ho gayi',
-        message: 'Shop setup aglay marhalay mein mukammal hoga.',
+        icon: Icons.sync_problem,
+        title: 'Shop data restore karein',
+        message: 'Is device ke liye existing shop data restore ya sync karna zaroori hai. Admin se rabta karein.',
+        retry: true,
       ),
     ),
     GoRoute(
@@ -133,7 +168,7 @@ class _StartupMessage extends StatelessWidget {
                   if (retry) ...[
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: () => context.go('/'),
+                      onPressed: () => context.go(StartupGuard.startupPath),
                       child: const Text('Dobara check karein'),
                     ),
                   ],
@@ -148,28 +183,20 @@ class _StartupMessage extends StatelessWidget {
 }
 
 class _StartupLoader extends StatefulWidget {
-  const _StartupLoader({
-    required this.guard,
-    required this.routerState,
-  });
-
+  const _StartupLoader({required this.guard, required this.routerState});
   final StartupGuard guard;
   final GoRouterState routerState;
 
   @override
-  State<_StartupLoader> createState() =>
-      _StartupLoaderState();
+  State<_StartupLoader> createState() => _StartupLoaderState();
 }
 
 class _StartupLoaderState extends State<_StartupLoader> {
   @override
   void initState() {
     super.initState();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _initialize();
-      }
+      if (mounted) _initialize();
     });
   }
 
@@ -178,16 +205,10 @@ class _StartupLoaderState extends State<_StartupLoader> {
       context,
       widget.routerState,
     );
-
     if (!mounted) return;
-
-    context.go(
-      destination ?? StartupGuard.restrictedPath,
-    );
+    context.go(destination ?? StartupGuard.restrictedPath);
   }
 
   @override
-  Widget build(BuildContext context) {
-    return const StartupScreen();
-  }
+  Widget build(BuildContext context) => const StartupScreen();
 }

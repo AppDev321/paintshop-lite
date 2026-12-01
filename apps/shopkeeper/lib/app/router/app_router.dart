@@ -13,9 +13,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: guard.redirect,
     routes: [
       ...guard.routes,
-      buildAppShellRoute(
-            (context, state) => const DashboardScreen(),
-      ),
+      buildAppShellRoute((context, state) => const DashboardScreen()),
     ],
   );
 
