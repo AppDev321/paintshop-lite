@@ -53,7 +53,7 @@ class _OfflineLicenseImportScreenState
         throw const FormatException('License file ka size durust nahi hai.');
       }
       final bytes = <int>[];
-      await for (final chunk in file.openRead(0, _maxFileSize + 1)) {
+      await for (final chunk in file.openRead(0, length)) {
         if (bytes.length + chunk.length > _maxFileSize) {
           throw const FormatException('License file bohat bari hai.');
         }
@@ -95,10 +95,7 @@ class _OfflineLicenseImportScreenState
       }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error =
-              'License file nahi parhi ja saki. Dobara koshish karein.',
-        );
+        setState(() => _error = 'License file nahi parhi ja saki. Dobara koshish karein.');
       }
     } finally {
       if (mounted) {
@@ -121,50 +118,31 @@ class _OfflineLicenseImportScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.verified_user_outlined,
-                    size: 48,
-                    color: theme.colorScheme.primary,
-                  ),
+                  Icon(Icons.verified_user_outlined,
+                    size: 48, color: theme.colorScheme.primary),
                   const SizedBox(height: 16),
-                  Text(
-                    'Offline License Import',
+                  Text('Offline License Import',
                     style: theme.textTheme.headlineSmall,
-                    textAlign: TextAlign.center,
-                  ),
+                    textAlign: TextAlign.center),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Admin se mili .license file select karein. Internet ki zaroorat nahi hai.',
-                    textAlign: TextAlign.center,
-                  ),
+                  const Text('Admin se mili .license file select karein. Internet ki zaroorat nahi hai.',
+                    textAlign: TextAlign.center),
                   const SizedBox(height: 24),
                   if (_error != null) ...[
-                    Text(
-                      _error!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
+                    Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
                     const SizedBox(height: 12),
                   ],
                   FilledButton.icon(
                     onPressed: _busy ? null : _importLicense,
                     icon: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const SizedBox(width: 18, height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.upload_file),
-                    label: Text(
-                      _busy
-                          ? 'License check ho raha hai...'
-                          : 'License File Select Karein',
-                    ),
+                    label: Text(_busy ? 'License check ho raha hai...' : 'License File Select Karein'),
                   ),
                   const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: _busy ? null : () => context.go('/startup'),
-                    child: const Text('Wapas Jayein'),
-                  ),
+                  TextButton(onPressed: _busy ? null : () => context.go('/startup'),
+                    child: const Text('Wapas Jayein')),
                 ],
               ),
             ),

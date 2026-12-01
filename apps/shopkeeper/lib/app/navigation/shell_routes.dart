@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
-
+import '../../features/subscription/presentation/screens/subscription_screen.dart';
 ShellRoute buildAppShellRoute(
   Widget Function(BuildContext, GoRouterState) homeBuilder,
 ) {
@@ -18,16 +18,12 @@ ShellRoute buildAppShellRoute(
           path: destination.path,
           builder: (context, state) {
             if (destination.path == '/settings') {
-              return Center(
-                child: FilledButton.icon(
-                  onPressed: () => context.go('/license-renewal'),
-                  icon: const Icon(Icons.verified_user_outlined),
-                  label: const Text('License Renew Karein'),
-                ),
-              );
+              return const SubscriptionScreen();
             }
 
-            return ModulePlaceholder(title: destination.label);
+            return ModulePlaceholder(
+              title: destination.label,
+            );
           },
         ),
     ],
