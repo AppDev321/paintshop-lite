@@ -3,7 +3,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_amount_row.dart';
 import '../../../core/widgets/app_states.dart';
 import '../data/reports_repository.dart';

@@ -362,7 +362,10 @@ class ReportsRepository {
       '''SELECT a.id,a.name,
            (SELECT c.actual_amount FROM daily_closings c
              WHERE c.shop_id=a.shop_id AND c.account_id=a.id
-               AND c.business_date=date(?,'-1 day')) AS previous_closing
+               AND c.business_date=date(?,'-1 day')) AS previous_closing,
+           CASE WHEN EXISTS (SELECT 1 FROM daily_closings c
+             WHERE c.shop_id=a.shop_id AND c.account_id=a.id
+               AND c.business_date=date(?,'-1 day')) THEN 1 ELSE 0 END AS has_previous_closing
          FROM accounts a
          LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
          WHERE a.shop_id=? AND a.is_active=1
@@ -372,12 +375,13 @@ class ReportsRepository {
              WHERE o.shop_id=a.shop_id AND o.account_id=a.id
                AND o.business_date=?)
          ORDER BY a.name COLLATE NOCASE''',
-      [date, details.shopId, date],
+      [date, date, details.shopId, date],
     );
     return rows.map((r) => {
       'id': r.read<String>('id'),
       'name': r.read<String>('name'),
       'previous': r.readNullable<int>('previous_closing') ?? 0,
+      'hasPrevious': r.read<int>('has_previous_closing') == 1,
     }).toList();
   }
 

@@ -118,7 +118,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         builder: (_) => _BalanceForm(
           accounts: accounts.map((account) => {
             ...account,
-            'name': (account['previous'] as int? ?? 0) > 0
+            'name': account['hasPrevious'] == true
                 ? '${account['name']} · Kal closing: Rs. ${Money.format(account['previous'] as int)}'
                 : account['name']!,
             'initial': '0',
@@ -268,6 +268,13 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           pw.Text('Worker-held Business Funds (separate from shop cash)', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
           ...report.workers.map((w) => _pdfRow(w.name, w.balance)),
         ],
+        if (report.corrections.isNotEmpty) ...[
+          pw.SizedBox(height: 14),
+          pw.Text('Corrections & Adjustments', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+          ...report.corrections.map((c) => pw.Text('${c.date} · ${c.action} · ${c.entity} · ${c.worker}')),
+        ],
+        if (report.sync.incomplete)
+          pw.Text('SYNC WARNING: ${report.sync.pending} pending, ${report.sync.failed} failed, ${report.sync.conflicts} conflicts.', style: const pw.TextStyle(fontSize: 9)),
         pw.SizedBox(height: 14),
         pw.Text('Sales, recoveries, advances and actual receipts are separate figures. Transfers are not income or expenses.',
           style: const pw.TextStyle(fontSize: 9)),
