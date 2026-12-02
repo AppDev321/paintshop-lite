@@ -1064,10 +1064,16 @@ class BillingRepository {
   Future<void> correctBill(String id, BillCorrection input) async {
     final d = await _setup.details();
     await _guard.requireWrite(shopId: d.shopId);
-    if (input.lines.isEmpty || input.lines.length > 500 ||
-        input.lines.any((l) => l.quantity <= 0 || l.rate <= 0 ||
-          l.quantity > 999999999 || l.rate > 99999999999 ||
-          l.quantity > 9223372036854775307 ~/ l.rate)) {
+    if (input.lines.isEmpty ||
+        input.lines.length > 500 ||
+        input.lines.any(
+          (l) =>
+              l.quantity <= 0 ||
+              l.rate <= 0 ||
+              l.quantity > 999999999 ||
+              l.rate > 99999999999 ||
+              l.quantity > 9223372036854775307 ~/ l.rate,
+        )) {
       throw const FormatException('Quantity aur rate check karein.');
     }
     var subtotal = 0;
@@ -1078,7 +1084,10 @@ class BillingRepository {
       }
     }
     final total = subtotal - input.discount;
-    if (input.discount < 0 || total <= 0 || input.paid < 0 || input.paid > total) {
+    if (input.discount < 0 ||
+        total <= 0 ||
+        input.paid < 0 ||
+        input.paid > total) {
       throw const FormatException('Bill aur payment ki raqam check karein.');
     }
     await _db.transaction(() async {
@@ -1086,9 +1095,10 @@ class BillingRepository {
       final now = DateTime.now().toUtc().toIso8601String();
       final bills = await _query(
         "SELECT * FROM bills WHERE shop_id=? AND id=? AND status='confirmed'",
-        [d.shopId,id],
+        [d.shopId, id],
       );
-      if (bills.length != 1 || bills.single.read<int>('version') != input.version) {
+      if (bills.length != 1 ||
+          bills.single.read<int>('version') != input.version) {
         throw StateError('Bill dobara open karein.');
       }
       final bill = bills.single;
@@ -1100,7 +1110,7 @@ class BillingRepository {
       }
       final purchases = await _query(
         'SELECT * FROM bill_purchases WHERE shop_id=? AND bill_id=?',
-        [d.shopId,id],
+        [d.shopId, id],
       );
       final linked = await _query(
         '''SELECT 1 FROM returns WHERE shop_id=? AND (bill_id=? OR exchange_bill_id=?)
@@ -1110,35 +1120,46 @@ class BillingRepository {
            UNION ALL SELECT 1 FROM painter_commissions c JOIN bill_painters p
            ON p.shop_id=c.shop_id AND p.id=c.bill_painter_id
            WHERE p.shop_id=? AND p.bill_id=? LIMIT 1''',
-        [d.shopId,id,id,d.shopId,id,d.shopId,id],
+        [d.shopId, id, id, d.shopId, id, d.shopId, id],
       );
       if (purchases.length != 1 || linked.isNotEmpty) {
-        throw StateError('Is bill mein commission, return ya recovery hai. Filhal correction available nahi.');
+        throw StateError(
+          'Is bill mein commission, return ya recovery hai. Filhal correction available nahi.',
+        );
       }
       final purchase = purchases.single;
       final purchaseId = purchase.read<String>('id');
       final payments = await _query(
         "SELECT * FROM bill_payments WHERE shop_id=? AND bill_id=? AND status<>'cancelled'",
-        [d.shopId,id],
+        [d.shopId, id],
       );
-      if (payments.length > 1 || payments.any((p)=>p.read<String>('status')!='confirmed')) {
-        throw StateError('Split ya pending payment wale bill ki correction filhal available nahi.');
+      if (payments.length > 1 ||
+          payments.any((p) => p.read<String>('status') != 'confirmed')) {
+        throw StateError(
+          'Split ya pending payment wale bill ki correction filhal available nahi.',
+        );
       }
-      final oldPaid = payments.isEmpty ? 0 : payments.single.read<int>('amount');
+      final oldPaid = payments.isEmpty
+          ? 0
+          : payments.single.read<int>('amount');
       if (input.paid != oldPaid) {
-        throw StateError('Wasool raqam change nahi kar sakte. Payment correction Khata mein hogi.');
+        throw StateError(
+          'Wasool raqam change nahi kar sakte. Payment correction Khata mein hogi.',
+        );
       }
       final oldItems = await _query(
         'SELECT * FROM bill_items WHERE shop_id=? AND purchase_id=? ORDER BY sort_order,id',
-        [d.shopId,purchaseId],
+        [d.shopId, purchaseId],
       );
       final oldTotal = purchase.read<int>('total_amount');
       // Preserve actual receipts. Only sale value is corrected.
       if (customer == null && total != oldPaid) {
-        throw StateError('Cash bill ka total wasool raqam ke barabar hona chahiye.');
+        throw StateError(
+          'Cash bill ka total wasool raqam ke barabar hona chahiye.',
+        );
       }
       final op = _uuid.v4();
-      final postings = <Map<String,Object?>>[];
+      final postings = <Map<String, Object?>>[];
       if (total != oldTotal) {
         final originals = await _query(
           '''SELECT t.id FROM financial_transactions t
@@ -1146,7 +1167,7 @@ class BillingRepository {
              AND t.reversal_of_id IS NULL AND NOT EXISTS (
                SELECT 1 FROM financial_transactions r
                WHERE r.shop_id=t.shop_id AND r.reversal_of_id=t.id)''',
-          [d.shopId,id],
+          [d.shopId, id],
         );
         if (originals.length != 1 || customer == null) {
           throw StateError('Sale ki ledger entry check karein.');
@@ -1154,47 +1175,141 @@ class BillingRepository {
         final original = originals.single.read<String>('id');
         final entries = await _query(
           'SELECT * FROM ledger_entries WHERE shop_id=? AND transaction_id=?',
-          [d.shopId,original],
+          [d.shopId, original],
         );
-        if (entries.length != 2) {throw StateError('Ledger entry check karein.');}
-        final debit = entries.singleWhere((e)=>e.read<int>('debit_amount')>0);
-        final credit = entries.singleWhere((e)=>e.read<int>('credit_amount')>0);
+        if (entries.length != 2) {
+          throw StateError('Ledger entry check karein.');
+        }
+        final debit = entries.singleWhere(
+          (e) => e.read<int>('debit_amount') > 0,
+        );
+        final credit = entries.singleWhere(
+          (e) => e.read<int>('credit_amount') > 0,
+        );
         if (debit.read<int>('debit_amount') != oldTotal ||
             credit.read<int>('credit_amount') != oldTotal ||
             debit.readNullable<String>('customer_id') != customer) {
           throw StateError('Ledger raqam check karein.');
         }
-        postings.add(await _ledger.post(d,actor,now,op,id,'bill_sale_reversal',
-          'Bill $number correction',credit.read<String>('account_id'),debit.read<String>('account_id'),
-          oldTotal,reversalOf:original,date:date,creditCustomerId:customer));
-        postings.add(await _ledger.post(d,actor,now,op,id,'bill_sale',
-          'Bill $number corrected',debit.read<String>('account_id'),credit.read<String>('account_id'),
-          total,date:date,debitCustomerId:customer));
+        postings.add(
+          await _ledger.post(
+            d,
+            actor,
+            now,
+            op,
+            id,
+            'bill_sale_reversal',
+            'Bill $number correction',
+            credit.read<String>('account_id'),
+            debit.read<String>('account_id'),
+            oldTotal,
+            reversalOf: original,
+            date: date,
+            creditCustomerId: customer,
+          ),
+        );
+        postings.add(
+          await _ledger.post(
+            d,
+            actor,
+            now,
+            op,
+            id,
+            'bill_sale',
+            'Bill $number corrected',
+            debit.read<String>('account_id'),
+            credit.read<String>('account_id'),
+            total,
+            date: date,
+            debitCustomerId: customer,
+          ),
+        );
       }
       await _db.customStatement(
         'UPDATE bill_purchases SET subtotal=?,discount_type=?,discount_value=?,discount_amount=?,total_amount=?,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
-        [subtotal,input.discount==0?'none':'fixed',input.discount,input.discount,total,now,d.shopId,purchaseId],
+        [
+          subtotal,
+          input.discount == 0 ? 'none' : 'fixed',
+          input.discount,
+          input.discount,
+          total,
+          now,
+          d.shopId,
+          purchaseId,
+        ],
       );
-      await _db.customStatement('DELETE FROM bill_items WHERE shop_id=? AND purchase_id=?',[d.shopId,purchaseId]);
-      final items=<Map<String,Object?>>[];
-      for(var i=0;i<input.lines.length;i++){
-        final line=input.lines[i];
-        final p=line.product;
-        final item=_uuid.v4();
+      await _db.customStatement(
+        'DELETE FROM bill_items WHERE shop_id=? AND purchase_id=?',
+        [d.shopId, purchaseId],
+      );
+      final items = <Map<String, Object?>>[];
+      for (var i = 0; i < input.lines.length; i++) {
+        final line = input.lines[i];
+        final p = line.product;
+        final item = _uuid.v4();
         await _db.customStatement(
           '''INSERT INTO bill_items (id,shop_id,purchase_id,product_variant_id,product_name,brand_name,size,color,grade,unit_name,
              quantity_milli,sale_rate,total_amount,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-          [item,d.shopId,purchaseId,p.id.isEmpty?null:p.id,p.name,p.brand,p.size,p.color,p.grade,p.unit,line.quantity,line.rate,line.total,i,now,now],
+          [
+            item,
+            d.shopId,
+            purchaseId,
+            p.id.isEmpty ? null : p.id,
+            p.name,
+            p.brand,
+            p.size,
+            p.color,
+            p.grade,
+            p.unit,
+            line.quantity,
+            line.rate,
+            line.total,
+            i,
+            now,
+            now,
+          ],
         );
-        items.add({'id':item,'product_variant_id':p.id.isEmpty?null:p.id,'product_name':p.name,'brand_name':p.brand,
-          'size':p.size,'color':p.color,'grade':p.grade,'unit_name':p.unit,'quantity_milli':line.quantity,
-          'sale_rate':line.rate,'total_amount':line.total,'sort_order':i});
+        items.add({
+          'id': item,
+          'product_variant_id': p.id.isEmpty ? null : p.id,
+          'product_name': p.name,
+          'brand_name': p.brand,
+          'size': p.size,
+          'color': p.color,
+          'grade': p.grade,
+          'unit_name': p.unit,
+          'quantity_milli': line.quantity,
+          'sale_rate': line.rate,
+          'total_amount': line.total,
+          'sort_order': i,
+        });
       }
-      await _db.customStatement('UPDATE bills SET updated_at=?,version=version+1 WHERE shop_id=? AND id=?',[now,d.shopId,id]);
-      await _recorder.record(d,actor,now,op,'correct_bill',id,{
-        'purchase_id':purchaseId,'subtotal':subtotal,'discount':input.discount,'total':total,
-        'items':items,'ledger':postings,'version':input.version+1,
-      },before:{'purchase':purchase.data,'items':oldItems.map((i)=>i.data).toList(),'version':input.version});
+      await _db.customStatement(
+        'UPDATE bills SET updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
+        [now, d.shopId, id],
+      );
+      await _recorder.record(
+        d,
+        actor,
+        now,
+        op,
+        'correct_bill',
+        id,
+        {
+          'purchase_id': purchaseId,
+          'subtotal': subtotal,
+          'discount': input.discount,
+          'total': total,
+          'items': items,
+          'ledger': postings,
+          'version': input.version + 1,
+        },
+        before: {
+          'purchase': purchase.data,
+          'items': oldItems.map((i) => i.data).toList(),
+          'version': input.version,
+        },
+      );
     });
   }
 }

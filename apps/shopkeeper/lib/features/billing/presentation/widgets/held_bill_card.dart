@@ -31,77 +31,77 @@ class HeldBillCard extends StatelessWidget {
     final title = bill.firstItem.isEmpty ? 'Hold Bill' : bill.firstItem;
     return Card(
       child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(LucideIcons.receiptText, color: colors.primary),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          bill.itemCount > 1
-                              ? '${bill.itemCount} items'
-                              : '${bill.itemCount} item',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+                  child: Icon(LucideIcons.receiptText, color: colors.primary),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        bill.itemCount > 1
+                            ? '${bill.itemCount} items'
+                            : '${bill.itemCount} item',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    'Rs. ${Money.format(bill.total)}',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  'Rs. ${Money.format(bill.total)}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Divider(),
-              const SizedBox(height: AppSpacing.sm),
-              Text(_time(context), style: theme.textTheme.bodySmall),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton.icon(
-                    onPressed: onDelete,
-                    style: TextButton.styleFrom(foregroundColor: colors.error),
-                    icon: const Icon(LucideIcons.trash2, size: 18),
-                    label: const Text('Delete'),
-                  ),
-                  const SizedBox(width: AppSpacing.xl),
-                  FilledButton.icon(
-                    onPressed: onTap,
-                    icon: const Icon(LucideIcons.chevronRight, size: 18),
-                    label: const Text('Resume'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const Divider(),
+            const SizedBox(height: AppSpacing.sm),
+            Text(_time(context), style: theme.textTheme.bodySmall),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton.icon(
+                  onPressed: onDelete,
+                  style: TextButton.styleFrom(foregroundColor: colors.error),
+                  icon: const Icon(LucideIcons.trash2, size: 18),
+                  label: const Text('Delete'),
+                ),
+                const SizedBox(width: AppSpacing.xl),
+                FilledButton.icon(
+                  onPressed: onTap,
+                  icon: const Icon(LucideIcons.chevronRight, size: 18),
+                  label: const Text('Resume'),
+                ),
+              ],
+            ),
+          ],
         ),
+      ),
     );
   }
 }
