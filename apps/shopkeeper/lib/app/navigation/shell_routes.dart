@@ -17,13 +17,9 @@ ShellRoute buildAppShellRoute(
       for (final destination in appDestinations.skip(1))
         GoRoute(
           path: destination.path,
-          builder: (context, state) {
-            if (destination.path == '/settings') {
-              return const SubscriptionScreen();
-            }
-
-            return ModulePlaceholder(title: destination.label);
-          },
+          builder: (context, state) => destination.path == '/settings'
+              ? const SubscriptionScreen()
+              : ModulePlaceholder(title: destination.label),
         ),
     ],
   );

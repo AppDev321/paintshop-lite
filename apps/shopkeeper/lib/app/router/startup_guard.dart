@@ -4,28 +4,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/subscription/presentation/screens/subscription_screen.dart';
 import '../../features/activation/data/activation_provider.dart';
-import '../../features/activation/data/shop_setup_service.dart';
 import '../../features/activation/presentation/screens/activation_screen.dart';
-import '../../features/activation/presentation/screens/initial_shop_setup_screen.dart';
 import '../../features/subscription/data/subscription_access_provider.dart';
-import '../../features/subscription/presentation/screens/offline_license_import_screen.dart';
-import '../../features/workers/presentation/screens/worker_selection_screen.dart';
+
 import '../startup/startup_screen.dart';
+import '../../features/subscription/domain/shop_license.dart';
+import '../../features/subscription/presentation/screens/subscription_screen.dart';
+import '../../features/subscription/presentation/screens/offline_license_import_screen.dart';
+import '../../features/activation/data/shop_setup_service.dart';
+import '../../features/activation/presentation/screens/initial_shop_setup_screen.dart';
+import '../../features/workers/presentation/screens/worker_selection_screen.dart';
 
 class StartupGuard {
   StartupGuard(this._ref);
 
   final Ref _ref;
 
+  static const renewalPath = '/license-renewal';
   static const startupPath = '/startup';
   static const workerPath = '/select-worker';
   static const restorePath = '/restore-required';
   static const activationPath = '/activate';
   static const setupPath = '/initial-setup';
   static const restrictedPath = '/license-restricted';
-  static const renewalPath = '/license-renewal';
 
   FutureOr<String?> redirect(BuildContext context, GoRouterState state) {
     if (state.uri.path == startupPath) return null;
@@ -42,19 +44,17 @@ class StartupGuard {
       if (details == null) {
         target = activationPath;
       } else {
-        if (state.uri.path == renewalPath) {
-          return null;
-        }
+        if (state.uri.path == renewalPath) return null;
         final access = await _ref
             .read(subscriptionAccessProvider)
             .check(shopId: details.shopId, deviceId: details.deviceId);
-        if (!access.canWrite) {
+        if (!access.canWrite && access.status != LicenseStatus.expired) {
           target = restrictedPath;
         } else {
           final setup = await _ref.read(shopSetupProvider).state(details);
           switch (setup) {
             case ShopSetupState.needsSetup:
-              target = setupPath;
+              target = access.canWrite ? setupPath : restrictedPath;
               break;
             case ShopSetupState.needsRestore:
               target = restorePath;
@@ -112,6 +112,10 @@ class StartupGuard {
       ),
     ),
     GoRoute(
+      path: renewalPath,
+      builder: (context, state) => const OfflineLicenseImportScreen(),
+    ),
+    GoRoute(
       path: restorePath,
       builder: (context, state) => const _StartupMessage(
         icon: Icons.sync_problem,
@@ -120,15 +124,6 @@ class StartupGuard {
         retry: true,
       ),
     ),
-    GoRoute(
-      path: restrictedPath,
-      builder: (context, state) => const OfflineLicenseImportScreen(),
-    ),
-    GoRoute(
-      path: renewalPath,
-      builder: (context, state) => const OfflineLicenseImportScreen(),
-    ),
-
     GoRoute(
       path: restrictedPath,
       builder: (context, state) => const Scaffold(body: SubscriptionScreen()),
@@ -193,7 +188,6 @@ class _StartupMessage extends StatelessWidget {
 
 class _StartupLoader extends StatefulWidget {
   const _StartupLoader({required this.guard, required this.routerState});
-
   final StartupGuard guard;
   final GoRouterState routerState;
 

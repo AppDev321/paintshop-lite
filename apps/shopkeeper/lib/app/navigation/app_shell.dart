@@ -5,6 +5,7 @@ import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_destinations.dart';
+import '../../features/subscription/presentation/widgets/license_notice.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.child, required this.location});
@@ -102,14 +103,28 @@ class AppShell extends StatelessWidget {
                           ),
                         ),
                         const VerticalDivider(width: 1),
-                        Expanded(child: child),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              const LicenseNotice(),
+                              Expanded(child: child),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
                 )
               : Scaffold(
                   appBar: AppBar(title: Text(appDestinations[selected].label)),
-                  body: SafeArea(child: child),
+                  body: SafeArea(
+                    child: Column(
+                      children: [
+                        const LicenseNotice(),
+                        Expanded(child: child),
+                      ],
+                    ),
+                  ),
                   bottomNavigationBar: NavigationBar(
                     selectedIndex: selected < 3 ? selected : 3,
                     onDestinationSelected: (index) {

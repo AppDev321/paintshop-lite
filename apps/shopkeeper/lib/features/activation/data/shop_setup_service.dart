@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../subscription/data/subscription_access_controller.dart';
+import '../../subscription/domain/shop_license.dart';
 import '../../subscription/data/subscription_access_provider.dart';
 import 'activation_provider.dart';
 import 'activation_storage.dart';
@@ -191,7 +192,9 @@ class ShopSetupService {
       shopId: details.shopId,
       deviceId: details.deviceId,
     );
-    if (!access.canWrite) throw StateError('License required');
+    if (!access.canWrite && access.status != LicenseStatus.expired) {
+      throw StateError('License required');
+    }
     await _db.transaction(() async {
       final status = await state(details);
       if (status != ShopSetupState.ready &&

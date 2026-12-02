@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../activation/data/activation_provider.dart';
 import '../../data/subscription_access_provider.dart';
+import '../../data/license_lifecycle_state.dart';
 
 class OfflineLicenseImportScreen extends ConsumerStatefulWidget {
   const OfflineLicenseImportScreen({super.key});
@@ -85,6 +86,7 @@ class _OfflineLicenseImportScreenState
         });
         return;
       }
+      ref.read(licenseLifecycleProvider.notifier).update(result);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('License kamyabi se save ho gaya.')),
       );

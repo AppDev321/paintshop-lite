@@ -41,7 +41,7 @@ class ShopLicense {
     final expiresAt = _utcDate(json['expires_at']);
     if (!expiresAt.isAfter(startsAt) ||
         issuedAt.isBefore(startsAt) ||
-        !issuedAt.isBefore(expiresAt.add(const Duration(days: 7)))) {
+        !issuedAt.isBefore(expiresAt.add(Duration(days: grace)))) {
       throw const FormatException('Invalid license dates');
     }
     return ShopLicense(

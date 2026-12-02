@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../activation/data/activation_provider.dart';
 import '../../data/subscription_access_provider.dart';
+import '../../data/license_lifecycle_state.dart';
 import '../../data/online_renewal_service.dart';
 import '../../domain/shop_license.dart';
 
@@ -29,6 +30,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
       final renewed = await ref.read(onlineRenewalProvider).refresh();
       if (!mounted) return;
       if (renewed) {
+        final result = await _load();
+        if (!mounted) return;
+        ref.read(licenseLifecycleProvider.notifier).update(result);
         context.go('/startup');
       }
     } on RenewalFailure catch (error) {
@@ -80,6 +84,12 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    ref.listen(licenseLifecycleProvider, (previous, next) {
+      if (previous?.status != next?.status ||
+          previous?.license?.revision != next?.license?.revision) {
+        _refresh();
+      }
+    });
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(

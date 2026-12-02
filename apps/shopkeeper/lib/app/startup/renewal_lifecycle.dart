@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/activation/data/activation_provider.dart';
+import '../../features/subscription/data/license_lifecycle_state.dart';
 import '../../features/subscription/data/online_renewal_service.dart';
+import '../../features/subscription/data/subscription_access_provider.dart';
+import '../../features/subscription/domain/shop_license.dart';
 import '../router/app_router.dart';
 
 class RenewalLifecycle extends ConsumerStatefulWidget {
@@ -17,6 +21,8 @@ class RenewalLifecycle extends ConsumerStatefulWidget {
 class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     with WidgetsBindingObserver {
   Timer? _timer;
+  bool _checking = false;
+  bool _renewing = false;
 
   @override
   void initState() {
@@ -29,20 +35,57 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
 
   void _start() {
     _timer?.cancel();
-    unawaited(_refresh());
-    _timer = Timer.periodic(const Duration(minutes: 15), (_) {
-      unawaited(_refresh());
+    unawaited(_check());
+    unawaited(_renew());
+    _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
+      unawaited(_check());
+      if (timer.tick % 15 == 0) unawaited(_renew());
     });
   }
 
-  Future<void> _refresh() async {
+  Future<void> _check() async {
+    if (_checking || !mounted) return;
+    _checking = true;
+    try {
+      final storage = ref.read(activationStorageProvider);
+      final access = ref.read(subscriptionAccessProvider);
+      final details = await storage.read();
+      final LicenseVerification? result = details == null
+          ? null
+          : await access.check(
+              shopId: details.shopId,
+              deviceId: details.deviceId,
+            );
+      if (!mounted) return;
+      _publish(result);
+    } catch (_) {
+      if (mounted) _publish(const LicenseVerification(LicenseStatus.invalid));
+    } finally {
+      _checking = false;
+    }
+  }
+
+  void _publish(LicenseVerification? result) {
+    final previous = ref.read(licenseLifecycleProvider);
+    ref.read(licenseLifecycleProvider.notifier).update(result);
+    if (previous?.status != result?.status ||
+        previous?.license?.revision != result?.license?.revision) {
+      ref.read(appRouterProvider).refresh();
+    }
+  }
+
+  Future<void> _renew() async {
+    if (_renewing || !mounted) return;
+    _renewing = true;
     try {
       final renewed = await ref
           .read(onlineRenewalProvider)
           .refresh(automatic: true);
-      if (mounted && renewed) ref.read(appRouterProvider).refresh();
+      if (mounted && renewed) await _check();
     } catch (_) {
-      // A failed online check must not interrupt offline work.
+      // A network failure must not invalidate the local license.
+    } finally {
+      _renewing = false;
     }
   }
 
