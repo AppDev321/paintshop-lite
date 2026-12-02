@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -377,7 +379,8 @@ class BillingRepository {
           'Udhaar ke liye customer naam aur mobile zaroori hain.',
         );
       }
-      if (customer != null && (recovery > 0 || input.advanceUsed > 0)) {
+      int? previousDue;
+      if (customer != null) {
         final balances = (await _query(
           '''SELECT coalesce(sum(CASE WHEN a.system_code='customer_receivable'
              THEN e.debit_amount-e.credit_amount ELSE 0 END),0) AS due,
@@ -387,6 +390,7 @@ class BillingRepository {
              WHERE e.shop_id=? AND e.customer_id=?''',
           [d.shopId, customer],
         )).single;
+        previousDue = balances.read<int>('due');
         if (recovery > balances.read<int>('due') ||
             input.advanceUsed > balances.read<int>('advance')) {
           throw StateError(
@@ -821,6 +825,9 @@ class BillingRepository {
         'total': total,
         'paid': billPaid + input.advanceUsed,
         'recoveries': recoveryRecords,
+        'previous_due': previousDue,
+        'old_recovery': recovery,
+        'advance_applied': input.advanceUsed,
         'payments': paymentRecords,
         'commissions': commissionRecords,
         'items': items,
@@ -834,6 +841,9 @@ class BillingRepository {
         customerPhone: input.customerPhone.trim(),
         total: total,
         paid: billPaid + input.advanceUsed,
+        previousDue: previousDue,
+        oldRecovery: recovery,
+        advanceApplied: input.advanceUsed,
         confirmedAt: DateTime.parse(now),
       );
     });
@@ -930,7 +940,23 @@ class BillingRepository {
               .where((p) => p.read<String>('status') == 'confirmed')
               .fold<int>(0, (sum, p) => sum + p.read<int>('amount')) +
           allocated.single.read<int>('amount');
+      final audit = await _query(
+        "SELECT after_data FROM audit_history WHERE shop_id=? AND entity_id=? AND action='confirm_bill' ORDER BY created_at LIMIT 1",
+        [d.shopId,id]);
+      final snapshot = audit.isEmpty ? <String,dynamic>{} :
+        (jsonDecode(audit.single.read<String>('after_data')) as Map<String,dynamic>);
+      final customerId = bill.readNullable<String>('customer_id');
+      int? currentDue;
+      if(customerId!=null){
+        final balance=(await _query(
+          '''SELECT coalesce(sum(e.debit_amount-e.credit_amount),0) AS due
+             FROM ledger_entries e JOIN accounts a ON a.shop_id=e.shop_id AND a.id=e.account_id
+             WHERE e.shop_id=? AND e.customer_id=? AND a.system_code='customer_receivable' ''',
+          [d.shopId,customerId])).single;
+        currentDue=balance.read<int>('due');
+      }
       return BillReceipt(
+        customerCurrentDue: currentDue,
         summary: BillSummary(
           id: id,
           number: bill.read<String>('bill_number'),
@@ -939,6 +965,9 @@ class BillingRepository {
           customerPhone: bill.readNullable<String>('customer_phone') ?? '',
           total: purchases.single.read<int>('total'),
           paid: paid,
+          previousDue: snapshot['previous_due'] as int?,
+          oldRecovery: (snapshot['old_recovery'] as int?) ?? 0,
+          advanceApplied: (snapshot['advance_applied'] as int?) ?? 0,
           confirmedAt: DateTime.tryParse(
             bill.readNullable<String>('confirmed_at') ??
                 bill.read<String>('created_at'),

@@ -295,7 +295,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           Text('Worker: ${bill.worker}', style: theme.textTheme.bodySmall),
           if (s.due > 0) ...[
             const SizedBox(height: AppSpacing.md),
-            _highlight(context, 'Baqi udhaar', s.due, warning: false),
+            _highlight(context, 'Is bill ka baqi', s.due, warning: false),
           ],
         ]),
         const SizedBox(height: AppSpacing.md),
@@ -354,8 +354,24 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           if (s.due > 0)
             _highlight(context, 'Baqi udhaar', s.due, warning: false)
           else
-            _amount(context, 'Baqi udhaar', 0),
+            _amount(context, 'Is bill ka baqi', 0),
         ]),
+        if (bill.customerCurrentDue != null) ...[
+          const SizedBox(height:AppSpacing.md),
+          _card([
+            Row(children:[
+              Icon(LucideIcons.wallet,color:theme.colorScheme.primary),
+              const SizedBox(width:AppSpacing.sm),
+              Expanded(child:Text('Customer Khata',style:theme.textTheme.titleMedium)),
+            ]),
+            if(s.previousDue!=null)_amount(context,'Bill se pehle udhaar',s.previousDue!),
+            if(s.oldRecovery>0)_amount(context,'Purana udhaar wasooli',s.oldRecovery),
+            if(s.advanceApplied>0)_amount(context,'Advance adjustment',s.advanceApplied),
+            const Divider(),
+            _highlight(context,'Abhi kul baqi udhaar',bill.customerCurrentDue!,warning:false),
+            Text('Customer ke tamam bills ka current hisaab',style:theme.textTheme.bodySmall),
+          ]),
+        ],
         if (bill.commissions.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           _card([

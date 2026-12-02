@@ -108,6 +108,9 @@ class BillSummary {
     required this.paid,
     this.confirmedAt,
     this.customerPhone = '',
+    this.previousDue,
+    this.oldRecovery = 0,
+    this.advanceApplied = 0,
   });
 
   final String id;
@@ -119,6 +122,11 @@ class BillSummary {
 
   final DateTime? confirmedAt;
   final String customerPhone;
+  final int? previousDue;
+  final int oldRecovery;
+  final int advanceApplied;
+  int get totalReceived => paid - advanceApplied + oldRecovery;
+  int? get customerDue => previousDue == null ? null : previousDue! - oldRecovery + due;
 
   int get due => total - paid;
 }
@@ -134,10 +142,12 @@ class BillReceipt {
     required this.subtotal,
     required this.discount,
     this.commissions = const [],
+    this.customerCurrentDue,
     this.version = 1,
   });
 
   final int version;
+  final int? customerCurrentDue;
   final BillSummary summary;
   final String shop;
   final String worker;
