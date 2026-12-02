@@ -75,7 +75,9 @@ class KhataRepository {
         ? 'credit_amount-debit_amount'
         : 'debit_amount-credit_amount';
     final term = search.trim().toLowerCase();
-    final pending = painter ? '0' : '''(SELECT count(*) FROM bills b
+    final pending = painter
+        ? '0'
+        : '''(SELECT count(*) FROM bills b
       WHERE b.shop_id=p.shop_id AND b.customer_id=p.id AND b.status='confirmed'
       AND coalesce((SELECT sum(x.total_amount) FROM bill_purchases x WHERE x.shop_id=b.shop_id AND x.bill_id=b.id),0)
       > coalesce((SELECT sum(x.amount) FROM bill_payments x WHERE x.shop_id=b.shop_id AND x.bill_id=b.id AND x.status='confirmed'),0)
@@ -131,9 +133,19 @@ class KhataRepository {
             (SELECT 1 FROM bills b WHERE b.shop_id=t.shop_id AND b.id=t.source_id AND b.status='confirmed')
           GROUP BY t.id,t.description,t.created_at
           ORDER BY created_at DESC,bill_id DESC LIMIT 50 OFFSET CAST(? AS INTEGER)''',
-        [d.shopId,id,d.shopId,id,offset.toString()]);
-      return rows.map((r)=>KhataEntry(r.read<String>('description'),r.read<String>('created_at'),
-        r.read<int>('amount'),r.readNullable<String>('bill_id'),billPaid:r.readNullable<int>('paid'))).toList();
+        [d.shopId, id, d.shopId, id, offset.toString()],
+      );
+      return rows
+          .map(
+            (r) => KhataEntry(
+              r.read<String>('description'),
+              r.read<String>('created_at'),
+              r.read<int>('amount'),
+              r.readNullable<String>('bill_id'),
+              billPaid: r.readNullable<int>('paid'),
+            ),
+          )
+          .toList();
     }
     final key = painter ? 'painter_id' : 'customer_id';
     final rows = await _query(

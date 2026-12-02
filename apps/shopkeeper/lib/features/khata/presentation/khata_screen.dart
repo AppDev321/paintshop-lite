@@ -731,7 +731,12 @@ class _KhataDetailsState extends ConsumerState<_KhataDetails> {
 }
 
 class _History extends StatefulWidget {
-  const _History({super.key, required this.initial, required this.load, required this.onBillReturn});
+  const _History({
+    super.key,
+    required this.initial,
+    required this.load,
+    required this.onBillReturn,
+  });
   final Future<void> Function() onBillReturn;
   final List<KhataEntry> initial;
   final Future<List<KhataEntry>> Function(int) load;
@@ -784,40 +789,116 @@ class _HistoryState extends State<_History> {
             final date = DateTime.parse(e.date)
                 .toUtc()
                 .add(const Duration(hours: 5));
-            final theme=Theme.of(context);
-            final colors=theme.colorScheme;
-            final paid=e.billPaid;
-            final due=paid==null?0:e.amount-paid;
+            final theme = Theme.of(context);
+            final colors = theme.colorScheme;
+            final paid = e.billPaid;
+            final due = paid == null ? 0 : e.amount - paid;
             return Padding(
-              padding:const EdgeInsets.only(bottom:AppSpacing.sm),
-              child:Card(child:InkWell(
-                borderRadius:BorderRadius.circular(12),
-                onTap:e.billId==null?null:()async{
-                  await openBillDetails(context,e.billId!);
-                  if(mounted){await widget.onBillReturn();}
-                },
-                child:Padding(padding:const EdgeInsets.all(AppSpacing.md),child:Column(
-                  crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                    Row(children:[
-                      Icon(paid!=null?LucideIcons.receiptText:LucideIcons.wallet,size:20,color:colors.primary),
-                      const SizedBox(width:AppSpacing.sm),
-                      Expanded(child:Text(e.label,style:theme.textTheme.titleSmall)),
-                      if(paid!=null) Container(
-                        padding:const EdgeInsets.symmetric(horizontal:AppSpacing.sm,vertical:AppSpacing.xs),
-                        decoration:BoxDecoration(color:due<=0?colors.primaryContainer:colors.errorContainer,borderRadius:BorderRadius.circular(20)),
-                        child:Text(due<=0?'Paid':paid>0?'Partial':'Udhaar',style:TextStyle(color:due<=0?colors.primary:colors.error))),
-                    ]),
-                    const SizedBox(height:AppSpacing.xs),
-                    Text('${MaterialLocalizations.of(context).formatShortDate(date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}',style:theme.textTheme.bodySmall),
-                    const Divider(),
-                    Row(children:[Expanded(child:Text(paid==null?'Raqam':'Bill total')),Text('Rs. ${Money.format(e.amount)}',style:theme.textTheme.titleMedium)]),
-                    if(paid!=null)...[
-                      Row(children:[const Expanded(child:Text('Wasool')),Text('Rs. ${Money.format(paid)}')]),
-                      Row(children:[const Expanded(child:Text('Baqi')),Text('Rs. ${Money.format(due)}',style:theme.textTheme.titleMedium?.copyWith(color:due>0?colors.error:colors.primary))]),
-                    ],
-                  ],
-                )),
-              )),
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Card(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: e.billId == null
+                      ? null
+                      : () async {
+                          await openBillDetails(context, e.billId!);
+                          if (mounted) {
+                            await widget.onBillReturn();
+                          }
+                        },
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              paid != null
+                                  ? LucideIcons.receiptText
+                                  : LucideIcons.wallet,
+                              size: 20,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                e.label,
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
+                            if (paid != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                  vertical: AppSpacing.xs,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: due <= 0
+                                      ? colors.primaryContainer
+                                      : colors.errorContainer,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  due <= 0
+                                      ? 'Paid'
+                                      : paid > 0
+                                      ? 'Partial'
+                                      : 'Udhaar',
+                                  style: TextStyle(
+                                    color: due <= 0
+                                        ? colors.primary
+                                        : colors.error,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          '${MaterialLocalizations.of(context).formatShortDate(date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const Divider(),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                paid == null ? 'Raqam' : 'Bill total',
+                              ),
+                            ),
+                            Text(
+                              'Rs. ${Money.format(e.amount)}',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ],
+                        ),
+                        if (paid != null) ...[
+                          Row(
+                            children: [
+                              const Expanded(child: Text('Wasool')),
+                              Text('Rs. ${Money.format(paid)}'),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              const Expanded(child: Text('Baqi')),
+                              Text(
+                                'Rs. ${Money.format(due)}',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: due > 0
+                                      ? colors.error
+                                      : colors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             );
           },
         );

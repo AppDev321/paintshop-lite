@@ -1,5 +1,12 @@
 class KhataPerson {
-  const KhataPerson(this.id, this.name, this.phone, this.balance, this.advance, {this.pendingBills = 0});
+  const KhataPerson(
+    this.id,
+    this.name,
+    this.phone,
+    this.balance,
+    this.advance, {
+    this.pendingBills = 0,
+  });
   final String id;
   final String name;
   final String phone;
@@ -9,7 +16,13 @@ class KhataPerson {
 }
 
 class KhataEntry {
-  const KhataEntry(this.label, this.date, this.amount, this.billId, {this.billPaid});
+  const KhataEntry(
+    this.label,
+    this.date,
+    this.amount,
+    this.billId, {
+    this.billPaid,
+  });
   final String label;
   final String date;
   final int amount;

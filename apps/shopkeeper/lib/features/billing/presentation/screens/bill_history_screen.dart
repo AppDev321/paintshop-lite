@@ -161,7 +161,9 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                           onTap: () async {
                             FocusScope.of(context).unfocus();
                             await openBillDetails(context, bill.id);
-                            if (mounted) {_reload(_query);}
+                            if (mounted) {
+                              _reload(_query);
+                            }
                           },
                         );
                       },

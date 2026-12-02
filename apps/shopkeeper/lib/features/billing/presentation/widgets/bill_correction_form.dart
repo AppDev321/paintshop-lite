@@ -34,53 +34,72 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
 
   @override
   Widget build(BuildContext context) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          widget.bill.summary.number,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const Text('Wasool raqam change nahi hogi.'),
-        for (var i = 0; i < _lines.length; i++)
-          ListTile(
-            title: Text(_lines[i].product.name),
-            subtitle: Text(
-              '${_lines[i].quantityText} × Rs. ${Money.format(_lines[i].rate)}',
-            ),
-            trailing: const Icon(LucideIcons.pencil),
-            onTap: () => _edit(i),
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        widget.bill.summary.number,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      const Text('Wasool raqam change nahi hogi.'),
+      for (var i = 0; i < _lines.length; i++)
+        ListTile(
+          title: Text(_lines[i].product.name),
+          subtitle: Text(
+            '${_lines[i].quantityText} × Rs. ${Money.format(_lines[i].rate)}',
           ),
-        const SizedBox(height: AppSpacing.md),
-        Card(child:Padding(padding:const EdgeInsets.all(AppSpacing.md),child:Column(
-          crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Text('Purana total: Rs. ${Money.format(widget.bill.summary.total)}'),
-            if(_discount>0)Text('Existing discount: Rs. ${Money.format(_discount)}'),
-            const Divider(),
-            Text('Naya total: Rs. ${Money.format(_total)}',style:Theme.of(context).textTheme.titleLarge),
-            Text('Wasool: Rs. ${Money.format(_paid)}'),
-            if(_total>=_paid)Text('Baqi: Rs. ${Money.format(_total-_paid)}'),
-            if(_total<_paid)Text('Rs. ${Money.format(_paid-_total)} extra wasool ho chuke hain. Is correction ke liye refund ya advance settlement zaroori hai.',
-              style:TextStyle(color:Theme.of(context).colorScheme.error)),
-          ]))),
-        const SizedBox(height:AppSpacing.md),
-        AppButton(
-          label: 'Correction Save Karein',
-          icon: LucideIcons.check,
-          fullWidth: true,
-          onPressed: _total<=0 || _total<_paid ? null : () {
-              Navigator.pop(
-                context,
-                BillCorrection(
-                  List.of(_lines),
-                  _discount,
-                  widget.bill.summary.paid,
-                  widget.bill.version,
-                ),
-              );
-          },
+          trailing: const Icon(LucideIcons.pencil),
+          onTap: () => _edit(i),
         ),
-      ],
+      const SizedBox(height: AppSpacing.md),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Purana total: Rs. ${Money.format(widget.bill.summary.total)}',
+              ),
+              if (_discount > 0)
+                Text('Existing discount: Rs. ${Money.format(_discount)}'),
+              const Divider(),
+              Text(
+                'Naya total: Rs. ${Money.format(_total)}',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text('Wasool: Rs. ${Money.format(_paid)}'),
+              if (_total >= _paid)
+                Text('Baqi: Rs. ${Money.format(_total - _paid)}'),
+              if (_total < _paid)
+                Text(
+                  'Rs. ${Money.format(_paid - _total)} extra wasool ho chuke hain. Is correction ke liye refund ya advance settlement zaroori hai.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      AppButton(
+        label: 'Correction Save Karein',
+        icon: LucideIcons.check,
+        fullWidth: true,
+        onPressed: _total <= 0 || _total < _paid
+            ? null
+            : () {
+                Navigator.pop(
+                  context,
+                  BillCorrection(
+                    List.of(_lines),
+                    _discount,
+                    widget.bill.summary.paid,
+                    widget.bill.version,
+                  ),
+                );
+              },
+      ),
+    ],
   );
 }

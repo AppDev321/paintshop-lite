@@ -201,11 +201,19 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     int amount, {
     required bool warning,
   }) {
-    final color = amount == 0 ? Theme.of(context).colorScheme.primary : warning ? const Color(0xFF92400E) : const Color(0xFFB91C1C);
+    final color = amount == 0
+        ? Theme.of(context).colorScheme.primary
+        : warning
+        ? const Color(0xFF92400E)
+        : const Color(0xFFB91C1C);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: amount == 0 ? Theme.of(context).colorScheme.primaryContainer : warning ? const Color(0xFFFFF4E5) : const Color(0xFFFDECEC),
+        color: amount == 0
+            ? Theme.of(context).colorScheme.primaryContainer
+            : warning
+            ? const Color(0xFFFFF4E5)
+            : const Color(0xFFFDECEC),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -377,13 +385,14 @@ class _ReceiptContentState extends State<_ReceiptContent> {
               _amount(context, 'Purana udhaar wasooli', s.oldRecovery),
             if (s.advanceApplied > 0)
               _amount(context, 'Advance adjustment', s.advanceApplied),
-            const Divider(),
+
             _highlight(
               context,
               'Abhi kul baqi udhaar',
               bill.customerCurrentDue!,
               warning: false,
             ),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               'Customer ke tamam bills ka current hisaab',
               style: theme.textTheme.bodySmall,
@@ -411,7 +420,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             const Divider(),
             _amount(
               context,
-              'Kul commission',
+              'Kul  Commission',
               bill.commissions.fold<int>(0, (sum, c) => sum + c.amount),
               strong: true,
             ),
