@@ -252,8 +252,7 @@ class _SelectionDialogState extends State<_SelectionDialog> {
                           shrinkWrap: true,
                           padding: EdgeInsets.zero,
                           itemCount: filtered.length,
-                          separatorBuilder: (_, _) =>
-                              const Divider(height: 1),
+                          separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (context, index) => _SelectionTile(
                             option: filtered[index],
                             selected: _selected.contains(filtered[index].value),
@@ -266,10 +265,8 @@ class _SelectionDialogState extends State<_SelectionDialog> {
               if (widget.multiple) ...[
                 const SizedBox(height: AppSpacing.md),
                 FilledButton.icon(
-                  onPressed: () => Navigator.pop(
-                    context,
-                    Set<String>.of(_selected),
-                  ),
+                  onPressed: () =>
+                      Navigator.pop(context, Set<String>.of(_selected)),
                   icon: const Icon(Icons.check),
                   label: const Text('Select Karein'),
                 ),
