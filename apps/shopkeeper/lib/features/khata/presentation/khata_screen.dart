@@ -77,9 +77,10 @@ class _KhataScreenState extends ConsumerState<KhataScreen> {
       children: [
         SegmentedButton<bool>(
           segments: const [
-            ButtonSegment(value: false, label: Text('Customers')),
-            ButtonSegment(value: true, label: Text('Painters')),
+            ButtonSegment(value: false, icon: Icon(LucideIcons.users), label: Text('Customers')),
+            ButtonSegment(value: true, icon: Icon(LucideIcons.paintbrush), label: Text('Painters')),
           ],
+          showSelectedIcon: false,
           selected: {_painter},
           onSelectionChanged: (v) {
             _timer?.cancel();
@@ -129,6 +130,7 @@ class _KhataScreenState extends ConsumerState<KhataScreen> {
               return _PeopleList(
                 key: ObjectKey(people),
                 initial: people,
+                painter: _painter,
                 load: (offset) =>
                     _repo.people(_painter, _search.text, offset: offset),
                 open: (person) async {
@@ -161,12 +163,14 @@ class _PeopleList extends StatefulWidget {
   const _PeopleList({
     super.key,
     required this.initial,
+    required this.painter,
     required this.load,
     required this.open,
   });
   final List<KhataPerson> initial;
   final Future<List<KhataPerson>> Function(int) load;
   final ValueChanged<KhataPerson> open;
+  final bool painter;
   @override
   State<_PeopleList> createState() => _PeopleListState();
 }
@@ -210,32 +214,72 @@ class _PeopleListState extends State<_PeopleList> {
         );
       }
       final p = _rows[index];
-      return Card(
-        child: ListTile(
-          leading: CircleAvatar(
-            child: Icon(
-              LucideIcons.userRound,
-              color: Theme.of(context).colorScheme.primary,
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
+      final dueColor = p.balance > 0 ? colors.error : colors.primary;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Card(
+          margin: EdgeInsets.zero,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => widget.open(p),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: colors.primaryContainer,
+                      child: Icon(widget.painter ? LucideIcons.paintbrush : LucideIcons.userRound,
+                        color: colors.primary),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+                      Text(p.name, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      if (p.phone.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Row(children: [
+                          Icon(LucideIcons.phone, size: 14, color: colors.onSurfaceVariant),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(child: Text(p.phone,style: theme.textTheme.bodySmall)),
+                        ]),
+                      ],
+                    ])),
+                    Icon(LucideIcons.chevronRight, size: 20, color: colors.onSurfaceVariant),
+                  ]),
+                  const SizedBox(height: AppSpacing.sm),
+                  const Divider(),
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+                      Text(widget.painter ? 'Dena hai' : 'Baqi udhaar',style: theme.textTheme.bodySmall),
+                      Text('Rs. ${Money.format(p.balance)}', style: theme.textTheme.titleLarge?.copyWith(color: dueColor,fontWeight: FontWeight.w700)),
+                    ])),
+                    if (p.advance > 0) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      Column(crossAxisAlignment: CrossAxisAlignment.end,children: [
+                        Text('Advance', style: theme.textTheme.bodySmall),
+                        Text('Rs. ${Money.format(p.advance)}',style:theme.textTheme.titleMedium?.copyWith(color:colors.primary)),
+                      ]),
+                    ] else
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm,vertical: AppSpacing.xs),
+                        decoration: BoxDecoration(
+                          color: p.balance > 0 ? colors.errorContainer : colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(p.balance > 0 ? (widget.painter ? 'Pending' : 'Udhaar') : 'Clear',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: p.balance > 0 ? colors.onErrorContainer : colors.primary)),
+                      ),
+                  ]),
+                ],
+              ),
             ),
           ),
-          title: Text(p.name),
-          subtitle: p.phone.isEmpty ? null : Text(p.phone),
-          trailing: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                'Rs. ${Money.format(p.balance)}',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: p.balance > 0
-                      ? Theme.of(context).colorScheme.error
-                      : null,
-                ),
-              ),
-              if (p.advance > 0) Text('Advance: ${Money.format(p.advance)}'),
-            ],
-          ),
-          onTap: () => widget.open(p),
         ),
       );
     },
@@ -493,12 +537,16 @@ class _KhataDetailsState extends ConsumerState<_KhataDetails> {
                           ),
                           Text(
                             'Rs. ${Money.format(_person.balance)}',
-                            style: theme.textTheme.headlineMedium,
-                          ),
-                          if (_person.advance > 0)
-                            Text(
-                              'Advance: Rs. ${Money.format(_person.advance)}',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: _person.balance > 0 ? theme.colorScheme.error : theme.colorScheme.primary,
                             ),
+                          ),
+                          const Divider(),
+                          Row(children: [
+                            Expanded(child: Text('Available advance', style: theme.textTheme.bodyMedium)),
+                            Text('Rs. ${Money.format(_person.advance)}', style: theme.textTheme.titleMedium?.copyWith(color:theme.colorScheme.primary)),
+                          ]),
                         ],
                       ),
                     ),
@@ -540,6 +588,14 @@ class _KhataDetailsState extends ConsumerState<_KhataDetails> {
                   ),
                 ],
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg,0,AppSpacing.lg,AppSpacing.sm),
+              child: Row(children:[
+                Icon(LucideIcons.history,color:theme.colorScheme.primary,size:20),
+                const SizedBox(width:AppSpacing.sm),
+                Text('Hisaab ki history',style:theme.textTheme.titleMedium),
+              ]),
             ),
             Expanded(
               child: FutureBuilder<List<KhataEntry>>(
