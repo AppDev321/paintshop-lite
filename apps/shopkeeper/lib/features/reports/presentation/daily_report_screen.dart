@@ -259,6 +259,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         _pdfRow('Owner withdrawal', report.ownerWithdrawal),
         _pdfRow('Doosri payment', report.otherPayments),
         _pdfRow('Account transfers (not income)', report.transfers),
+        _pdfRow('Worker settlements (included in transfers)', report.workerSettlements),
         pw.SizedBox(height: 14),
         pw.Text('Account Balances', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
         pw.TableHelper.fromTextArray(
