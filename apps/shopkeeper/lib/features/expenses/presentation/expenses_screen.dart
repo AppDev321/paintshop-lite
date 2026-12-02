@@ -1,3 +1,4 @@
+import '../../../core/widgets/app_date_group.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -261,7 +262,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         : e.paid > 0
                         ? const Color(0xFF92400E)
                         : colors.error;
-                    return Card(
+                    return AppDateGroup(date: e.date, previous: i == 0 ? null : rows[i - 1].date, child: Card(
                       margin: EdgeInsets.zero,
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -379,7 +380,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                           ],
                         ),
                       ),
-                    );
+                    ));
                   },
                 );
               },

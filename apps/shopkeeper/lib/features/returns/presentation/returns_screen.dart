@@ -1,3 +1,4 @@
+import '../../../core/widgets/app_date_group.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -374,7 +375,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                     }
                     final r = rows[i],
                         color = r.pending > 0 ? colors.error : colors.primary;
-                    return Card(
+                    return AppDateGroup(date: r.date, previous: i == 0 ? null : rows[i - 1].date, child: Card(
                       margin: EdgeInsets.zero,
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -512,7 +513,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                           ],
                         ),
                       ),
-                    );
+                    ));
                   },
                 );
               },
