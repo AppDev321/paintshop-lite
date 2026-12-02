@@ -115,6 +115,8 @@ class KhataRepository {
     bool painter,
     String id, {
     int offset = 0,
+    String startDate = '',
+    String endDate = '',
   }) async {
     final d = await setup.details();
     await _actor(d);
@@ -126,14 +128,15 @@ class KhataRepository {
           + coalesce((SELECT sum(a.amount) FROM customer_payment_allocations a JOIN bill_purchases p ON p.shop_id=a.shop_id AND p.id=a.purchase_id
             JOIN customer_payments cp ON cp.shop_id=a.shop_id AND cp.id=a.payment_id WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND cp.status='confirmed'),0) AS paid
           FROM bills b WHERE b.shop_id=? AND b.customer_id=? AND b.status='confirmed'
+          AND (?='' OR b.business_date>=?) AND (?='' OR b.business_date<=?)
           UNION ALL
           SELECT t.description,t.created_at,NULL,sum(e.debit_amount-e.credit_amount),NULL
           FROM ledger_entries e JOIN financial_transactions t ON t.shop_id=e.shop_id AND t.id=e.transaction_id
-          WHERE e.shop_id=? AND e.customer_id=? AND NOT EXISTS
+          WHERE e.shop_id=? AND e.customer_id=? AND (?='' OR t.business_date>=?) AND (?='' OR t.business_date<=?) AND NOT EXISTS
             (SELECT 1 FROM bills b WHERE b.shop_id=t.shop_id AND b.id=t.source_id AND b.status='confirmed')
           GROUP BY t.id,t.description,t.created_at
           ORDER BY created_at DESC,bill_id DESC LIMIT 50 OFFSET CAST(? AS INTEGER)''',
-        [d.shopId, id, d.shopId, id, offset.toString()],
+        [d.shopId, id, startDate,startDate,endDate,endDate,d.shopId,id,startDate,startDate,endDate,endDate,offset.toString()],
       );
       return rows
           .map(
@@ -154,10 +157,10 @@ class KhataRepository {
          FROM ledger_entries e JOIN financial_transactions t
            ON t.shop_id=e.shop_id AND t.id=e.transaction_id
          LEFT JOIN bills b ON b.shop_id=t.shop_id AND b.id=t.source_id AND b.status='confirmed'
-         WHERE e.shop_id=? AND e.$key=?
+         WHERE e.shop_id=? AND e.$key=? AND (?='' OR t.business_date>=?) AND (?='' OR t.business_date<=?)
          GROUP BY t.id,t.description,t.created_at,t.transaction_type,b.id
          ORDER BY t.created_at DESC,t.id DESC LIMIT 50 OFFSET CAST(? AS INTEGER)''',
-      [d.shopId, id, offset.toString()],
+      [d.shopId,id,startDate,startDate,endDate,endDate,offset.toString()],
     );
     return rows
         .map(
