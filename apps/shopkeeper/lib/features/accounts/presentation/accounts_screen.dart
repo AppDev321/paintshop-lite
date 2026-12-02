@@ -199,7 +199,7 @@ class _AccountsContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView.builder(
     padding: const EdgeInsets.all(AppSpacing.lg),
-    itemCount: state.accounts.length + 1,
+    itemCount: state.activeAccounts.length + 1,
     itemBuilder: (context, index) {
       if (index == 0) {
         return Padding(
@@ -214,7 +214,7 @@ class _AccountsContent extends StatelessWidget {
           ),
         );
       }
-      final account = state.accounts[index - 1];
+      final account = state.activeAccounts[index - 1];
       return AccountCard(
         account: account,
         onTap: state.busy ? null : () => _history(context, account),
