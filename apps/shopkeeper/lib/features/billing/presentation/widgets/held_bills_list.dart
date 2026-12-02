@@ -26,25 +26,39 @@ class _HeldBillsListState extends State<HeldBillsList> {
       return;
     }
     setState(() { _busy = true; _error = null; });
+    Object? deleteError;
     try {
       await widget.delete(bill.id);
-      if (mounted) {
-        final future = widget.load();
-        setState(() {
-          _future = future;
-        });
-      }
     } catch (error, stack) {
-      debugPrint('Held bill delete: ${error.runtimeType}');
+      deleteError = error;
+      debugPrint('Held bill delete: $error');
+      debugPrintStack(stackTrace: stack);
+    }
+    // Reload independently: a committed deletion must not be reported as failed.
+    try {
+      final bills = await widget.load();
+      if (!mounted) {
+        return;
+      }
+      final stillHeld = bills.any((item) => item.id == bill.id);
+      final future = Future.value(bills);
+      setState(() {
+        _future = future;
+        _error = stillHeld
+            ? (deleteError == null
+                ? 'Hold bill delete nahi hua.'
+                : BillingController.errorMessage(deleteError))
+            : null;
+        _busy = false;
+      });
+    } catch (error, stack) {
+      debugPrint('Held bill refresh: $error');
       debugPrintStack(stackTrace: stack);
       if (mounted) {
-        setState(() => _error = error is StateError || error is FormatException
-            ? BillingController.errorMessage(error)
-            : 'Hold bill delete nahi hua. Dobara koshish karein.');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
+        setState(() {
+          _error = 'Hold bills refresh nahi huay. Dobara list open karein.';
+          _busy = false;
+        });
       }
     }
   }

@@ -7,6 +7,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../products/models/product_item.dart';
 import '../../controllers/billing_controller.dart';
+import '../../data/billing_repository.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_line_form.dart';
 import 'bill_details_screen.dart';
@@ -178,12 +179,13 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       showAppMessage(context, 'Pehle current bill save ya hold karein.');
       return;
     }
+    final repository = ref.read(billingRepositoryProvider);
     final id = await showAppBottomSheet<String>(
       context,
       title: 'Hold Bills',
       builder: (_) => HeldBillsList(
-        load: _controller.heldBills,
-        delete: _controller.deleteHeld,
+        load: repository.heldBills,
+        delete: repository.deleteHeld,
       ),
     );
     if (id == null || !mounted) {
