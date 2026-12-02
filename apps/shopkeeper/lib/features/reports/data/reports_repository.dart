@@ -220,7 +220,23 @@ class ReportsRepository {
     final corrections = await _corrections(shopId, startDate, endDate);
     final sync = await _syncStatus(shopId);
 
+    final cashRows = await _query('''SELECT t.transaction_type AS kind,
+      coalesce((SELECT max(c.name) FROM ledger_entries x JOIN customers c ON c.shop_id=x.shop_id AND c.id=x.customer_id WHERE x.shop_id=t.shop_id AND x.transaction_id=t.id),
+      (SELECT max(p.name) FROM ledger_entries x JOIN painters p ON p.shop_id=x.shop_id AND p.id=x.painter_id WHERE x.shop_id=t.shop_id AND x.transaction_id=t.id),'') AS person,
+      sum(l.debit_amount-l.credit_amount) AS amount
+      FROM financial_transactions t JOIN ledger_entries l ON l.shop_id=t.shop_id AND l.transaction_id=t.id
+      JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
+      WHERE t.shop_id=? AND t.business_date BETWEEN ? AND ? AND a.account_category IN ('cash','bank','wallet')
+      GROUP BY t.id HAVING sum(l.debit_amount-l.credit_amount)<>0''', dates);
+    final cashMovements = cashRows.map((x) => CashMovement(x.read<String>('kind'),x.read<String>('person'),x.read<int>('amount'))).toList();
+    final balances = (await _query('''SELECT coalesce(sum(CASE WHEN t.business_date < ? THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
+      coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance FROM ledger_entries l JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id WHERE l.shop_id=? AND t.business_date<=? AND a.account_category IN ('cash','bank','wallet')''',[startDate,shopId,endDate])).single;
+    final returnOffset = await _sum('''SELECT coalesce(sum(amount),0) AS amount FROM return_settlements WHERE shop_id=? AND business_date BETWEEN ? AND ? AND status='confirmed' AND settlement_type='credit_offset' ''',dates);
     return DailyReport(
+      cashMovements: cashMovements,
+      businessOpening: balances.read<int>('opening'),
+      businessBalance: balances.read<int>('balance'),
+      returnOffset: returnOffset,
       startDate: startDate,
       endDate: endDate,
       billCount: sales.read<int>('bill_count'),

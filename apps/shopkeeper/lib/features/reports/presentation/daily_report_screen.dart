@@ -279,6 +279,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               ],
             ),
           ),
+          _pdfRow('Business opening balance', report.businessOpening),
+          _pdfRow('Total money in', report.cashIn),
+          _pdfRow('Total money out', report.cashOut),
+          _pdfRow('Business closing ledger balance', report.businessBalance),
+          for (final movement in report.cashMovements) _pdfRow('${_cashLabel(movement.type)} ${movement.person}', movement.amount),
           _pdfRow('Total sales', report.sales),
           _pdfRow('Received against bills', report.billReceived),
           _pdfRow('Net sales after returns', report.sales - report.returnTotal),
@@ -291,6 +296,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           _pdfRow('Customer advances', report.customerAdvance),
           _pdfRow('Customer refunds', report.customerRefund),
           _pdfRow('Returns total', report.returnTotal),
+          _pdfRow('Returns adjusted against dues', report.returnOffset),
           _pdfRow('Return refunds paid', report.refundPaid),
           pw.SizedBox(height: 10),
           pw.Text(
@@ -540,6 +546,76 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   Widget _row(String label, int amount, {Color? color, bool strong = false}) =>
       AppAmountRow(label: label, amount: amount, color: color, strong: strong);
 
+  String _cashLabel(String type) => switch (type) {
+    'bill_sale' || 'bill_payment' => 'Bill ki payment',
+    'customer_recovery' || 'recovery' => 'Customer se udhaar wasool',
+    'customer_advance' => 'Customer ka advance',
+    'painter_payment' => 'Painter ko commission payment',
+    'painter_advance' => 'Painter ko advance',
+    'painter_recovery' => 'Painter se raqam wasool',
+    'expense_payment' => 'Kharcha ada kiya',
+    'return_refund' || 'return_refund_payment' => 'Maal wapsi refund',
+    'owner_transaction' => 'Malik ki raqam',
+    'account_adjustment' => 'Balance adjustment (sale nahi)',
+    'account_opening' => 'Account ki shuru ki raqam',
+    'other_payment' => 'Doosri payment',
+    final value => value.replaceAll('_', ' '),
+  };
+
+  Widget _cashOverview(DailyReport report) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Shop ki kul mojood raqam', style: theme.textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.sm),
+          Text('Rs. ${Money.format(report.businessBalance)}', style: theme.textTheme.headlineMedium?.copyWith(color: colors.primary)),
+          const SizedBox(height: AppSpacing.xs),
+          Text('Cash, bank, wallet aur worker cash shamil hain.', style: theme.textTheme.bodySmall),
+          const Divider(height: 24),
+          _row('Period se pehle balance', report.businessOpening),
+          _row('Raqam aayi', report.cashIn, color: colors.primary, strong: true),
+          _row('Raqam gayi', report.cashOut, color: colors.error, strong: true),
+          const Divider(height: 24),
+          _row('Period mein raqam ka farq', report.cashIn - report.cashOut, strong: true),
+        ]),
+      ),
+    );
+  }
+
+  Widget _cashDirection(DailyReport report, bool incoming) {
+    final theme = Theme.of(context);
+    final color = incoming ? theme.colorScheme.primary : theme.colorScheme.error;
+    final grouped = <String,int>{};
+    for (final movement in report.cashMovements) {
+      if (incoming ? movement.amount <= 0 : movement.amount >= 0) continue;
+      final name = _cashLabel(movement.type);
+      final label = movement.person.isEmpty ? name : '$name · ${movement.person}';
+      grouped.update(label, (value) => value + movement.amount.abs(), ifAbsent: () => movement.amount.abs());
+    }
+    return Card(margin: EdgeInsets.zero, child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(incoming ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight, color: color),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: Text(incoming ? 'Raqam aayi' : 'Raqam gayi', style: theme.textTheme.titleMedium)),
+        ]),
+        const SizedBox(height: AppSpacing.sm),
+        Text('Rs. ${Money.format(incoming ? report.cashIn : report.cashOut)}', style: theme.textTheme.headlineSmall?.copyWith(color: color)),
+        const Divider(height: 24),
+        for (final entry in grouped.entries) ...[
+          _row(entry.key, entry.value, color: color),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+        if (grouped.isEmpty) const Text('Koi entry nahi.'),
+      ]),
+    ));
+  }
+
   Widget _accountSection(DailyReport report) {
     final colors = Theme.of(context).colorScheme;
     return _section(
@@ -691,38 +767,25 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                         'Offline ya doosre device par abhi sync na hua data is report mein shamil nahi hota.',
                       ),
                     ),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text('Kul sale', style: theme.textTheme.bodySmall),
-                            Text(
-                              'Rs. ${Money.format(report.sales)}',
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                color: colors.primary,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            _row('Bills se wasool', report.billReceived),
-                            _row(
-                              'Purana udhaar wasool',
-                              report.customerRecovery,
-                            ),
-                            _row('Kul kharcha', report.expenses),
-                            _row('Maal wapsi', report.returnTotal),
-                            const Divider(height: 24),
-                            Row(
-                              children: [
-                                const Expanded(child: Text('Total bills')),
-                                Text('${report.billCount}'),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    _cashOverview(report),
+                    const SizedBox(height: AppSpacing.lg),
+                    _cashDirection(report, true),
+                    const SizedBox(height: AppSpacing.md),
+                    _cashDirection(report, false),
+                    const SizedBox(height: AppSpacing.md),
+                    _section(context, title: 'Worker ke paas raqam', icon: LucideIcons.users, rows: [
+                      for (final worker in report.workers) _row(worker.name, worker.balance, strong: true),
+                      if (report.workers.isEmpty) const Text('Koi worker nahi.'),
+                    ]),
+                    const SizedBox(height: AppSpacing.md),
+                    _section(context, title: 'Sale aur udhaar (cash se alag)', icon: LucideIcons.receiptText, rows: [
+                      _row('Kul sale', report.sales, strong: true),
+                      _row('Kul maal wapsi', report.returnTotal),
+                      _row('Udhaar mein adjust', report.returnOffset),
+                      _row('Commission bana', report.painterCommission),
+                      _row('Baqi kharcha', report.expensesPending),
+                      Text('Total bills: ${report.billCount}'),
+                    ]),
                     const SizedBox(height: AppSpacing.md),
                     Card(
                       child: ExpansionTile(
@@ -927,39 +990,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     const SizedBox(height: AppSpacing.md),
                     _section(
                       context,
-                      title: 'Corrections aur Adjustments',
-                      icon: LucideIcons.history,
-                      rows: [
-                        if (report.corrections.isEmpty)
-                          const Text(
-                            'Is period mein koi recorded correction nahi.',
-                          ),
-                        for (final correction in report.corrections) ...[
-                          Text(
-                            correction.action,
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          Text(
-                            correction.entity.isEmpty
-                                ? correction.date
-                                : '${correction.date} · ${correction.entity}',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          if (correction.worker.isNotEmpty)
-                            Text(
-                              'By ${correction.worker}',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          if (correction.reason.isNotEmpty)
-                            Text(correction.reason),
-                          const Divider(),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(
-                      context,
-                      title: 'Worker-held Business Funds',
+                      title: 'Worker ka tafseeli hisaab',
                       icon: LucideIcons.users,
                       rows: [
                         const Text(

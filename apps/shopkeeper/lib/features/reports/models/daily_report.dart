@@ -1,3 +1,9 @@
+class CashMovement {
+  const CashMovement(this.type, this.person, this.amount);
+  final String type, person;
+  final int amount;
+}
+
 class AccountDailyReport {
   const AccountDailyReport({
     required this.id,
@@ -160,6 +166,10 @@ class DailyReport {
     required this.expenseCategories,
     required this.corrections,
     required this.sync,
+    required this.cashMovements,
+    required this.businessOpening,
+    required this.businessBalance,
+    required this.returnOffset,
   });
 
   final String startDate, endDate;
@@ -174,6 +184,10 @@ class DailyReport {
   final List<ExpenseCategoryReport> expenseCategories;
   final List<CorrectionReport> corrections;
   final SyncReportStatus sync;
+  final List<CashMovement> cashMovements;
+  final int businessOpening, businessBalance, returnOffset;
+  int get cashIn => cashMovements.where((m) => m.amount > 0).fold(0, (sum,m) => sum + m.amount);
+  int get cashOut => cashMovements.where((m) => m.amount < 0).fold(0, (sum,m) => sum - m.amount);
 
   int get expensesPending => (expenses - expensesPaid).clamp(0, expenses);
 }
