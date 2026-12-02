@@ -153,10 +153,10 @@ class ReportsRepository {
              SELECT sum(a.amount) FROM return_commission_adjustments a
              JOIN painter_commissions pc ON pc.shop_id = a.shop_id
                AND pc.id = a.commission_id
-             WHERE a.shop_id = p.shop_id AND pc.bill_painter_id IN (
-               SELECT bill_painter_id FROM painter_commissions
-               WHERE shop_id=p.shop_id AND business_date BETWEEN ? AND ?
-             ) AND a.created_at <= ?
+             JOIN bill_painters pb ON pb.shop_id=pc.shop_id
+               AND pb.id=pc.bill_painter_id
+             WHERE a.shop_id = p.shop_id AND pb.painter_id=p.id
+               AND pc.business_date BETWEEN ? AND ? AND a.created_at <= ?
            ), 0) AS commission,
            coalesce((SELECT sum(pp.amount) FROM painter_payments pp
              WHERE pp.shop_id = p.shop_id AND pp.painter_id = p.id
