@@ -1,0 +1,300 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/money.dart';
+import '../../../core/widgets/app_widgets.dart';
+import '../../billing/data/billing_repository.dart';
+import '../../billing/models/bill.dart';
+import '../../billing/presentation/screens/bill_details_screen.dart';
+import '../../billing/presentation/widgets/bill_payment_form.dart';
+import '../data/khata_repository.dart';
+import '../models/khata.dart';
+
+class KhataScreen extends ConsumerStatefulWidget {
+  const KhataScreen({super.key});
+  @override
+  ConsumerState<KhataScreen> createState()=>_KhataScreenState();
+}
+
+class _KhataScreenState extends ConsumerState<KhataScreen> {
+  bool _painter=false;
+  final _search=TextEditingController();
+  Timer? _timer;
+  late Future<List<KhataPerson>> _future;
+  KhataRepository get _repo=>ref.read(khataRepositoryProvider);
+
+  @override
+  void initState(){super.initState();_future=_repo.people(false,'');}
+  @override
+  void dispose(){_timer?.cancel();_search.dispose();super.dispose();}
+  void _reload(){
+    final future=_repo.people(_painter,_search.text);
+    setState((){_future=future;});
+  }
+
+  Future<void> _add() async {
+    final painter=_painter;
+    final input=await showAppBottomSheet<List<String>>(context,title:painter?'Naya Painter':'Naya Customer',
+      builder:(_)=>_PersonForm(painter:painter));
+    if(input==null||!mounted){return;}
+    try{
+      await _repo.savePerson(painter,input[0],input[1]);
+      if(mounted){_reload();}
+    }catch(error){
+      if(mounted){showAppMessage(context,_message(error),isError:true);}
+    }
+  }
+
+  @override
+  Widget build(BuildContext context)=>Padding(
+    padding:const EdgeInsets.all(AppSpacing.lg),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      SegmentedButton<bool>(
+        segments:const [ButtonSegment(value:false,label:Text('Customers')),
+          ButtonSegment(value:true,label:Text('Painters'))],
+        selected:{_painter},onSelectionChanged:(v){
+          _timer?.cancel();_painter=v.first;_search.clear();_reload();
+        }),
+      const SizedBox(height:AppSpacing.md),
+      AppTextField(label:'Naam ya mobile',controller:_search,prefixIcon:LucideIcons.search,
+        onChanged:(_){_timer?.cancel();_timer=Timer(const Duration(milliseconds:250),(){if(mounted){_reload();}});}),
+      const SizedBox(height:AppSpacing.md),
+      AppButton(label:_painter?'Naya Painter':'Naya Customer',icon:LucideIcons.plus,onPressed:_add),
+      const SizedBox(height:AppSpacing.md),
+      Expanded(child:FutureBuilder<List<KhataPerson>>(future:_future,builder:(context,snapshot){
+        if(snapshot.connectionState!=ConnectionState.done){return const AppLoading();}
+        if(snapshot.hasError){return AppErrorState(message:'Khata load nahi hua.',onRetry:_reload);}
+        final people=snapshot.data??[];
+        if(people.isEmpty){return const AppEmptyState(message:'Koi record nahi mila.');}
+        return _PeopleList(key:ObjectKey(people),initial:people,
+          load:(offset)=>_repo.people(_painter,_search.text,offset:offset),
+          open:(person)async{
+            await Navigator.of(context,rootNavigator:true).push<void>(MaterialPageRoute(
+              builder:(_)=>_KhataDetails(painter:_painter,person:person)));
+            if(mounted){_reload();}
+          });
+      })),
+    ]),
+  );
+}
+
+String _message(Object error)=>error is StateError?error.message.toString():
+  error is FormatException?error.message:'Record save nahi hua.';
+
+class _PeopleList extends StatefulWidget {
+  const _PeopleList({super.key,required this.initial,required this.load,required this.open});
+  final List<KhataPerson> initial;
+  final Future<List<KhataPerson>> Function(int) load;
+  final ValueChanged<KhataPerson> open;
+  @override
+  State<_PeopleList> createState()=>_PeopleListState();
+}
+class _PeopleListState extends State<_PeopleList>{
+  late final _rows=[...widget.initial];
+  late bool _more=_rows.length==40;
+  bool _busy=false;
+  Future<void> _next()async{
+    if(_busy){return;}
+    setState(()=>_busy=true);
+    try{
+      final rows=await widget.load(_rows.length);
+      if(mounted){setState((){_rows.addAll(rows);_more=rows.length==40;});}
+    }catch(error){if(mounted){showAppMessage(context,_message(error),isError:true);}}
+    finally{if(mounted){setState(()=>_busy=false);}}
+  }
+  @override
+  Widget build(BuildContext context)=>ListView.builder(itemCount:_rows.length+(_more?1:0),
+    itemBuilder:(context,index){
+      if(index==_rows.length){return TextButton(onPressed:_busy?null:_next,child:const Text('Aur dekhein'));}
+      final p=_rows[index];
+      return Card(child:ListTile(
+        leading:CircleAvatar(child:Icon(LucideIcons.userRound,color:Theme.of(context).colorScheme.primary)),
+        title:Text(p.name),subtitle:p.phone.isEmpty?null:Text(p.phone),
+        trailing:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
+          Text('Rs. ${Money.format(p.balance)}',style:Theme.of(context).textTheme.titleMedium?.copyWith(
+            color:p.balance>0?Theme.of(context).colorScheme.error:null)),
+          if(p.advance>0)Text('Advance: ${Money.format(p.advance)}'),
+        ]),onTap:()=>widget.open(p)));
+    });
+}
+
+class _PersonForm extends StatefulWidget{
+  const _PersonForm({required this.painter,this.person});
+  final bool painter;
+  final KhataPerson? person;
+  @override
+  State<_PersonForm> createState()=>_PersonFormState();
+}
+class _PersonFormState extends State<_PersonForm>{
+  late final _name=TextEditingController(text:widget.person?.name);
+  late final _phone=TextEditingController(text:widget.person?.phone);
+  final _form=GlobalKey<FormState>();
+  @override
+  void dispose(){_name.dispose();_phone.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>Form(key:_form,child:Column(
+    mainAxisSize:MainAxisSize.min,children:[
+      AppTextField(label:'Naam',controller:_name,validator:(v)=>(v??'').trim().isEmpty?'Naam zaroori hai.':null),
+      const SizedBox(height:AppSpacing.md),
+      AppTextField(label:widget.painter?'Mobile (optional)':'Mobile',controller:_phone,keyboardType:TextInputType.phone,
+        validator:(v){
+          final phone=(v??'').trim().replaceAll(RegExp(r'[\s-]'),'');
+          if(widget.painter&&phone.isEmpty){return null;}
+          return RegExp(r'^(03\d{9}|\+923\d{9})$').hasMatch(phone)?null:'Sahi mobile likhein.';
+        }),
+      const SizedBox(height:AppSpacing.lg),
+      AppButton(label:'Save Karein',icon:LucideIcons.check,fullWidth:true,onPressed:(){
+        if(_form.currentState!.validate()){Navigator.pop(context,[_name.text,_phone.text]);}
+      }),
+    ]));
+}
+
+class _KhataDetails extends ConsumerStatefulWidget{
+  const _KhataDetails({required this.painter,required this.person});
+  final bool painter;
+  final KhataPerson person;
+  @override
+  ConsumerState<_KhataDetails> createState()=>_KhataDetailsState();
+}
+class _KhataDetailsState extends ConsumerState<_KhataDetails>{
+  late KhataPerson _person=widget.person;
+  late Future<List<KhataEntry>> _history;
+  bool _busy=false;
+  KhataRepository get _repo=>ref.read(khataRepositoryProvider);
+  @override
+  void initState(){super.initState();_history=_repo.history(widget.painter,_person.id);}
+  Future<void> _refresh()async{
+    final person=(await _repo.people(widget.painter,'',id:_person.id)).single;
+    final history=_repo.history(widget.painter,_person.id);
+    if(mounted){setState((){_person=person;_history=history;});}
+  }
+  Future<void> _edit()async{
+    final input=await showAppBottomSheet<List<String>>(context,title:'Record Edit Karein',
+      builder:(_)=>_PersonForm(painter:widget.painter,person:_person));
+    if(input==null||!mounted){return;}
+    try{await _repo.savePerson(widget.painter,input[0],input[1],id:_person.id);await _refresh();}
+    catch(error){if(mounted){showAppMessage(context,_message(error),isError:true);}}
+  }
+  Future<void> _move(bool advance)async{
+    if(_busy){return;}
+    setState(()=>_busy=true);
+    try{
+      final billing=ref.read(billingRepositoryProvider);
+      var options=await billing.options();
+      if(!mounted){return;}
+      if(options.missingOpenings.isNotEmpty){
+        final opening=await showAppBottomSheet<Map<String,int>>(context,title:'Aaj Ka Opening Balance',
+          builder:(_)=>DailyOpeningForm(accounts:options.missingOpenings));
+        if(opening==null||!mounted){return;}
+        await billing.openDay(opening);
+        options=await billing.options();
+      }
+      if(!mounted){return;}
+      final input=await showAppBottomSheet<KhataMovement>(context,title:advance?'Advance':widget.painter?'Payment':'Udhaar Wasooli',
+        builder:(_)=>_MovementForm(accounts:options.accounts,advance:advance,maximum:_person.balance));
+      if(input==null||!mounted){return;}
+      await _repo.move(widget.painter,_person.id,input);
+      await _refresh();
+    }catch(error){if(mounted){showAppMessage(context,_message(error),isError:true);}}
+    finally{if(mounted){setState(()=>_busy=false);}}
+  }
+  @override
+  Widget build(BuildContext context){
+    final theme=Theme.of(context);
+    return Scaffold(appBar:AppBar(title:Text(_person.name),actions:[
+      IconButton(icon:const Icon(LucideIcons.pencil),onPressed:_busy?null:_edit),
+    ]),body:SafeArea(child:Column(children:[
+      Padding(padding:const EdgeInsets.all(AppSpacing.lg),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(_person.phone.isNotEmpty)Text(_person.phone),
+        Card(child:Padding(padding:const EdgeInsets.all(AppSpacing.lg),child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(widget.painter?'Painter ko dena hai':'Baqi udhaar'),
+            Text('Rs. ${Money.format(_person.balance)}',style:theme.textTheme.headlineMedium),
+            if(_person.advance>0)Text('Advance: Rs. ${Money.format(_person.advance)}'),
+          ]))),
+        const SizedBox(height:AppSpacing.md),
+        Row(children:[
+          Expanded(child:AppButton(label:widget.painter?'Payment':'Wasooli',icon:LucideIcons.wallet,
+            onPressed:_busy||_person.balance<=0?null:()=>_move(false))),
+          const SizedBox(width:AppSpacing.sm),
+          Expanded(child:AppButton(label:'Advance',style:AppButtonStyle.secondary,onPressed:_busy?null:()=>_move(true))),
+        ]),
+      ])),
+      Expanded(child:FutureBuilder<List<KhataEntry>>(future:_history,builder:(context,snapshot){
+        if(snapshot.connectionState!=ConnectionState.done){return const AppLoading();}
+        if(snapshot.hasError){return AppErrorState(message:'History load nahi hui.',onRetry:_refresh);}
+        return _History(key:ObjectKey(snapshot.data),initial:snapshot.data??[],
+          load:(offset)=>_repo.history(widget.painter,_person.id,offset:offset));
+      })),
+    ])));
+  }
+}
+
+class _History extends StatefulWidget{
+  const _History({super.key,required this.initial,required this.load});
+  final List<KhataEntry> initial;
+  final Future<List<KhataEntry>> Function(int) load;
+  @override
+  State<_History> createState()=>_HistoryState();
+}
+class _HistoryState extends State<_History>{
+  late final _rows=[...widget.initial];
+  late bool _more=_rows.length==50;
+  bool _busy=false;
+  Future<void> _next()async{
+    if(_busy){return;}
+    setState(()=>_busy=true);
+    try{final rows=await widget.load(_rows.length);
+      if(mounted){setState((){_rows.addAll(rows);_more=rows.length==50;});}}
+    catch(error){if(mounted){showAppMessage(context,_message(error),isError:true);}}
+    finally{if(mounted){setState(()=>_busy=false);}}
+  }
+  @override
+  Widget build(BuildContext context)=>_rows.isEmpty?const AppEmptyState(message:'Abhi koi transaction nahi.'):
+    ListView.builder(padding:const EdgeInsets.symmetric(horizontal:AppSpacing.lg),
+      itemCount:_rows.length+(_more?1:0),itemBuilder:(context,i){
+      if(i==_rows.length){return TextButton(onPressed:_busy?null:_next,child:const Text('Aur dekhein'));}
+      final e=_rows[i];
+      final date=DateTime.parse(e.date).toUtc().add(const Duration(hours:5));
+      return Card(child:ListTile(title:Text(e.label),
+        subtitle:Text('${MaterialLocalizations.of(context).formatShortDate(date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}'),
+        trailing:Text('Rs. ${Money.format(e.amount)}'),
+        onTap:e.billId==null?null:()=>openBillDetails(context,e.billId!)));
+    });
+}
+
+class _MovementForm extends StatefulWidget{
+  const _MovementForm({required this.accounts,required this.advance,required this.maximum});
+  final List<BillAccount> accounts;
+  final bool advance;
+  final int maximum;
+  @override
+  State<_MovementForm> createState()=>_MovementFormState();
+}
+class _MovementFormState extends State<_MovementForm>{
+  final _form=GlobalKey<FormState>();
+  late final _amount=TextEditingController(text:widget.advance?'':Money.format(widget.maximum));
+  final _notes=TextEditingController();
+  late String? _account=widget.accounts.where((a)=>a.defaultCash).firstOrNull?.id??widget.accounts.firstOrNull?.id;
+  @override
+  void dispose(){_amount.dispose();_notes.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>Form(key:_form,child:Column(mainAxisSize:MainAxisSize.min,children:[
+    AppTextField(label:'Raqam',controller:_amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),
+      validator:(v){try{final n=Money.parse(v??'');return n<=0||(!widget.advance&&n>widget.maximum)?'Sahi raqam likhein.':null;}
+      on FormatException{return 'Sahi raqam likhein.';}}),
+    const SizedBox(height:AppSpacing.md),
+    AppSelectionField(label:'Account',value:_account,options:widget.accounts.map((a)=>AppSelectionOption(a.id,a.name)).toList(),
+      onChanged:(v)=>setState(()=>_account=v)),
+    const SizedBox(height:AppSpacing.md),
+    AppTextField(label:'Note (optional)',controller:_notes),
+    const SizedBox(height:AppSpacing.lg),
+    AppButton(label:'Save Karein',icon:LucideIcons.check,fullWidth:true,onPressed:_account==null?null:(){
+      if(_form.currentState!.validate()){Navigator.pop(context,KhataMovement(_account!,Money.parse(_amount.text),widget.advance,_notes.text));}
+    }),
+  ]));
+}
