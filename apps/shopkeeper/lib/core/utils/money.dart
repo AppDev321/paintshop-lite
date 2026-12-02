@@ -21,7 +21,8 @@ class Money {
     final amount = value.abs();
     final digits = (amount ~/ 100).toString();
     final grouped = digits.replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',',
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
     );
     final sign = value < 0 ? '-' : '';
     final fraction = amount % 100;

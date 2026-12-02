@@ -25,15 +25,19 @@ class BillPaymentForm extends StatefulWidget {
 class _BillPaymentFormState extends State<BillPaymentForm> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.initial?.customerName);
-  late final _phone = TextEditingController(text: widget.initial?.customerPhone);
+  late final _phone = TextEditingController(
+    text: widget.initial?.customerPhone,
+  );
   late final _discount = TextEditingController(
     text: widget.initial == null || widget.initial!.discount == 0
-        ? '' : Money.format(widget.initial!.discount),
+        ? ''
+        : Money.format(widget.initial!.discount),
   );
   late final _paid = TextEditingController(
     text: Money.format(widget.initial?.paid ?? widget.subtotal),
   );
-  late String? _account = widget.initial?.accountId ??
+  late String? _account =
+      widget.initial?.accountId ??
       widget.accounts.where((a) => a.defaultCash).firstOrNull?.id ??
       widget.accounts.firstOrNull?.id;
   late bool _showCustomer = _name.text.isNotEmpty || _phone.text.isNotEmpty;
@@ -74,13 +78,16 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       showAppMessage(context, 'Payment account select karein.', isError: true);
       return;
     }
-    Navigator.pop(context, BillPaymentInput(
-      accountId: _account,
-      paid: _received!,
-      discount: _money(_discount.text)!,
-      customerName: _name.text,
-      customerPhone: _phone.text,
-    ));
+    Navigator.pop(
+      context,
+      BillPaymentInput(
+        accountId: _account,
+        paid: _received!,
+        discount: _money(_discount.text)!,
+        customerName: _name.text,
+        customerPhone: _phone.text,
+      ),
+    );
   }
 
   @override
@@ -102,10 +109,13 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                 children: [
                   Text('Kul raqam', style: theme.textTheme.bodyMedium),
                   const SizedBox(height: AppSpacing.xs),
-                  Text('Rs. ${Money.format(_total)}',
+                  Text(
+                    'Rs. ${Money.format(_total)}',
                     style: theme.textTheme.headlineMedium?.copyWith(
-                      color: colors.primary, fontWeight: FontWeight.w700,
-                    )),
+                      color: colors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -118,8 +128,11 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             onChanged: (_) => setState(() {}),
             validator: (v) {
               final amount = _money(v ?? '');
-              return amount == null || amount > _total || (v ?? '').trim().isEmpty
-                  ? 'Sahi wasool raqam likhein.' : null;
+              return amount == null ||
+                      amount > _total ||
+                      (v ?? '').trim().isEmpty
+                  ? 'Sahi wasool raqam likhein.'
+                  : null;
             },
           ),
           if ((_received ?? 0) > 0) ...[
@@ -127,7 +140,9 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             AppSelectionField(
               label: 'Payment account',
               value: _account,
-              options: widget.accounts.map((a) => AppSelectionOption(a.id, a.name)).toList(),
+              options: widget.accounts
+                  .map((a) => AppSelectionOption(a.id, a.name))
+                  .toList(),
               onChanged: (v) => setState(() => _account = v),
             ),
           ],
@@ -136,11 +151,13 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             children: [
               Text('Baqi udhaar', style: theme.textTheme.titleSmall),
               const Spacer(),
-              Text('Rs. ${Money.format(_due > 0 ? _due : 0)}',
+              Text(
+                'Rs. ${Money.format(_due > 0 ? _due : 0)}',
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: _due > 0 ? colors.error : colors.primary,
                   fontWeight: FontWeight.w700,
-                )),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -158,12 +175,15 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             AppTextField(
               label: 'Discount (Rs.)',
               controller: _discount,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               onChanged: (_) => _changeDiscount(),
               validator: (v) {
                 final amount = _money(v ?? '');
                 return amount == null || amount >= widget.subtotal
-                    ? 'Discount total se kam ho.' : null;
+                    ? 'Discount total se kam ho.'
+                    : null;
               },
             ),
           ],
@@ -178,14 +198,19 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             ),
           if (_needsCustomer || _showCustomer) ...[
             const SizedBox(height: AppSpacing.md),
-            Text(_needsCustomer ? 'Udhaar ke liye customer' : 'Customer',
-              style: theme.textTheme.titleSmall),
+            Text(
+              _needsCustomer ? 'Udhaar ke liye customer' : 'Customer',
+              style: theme.textTheme.titleSmall,
+            ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
               label: 'Naam',
               controller: _name,
-              validator: (v) => (_needsCustomer || _phone.text.trim().isNotEmpty)
-                  && (v ?? '').trim().isEmpty ? 'Naam zaroori hai.' : null,
+              validator: (v) =>
+                  (_needsCustomer || _phone.text.trim().isNotEmpty) &&
+                      (v ?? '').trim().isEmpty
+                  ? 'Naam zaroori hai.'
+                  : null,
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
@@ -198,7 +223,8 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                   return null;
                 }
                 return RegExp(r'^(03\d{9}|\+923\d{9})$').hasMatch(phone)
-                    ? null : 'Sahi mobile likhein.';
+                    ? null
+                    : 'Sahi mobile likhein.';
               },
             ),
           ],
