@@ -67,11 +67,24 @@ class TransferForm extends StatefulWidget {
 }
 
 class _TransferFormState extends State<TransferForm> {
+  final _form = GlobalKey<FormState>();
   String? from;
   String? to;
   final amount = TextEditingController();
   final notes = TextEditingController();
   bool negative = false;
+
+  bool get _needsConfirmation {
+    final selected = widget.rows.where((account) => account.id == from);
+    if (selected.isEmpty) {
+      return false;
+    }
+    try {
+      return Money.parse(amount.text) > selected.first.balance;
+    } on FormatException {
+      return false;
+    }
+  }
   @override
   void dispose() {
     amount.dispose();
@@ -89,7 +102,9 @@ class _TransferFormState extends State<TransferForm> {
       )
       .toList();
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Form(
+    key: _form,
+    child: Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -97,7 +112,10 @@ class _TransferFormState extends State<TransferForm> {
         label: 'Kis account se',
         value: from,
         options: items.where((item) => item.value != to).toList(),
-        onChanged: (value) => setState(() => from = value),
+        onChanged: (value) => setState(() {
+          from = value;
+          negative = false;
+        }),
       ),
       const SizedBox(height: AppSpacing.md),
       AppSelectionField(
@@ -111,11 +129,24 @@ class _TransferFormState extends State<TransferForm> {
         controller: amount,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         label: 'Raqam',
+        onChanged: (_) => setState(() => negative = false),
+        validator: (value) {
+          try {
+            if (Money.parse(value ?? '') > 0) {
+              return null;
+            }
+          } on FormatException {
+            return 'Sahi raqam likhein.';
+          }
+          return 'Raqam zero se zyada honi chahiye.';
+        },
       ),
       const SizedBox(height: AppSpacing.md),
       AppTextField(controller: notes, label: 'Note (optional)'),
       const SizedBox(height: AppSpacing.sm),
-      CheckboxListTile(
+      if (_needsConfirmation)
+        CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
         value: negative,
         onChanged: (v) => setState(() => negative = v ?? false),
         title: const Text('Kam balance ho to bhi transfer karein'),
@@ -125,16 +156,23 @@ class _TransferFormState extends State<TransferForm> {
         label: 'Transfer Karein',
         icon: Icons.swap_horiz,
         fullWidth: true,
-        onPressed: from == null || to == null || from == to
+        onPressed: from == null || to == null || from == to ||
+            (_needsConfirmation && !negative)
             ? null
-            : () => Navigator.pop(context, {
+            : () {
+                if (!_form.currentState!.validate()) {
+                  return;
+                }
+                Navigator.pop(context, {
                 'from': from!,
                 'to': to!,
                 'amount': amount.text,
                 'notes': notes.text,
                 'negative': negative ? 'yes' : 'no',
-              }),
+              });
+              },
       ),
     ],
+    ),
   );
 }

@@ -71,6 +71,7 @@ class _AccountActionFormState extends State<AccountActionForm> {
             options: widget.accounts,
             onChanged: (value) => setState(() {
               _account = value;
+              _allowNegative = false;
             }),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -88,6 +89,7 @@ class _AccountActionFormState extends State<AccountActionForm> {
                   ],
             onChanged: (value) => setState(() {
               _increase = value == 'increase';
+              _allowNegative = false;
             }),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -113,7 +115,8 @@ class _AccountActionFormState extends State<AccountActionForm> {
             maxLines: 2,
           ),
           const SizedBox(height: AppSpacing.sm),
-          CheckboxListTile(
+          if (!_adjustment || !_increase)
+            CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _allowNegative,
             title: const Text('Kam balance ho to bhi save karein'),

@@ -27,10 +27,6 @@ class AccountsState {
   List<Account> get activeAccounts =>
       accounts.where((account) => account.active).toList();
 
-  bool get cashReady =>
-      accounts.any((account) => account.category == 'cash') &&
-      accounts.any((account) => account.isPersonal);
-
   AccountsState withBusy(bool value) =>
       AccountsState(accounts: accounts, isOwner: isOwner, busy: value);
 }
@@ -49,6 +45,7 @@ class AccountsController extends AsyncNotifier<AccountsState> {
   Future<AccountsState> _load() async {
     final service = _service;
     final owner = await service.isOwner();
+    await service.ensureCashAccounts();
     final accounts = await service.list();
     return AccountsState(accounts: accounts, isOwner: owner);
   }
@@ -58,7 +55,10 @@ class AccountsController extends AsyncNotifier<AccountsState> {
       return;
     }
     state = const AsyncLoading();
-    state = await AsyncValue.guard(_load);
+    final refreshed = await AsyncValue.guard(_load);
+    if (ref.mounted) {
+      state = refreshed;
+    }
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -83,8 +83,6 @@ class AccountsController extends AsyncNotifier<AccountsState> {
       }
     }
   }
-
-  Future<void> initialize() => _run(_service.initializeCashAccounts);
 
   Future<void> add(Map<String, String> values) => _run(
     () => _service.add(

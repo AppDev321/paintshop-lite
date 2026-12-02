@@ -10,12 +10,10 @@ class AccountCard extends StatelessWidget {
     super.key,
     required this.account,
     this.onTap,
-    this.onEdit,
   });
 
   final Account account;
   final VoidCallback? onTap;
-  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -29,12 +27,7 @@ class AccountCard extends StatelessWidget {
           _ => Icons.account_balance_wallet_outlined,
         }, color: AppColors.primary),
         title: Text(account.name),
-        subtitle: Text(
-          account.active ? 'Active' : 'Band',
-          style: TextStyle(
-            color: account.active ? AppColors.success : AppColors.textSecondary,
-          ),
-        ),
+        subtitle: account.active ? null : const Text('Band'),
         trailing: Text(
           'Rs. ${Money.format(account.balance)}',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -44,7 +37,6 @@ class AccountCard extends StatelessWidget {
           ),
         ),
         onTap: onTap,
-        onLongPress: onEdit,
       ),
     ),
   );

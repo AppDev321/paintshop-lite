@@ -143,6 +143,28 @@ class AccountsService {
     return id;
   }
 
+  Future<void> ensureCashAccounts() async {
+    final details = await setup.details();
+    final missing = await _query(
+      '''SELECT 1 FROM workers w WHERE w.shop_id = ? AND w.status = 'active'
+         AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.shop_id = w.shop_id
+           AND a.worker_id = w.id AND a.account_category = 'cash')
+         UNION ALL
+         SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM accounts
+           WHERE shop_id = ? AND account_category = 'personal')
+         LIMIT 1''',
+      [details.shopId, details.shopId],
+    );
+    if (missing.isEmpty) {
+      return;
+    }
+    try {
+      await initializeCashAccounts();
+    } on LicenseWriteDenied {
+      // Expired shops can still view their existing accounts.
+    }
+  }
+
   Future<void> initializeCashAccounts() => _mutate((d, actor, now, op) async {
     final workers = await _query(
       '''SELECT w.id,w.name,w.role FROM workers w

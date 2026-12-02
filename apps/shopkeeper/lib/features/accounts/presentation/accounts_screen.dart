@@ -80,10 +80,7 @@ class _AccountsContent extends StatelessWidget {
     }
   }
 
-  Future<void> _transfer(
-    BuildContext context, {
-    TransferRecord? previous,
-  }) async {
+  Future<void> _transfer(BuildContext context) async {
     final accounts = state.businessAccounts;
     if (accounts.length < 2) {
       showAppMessage(
@@ -203,7 +200,6 @@ class _AccountsContent extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: AppSpacing.lg),
           child: AccountActions(
             state: state,
-            onInitialize: () => _run(context, controller.initialize),
             onAdd: () => _add(context),
             onTransfer: () => _transfer(context),
             onTransferHistory: () => _transferHistory(context),
@@ -216,9 +212,6 @@ class _AccountsContent extends StatelessWidget {
       return AccountCard(
         account: account,
         onTap: state.busy ? null : () => _history(context, account),
-        onEdit: state.busy || !state.isOwner || !account.canManage
-            ? null
-            : () => _rename(context, account),
       );
     },
   );

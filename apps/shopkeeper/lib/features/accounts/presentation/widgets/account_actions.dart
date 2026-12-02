@@ -8,7 +8,6 @@ class AccountActions extends StatelessWidget {
   const AccountActions({
     super.key,
     required this.state,
-    required this.onInitialize,
     required this.onAdd,
     required this.onTransfer,
     required this.onTransferHistory,
@@ -17,7 +16,6 @@ class AccountActions extends StatelessWidget {
   });
 
   final AccountsState state;
-  final VoidCallback onInitialize;
   final VoidCallback onAdd;
   final VoidCallback onTransfer;
   final VoidCallback onTransferHistory;
@@ -28,16 +26,6 @@ class AccountActions extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (!state.cashReady) ...[
-        AppButton(
-          label: 'Cash accounts tayyar karein',
-          icon: Icons.account_balance_wallet_outlined,
-          style: AppButtonStyle.secondary,
-          fullWidth: true,
-          onPressed: state.busy ? null : onInitialize,
-        ),
-        const SizedBox(height: AppSpacing.md),
-      ],
       Row(
         children: [
           Expanded(
@@ -51,7 +39,7 @@ class AccountActions extends StatelessWidget {
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: AppButton(
-              label: 'Raqam Transfer',
+              label: 'Transfer',
               icon: Icons.swap_horiz,
               style: AppButtonStyle.secondary,
               fullWidth: true,
@@ -65,7 +53,7 @@ class AccountActions extends StatelessWidget {
         children: [
           Expanded(
             child: AppButton(
-              label: 'Balance Adjustment',
+              label: 'Adjustment',
               icon: Icons.tune,
               style: AppButtonStyle.secondary,
               fullWidth: true,
@@ -90,16 +78,6 @@ class AccountActions extends StatelessWidget {
         style: AppButtonStyle.text,
         onPressed: state.busy ? null : onTransferHistory,
       ),
-      if (state.cashReady)
-        Align(
-          alignment: Alignment.centerRight,
-          child: AppButton(
-            label: 'Cash accounts check karein',
-            icon: Icons.refresh,
-            style: AppButtonStyle.text,
-            onPressed: state.busy ? null : onInitialize,
-          ),
-        ),
     ],
   );
 }

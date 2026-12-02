@@ -151,11 +151,24 @@ class ShopSetupService {
         'INSERT INTO shop_settings (shop_id, updated_at) VALUES (?, ?)',
         [details.shopId, now],
       );
+      final ownerId = const Uuid().v4();
       await _db.customStatement(
         '''INSERT INTO workers
         (id, shop_id, name, phone, role, created_at, updated_at)
         VALUES (?, ?, ?, ?, 'owner', ?, ?)''',
-        [const Uuid().v4(), details.shopId, ownerName, phone, now, now],
+        [ownerId, details.shopId, ownerName, phone, now, now],
+      );
+      await _db.customStatement(
+        '''INSERT INTO accounts
+           (id,shop_id,name,account_type,account_category,worker_id,
+            created_at,updated_at) VALUES (?,?,?,'asset','cash',?,?,?)''',
+        [const Uuid().v4(), details.shopId, '$ownerName Cash', ownerId, now, now],
+      );
+      await _db.customStatement(
+        '''INSERT INTO accounts
+           (id,shop_id,name,account_type,account_category,created_at,updated_at)
+           VALUES (?,?,'Shop Drawer','asset','personal',?,?)''',
+        [const Uuid().v4(), details.shopId, now, now],
       );
       await _db.customStatement(
         'INSERT INTO local_device_state (device_id) VALUES (?)',
