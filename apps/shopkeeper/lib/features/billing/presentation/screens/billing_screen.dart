@@ -14,7 +14,7 @@ import 'bill_history_screen.dart';
 import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_payment_form.dart';
 import '../widgets/bill_product_picker.dart';
-import '../widgets/held_bill_card.dart';
+import '../widgets/held_bills_list.dart';
 
 class BillingScreen extends ConsumerStatefulWidget {
   const BillingScreen({super.key});
@@ -178,41 +178,12 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       showAppMessage(context, 'Pehle current bill save ya hold karein.');
       return;
     }
-    final future = _controller.heldBills();
     final id = await showAppBottomSheet<String>(
       context,
       title: 'Hold Bills',
-      builder: (_) => FutureBuilder<List<HeldBillSummary>>(
-        future: future,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const AppErrorState(message: 'Hold bills load nahi huay.');
-          }
-          if (!snapshot.hasData) {
-            return const AppLoading();
-          }
-          if (snapshot.data!.isEmpty) {
-            return const AppEmptyState(message: 'Koi hold bill nahi hai.');
-          }
-          final bills = snapshot.data!;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${bills.length} hold bills',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              for (final bill in bills) ...[
-                HeldBillCard(
-                  bill: bill,
-                  onTap: () => Navigator.pop(context, bill.id),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-            ],
-          );
-        },
+      builder: (_) => HeldBillsList(
+        load: _controller.heldBills,
+        delete: _controller.deleteHeld,
       ),
     );
     if (id == null || !mounted) {

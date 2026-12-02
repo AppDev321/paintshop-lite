@@ -6,10 +6,11 @@ import '../../../../core/utils/money.dart';
 import '../../models/bill.dart';
 
 class HeldBillCard extends StatelessWidget {
-  const HeldBillCard({super.key, required this.bill, required this.onTap});
+  const HeldBillCard({super.key, required this.bill, required this.onTap, required this.onDelete});
 
   final HeldBillSummary bill;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   String _time(BuildContext context) {
     final date = bill.updatedAt.toUtc().add(const Duration(hours: 5));
@@ -85,6 +86,7 @@ class HeldBillCard extends StatelessWidget {
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
+                  IconButton(tooltip: 'Hold bill delete karein', icon: Icon(LucideIcons.trash2, size: 20, color: colors.error), onPressed: onDelete),
                   Text(
                     'Resume',
                     style: theme.textTheme.labelLarge?.copyWith(
