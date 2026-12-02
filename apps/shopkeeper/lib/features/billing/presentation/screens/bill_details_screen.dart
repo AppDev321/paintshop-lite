@@ -1,4 +1,8 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:printing/printing.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:pdf/pdf.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -7,6 +11,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../data/billing_repository.dart';
+import '../../data/bill_pdf.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_status_chip.dart';
 
@@ -43,9 +48,43 @@ class BillDetailsScreen extends ConsumerWidget {
   }
 }
 
-class _ReceiptContent extends StatelessWidget {
+class _ReceiptContent extends StatefulWidget {
   const _ReceiptContent({required this.bill});
   final BillReceipt bill;
+
+  @override
+  State<_ReceiptContent> createState() => _ReceiptContentState();
+}
+
+class _ReceiptContentState extends State<_ReceiptContent> {
+  BillReceipt get bill => widget.bill;
+  bool _busy = false;
+
+  Future<void> _export(String action) async {
+    if (_busy) { return; }
+    setState(() => _busy = true);
+    try {
+      if (action == 'print') {
+        await Printing.layoutPdf(name: BillPdf.filename(bill), format: PdfPageFormat.a5,
+          onLayout: (format) => BillPdf.build(bill, format: format));
+      } else {
+        final bytes = await BillPdf.build(bill);
+        if (!mounted) { return; }
+        if (action == 'share') {
+          await Printing.sharePdf(bytes: bytes, filename: BillPdf.filename(bill));
+        } else {
+          final location = await getSaveLocation(suggestedName: BillPdf.filename(bill));
+          if (location == null) { return; }
+          await XFile.fromData(bytes, mimeType: 'application/pdf', name: BillPdf.filename(bill)).saveTo(location.path);
+          if (mounted) { showAppMessage(context, 'PDF save ho gayi.'); }
+        }
+      }
+    } catch (_) {
+      if (mounted) { showAppMessage(context, 'Bill export nahi hua. Dobara koshish karein.', isError: true); }
+    } finally {
+      if (mounted) { setState(() => _busy = false); }
+    }
+  }
 
   Widget _amount(
     BuildContext context,
@@ -265,7 +304,21 @@ class _ReceiptContent extends StatelessWidget {
           ]),
         ],
         const SizedBox(height: AppSpacing.lg),
+        Row(children: [
+          Expanded(child: AppButton(label: 'Print Bill', icon: LucideIcons.printer,
+            onPressed: _busy ? null : () => _export('print'))),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: AppButton(label: 'Share PDF', icon: LucideIcons.share2,
+            style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('share'))),
+        ]),
+        if (defaultTargetPlatform == TargetPlatform.windows) ...[
+          const SizedBox(height: AppSpacing.sm),
+          AppButton(label: 'PDF Save Karein', icon: LucideIcons.download,
+            style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('save')),
+        ],
+        const SizedBox(height: AppSpacing.sm),
         AppButton(
+          style: AppButtonStyle.text,
           label: 'Bill Copy Karein',
           icon: LucideIcons.copy,
           fullWidth: true,
