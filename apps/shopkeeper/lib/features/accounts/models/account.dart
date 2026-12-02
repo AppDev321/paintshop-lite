@@ -23,10 +23,16 @@ class AccountTransaction {
     required this.description,
     required this.businessDate,
     required this.amount,
+    required this.createdAt,
+    required this.worker,
+    required this.counterpart,
+    required this.reason,
+    required this.runningBalance,
   });
 
   final String id;
   final String description;
   final String businessDate;
-  final int amount;
+  final int amount, runningBalance;
+  final String createdAt, worker, counterpart, reason;
 }

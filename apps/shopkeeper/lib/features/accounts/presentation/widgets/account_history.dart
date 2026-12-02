@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -70,10 +71,10 @@ class AccountHistory extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: AppButton(
-                    label: 'Band Karein',
-                    icon: Icons.block,
+                    label: 'Delete Karein',
+                    icon: LucideIcons.trash2,
                     style: AppButtonStyle.text,
-                    onPressed: () =>
+                    onPressed: account.balance != 0 ? null : () =>
                         Navigator.pop(context, HistoryAction.deactivate),
                   ),
                 ),
@@ -88,11 +89,40 @@ class AccountHistory extends StatelessWidget {
             )
           else
             for (final transaction in transactions)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(transaction.description),
-                subtitle: Text(transaction.businessDate),
-                trailing: Text('Rs. ${Money.format(transaction.amount)}'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(AppSpacing.md),
+                    leading: Icon(transaction.amount >= 0 ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight,
+                      color: transaction.amount >= 0 ? AppColors.primary : AppColors.error),
+                    title: Text(transaction.description),
+                    subtitle: Text('${transaction.businessDate} · ${transaction.amount >= 0 ? '+' : '-'} Rs. ${Money.format(transaction.amount.abs())}'),
+                    trailing: Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: () => showAppBottomSheet<void>(
+                      context,
+                      title: 'Transaction Details',
+                      builder: (context) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(transaction.description, style: Theme.of(context).textTheme.titleLarge),
+                          const SizedBox(height: AppSpacing.md),
+                          Text('Rs. ${Money.format(transaction.amount)}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: transaction.amount >= 0 ? AppColors.primary : AppColors.error)),
+                          const Divider(height: 24),
+                          Text('Account: ${account.name}'),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text('Tareekh: ${transaction.businessDate}'),
+                          if (transaction.worker.isNotEmpty) Text('Darj kiya: ${transaction.worker}'),
+                          if (transaction.counterpart.isNotEmpty) Text('Doosra account: ${transaction.counterpart}'),
+                          if (transaction.reason.isNotEmpty) Text('Wajah: ${transaction.reason}'),
+                          const Divider(height: 24),
+                          Text('Entry ke baad balance: Rs. ${Money.format(transaction.runningBalance)}'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
         ],
       );

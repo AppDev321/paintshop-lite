@@ -84,8 +84,14 @@ class AccountsService {
     await _actor(d);
     final rows = await _query(
       '''SELECT t.id,t.description,t.business_date,t.created_at,
-      l.debit_amount,l.credit_amount FROM ledger_entries l
+      l.debit_amount,l.credit_amount,
+      coalesce(w.name,'') AS worker,
+      coalesce((SELECT group_concat(a.name, ', ') FROM ledger_entries other JOIN accounts a ON a.shop_id=other.shop_id AND a.id=other.account_id WHERE other.shop_id=l.shop_id AND other.transaction_id=l.transaction_id AND other.account_id<>l.account_id AND a.account_category<>'system'),'') AS counterpart,
+      coalesce((SELECT reason FROM audit_history h WHERE h.shop_id=t.shop_id AND h.entity_id=t.source_id AND h.reason IS NOT NULL ORDER BY h.created_at DESC LIMIT 1),'') AS reason,
+      sum(l.debit_amount-l.credit_amount) OVER (ORDER BY t.created_at,l.id ROWS UNBOUNDED PRECEDING) AS running_balance
+      FROM ledger_entries l
       JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
+      LEFT JOIN workers w ON w.shop_id=t.shop_id AND w.id=t.worker_id
       WHERE l.shop_id=? AND l.account_id=? ORDER BY t.created_at DESC,l.id DESC LIMIT 100''',
       [d.shopId, id],
     );
@@ -95,6 +101,11 @@ class AccountsService {
             id: row.read<String>('id'),
             description: row.read<String>('description'),
             businessDate: row.read<String>('business_date'),
+            createdAt: row.read<String>('created_at'),
+            worker: row.read<String>('worker'),
+            counterpart: row.read<String>('counterpart'),
+            reason: row.read<String>('reason'),
+            runningBalance: row.read<int>('running_balance'),
             amount:
                 row.read<int>('debit_amount') - row.read<int>('credit_amount'),
           ),

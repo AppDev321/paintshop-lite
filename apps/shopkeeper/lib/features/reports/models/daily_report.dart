@@ -10,11 +10,15 @@ class AccountDailyReport {
     required this.actualClosing,
     required this.hasOpening,
     required this.hasClosing,
+    required this.ledgerBalance,
+    required this.fullIncoming,
+    required this.fullOutgoing,
   });
 
   final String id, name, category;
   final int opening, incoming, outgoing, expected, actualClosing;
   final bool hasOpening, hasClosing;
+  final int ledgerBalance, fullIncoming, fullOutgoing;
   int get difference => hasClosing ? actualClosing - expected : 0;
 }
 

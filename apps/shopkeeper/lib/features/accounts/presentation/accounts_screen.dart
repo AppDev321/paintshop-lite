@@ -157,8 +157,8 @@ class _AccountsContent extends StatelessWidget {
   Future<void> _deactivate(BuildContext context, Account account) async {
     final confirmed = await showAppConfirmation(
       context,
-      title: 'Account band karein?',
-      message: 'Sirf zero balance wala account band ho sakta hai.',
+      title: 'Account delete karein?',
+      message: 'Account active list se hat jayega. Purana hisaab mehfooz rahega.',
       destructive: true,
     );
     if (confirmed && context.mounted) {

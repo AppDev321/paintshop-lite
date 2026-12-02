@@ -289,6 +289,9 @@ class ReportsRepository {
            coalesce(m.incoming,0) AS incoming,
            coalesce(m.outgoing,0) AS outgoing,
            coalesce(c.actual_amount,0) AS actual_closing,
+           coalesce(f.ledger_balance,0) AS ledger_balance,
+           coalesce(f.full_incoming,0) AS full_incoming,
+           coalesce(f.full_outgoing,0) AS full_outgoing,
            CASE WHEN o.id IS NULL THEN 0 ELSE 1 END AS has_opening,
            CASE WHEN c.id IS NULL THEN 0 ELSE 1 END AS has_closing
          FROM accounts a
@@ -312,11 +315,17 @@ class ReportsRepository {
              ), '0000')
            GROUP BY l.shop_id,l.account_id
          ) m ON m.account_id=a.id AND m.shop_id=a.shop_id
+         LEFT JOIN (SELECT l.shop_id,l.account_id,
+           sum(CASE WHEN t.business_date<=? THEN l.debit_amount-l.credit_amount ELSE 0 END) AS ledger_balance,
+           sum(CASE WHEN t.business_date BETWEEN ? AND ? THEN l.debit_amount ELSE 0 END) AS full_incoming,
+           sum(CASE WHEN t.business_date BETWEEN ? AND ? THEN l.credit_amount ELSE 0 END) AS full_outgoing
+           FROM ledger_entries l JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
+           WHERE l.shop_id=? GROUP BY l.shop_id,l.account_id) f ON f.shop_id=a.shop_id AND f.account_id=a.id
          WHERE a.shop_id=? AND a.is_active=1
            AND (a.account_category IN ('bank','wallet')
              OR (a.account_category='cash' AND w.role='owner'))
          ORDER BY a.account_category,a.name COLLATE NOCASE''',
-      [startDate, endDate, shopId, startDate, endDate, startDate, shopId],
+      [startDate, endDate, shopId, startDate, endDate, startDate, endDate, startDate, endDate, startDate, endDate, shopId, shopId],
     );
     return rows.map((r) {
       final opening = r.read<int>('opening');
@@ -326,6 +335,9 @@ class ReportsRepository {
         id: r.read<String>('id'),
         name: r.read<String>('name'),
         category: r.read<String>('account_category'),
+        ledgerBalance: r.read<int>('ledger_balance'),
+        fullIncoming: r.read<int>('full_incoming'),
+        fullOutgoing: r.read<int>('full_outgoing'),
         opening: opening,
         incoming: incoming,
         outgoing: outgoing,
@@ -863,14 +875,17 @@ class ReportsRepository {
   ) async {
     final rows = await _query(
       '''SELECT date(datetime(a.created_at,'+5 hours')) AS business_date,
-           a.action,a.entity_type,a.entity_id,coalesce(w.name,'') AS worker,
+           a.action,a.entity_type,a.entity_id,coalesce(b.bill_number, acc.name, '') AS reference,coalesce(w.name,'') AS worker,
            coalesce(a.reason,'') AS reason
          FROM audit_history a
+         LEFT JOIN bills b ON b.shop_id=a.shop_id AND b.id=a.entity_id AND a.action='correct_bill'
+         LEFT JOIN account_adjustments adj ON adj.shop_id=a.shop_id AND adj.id=a.entity_id AND a.action='account_adjustment'
+         LEFT JOIN accounts acc ON acc.shop_id=adj.shop_id AND acc.id=adj.account_id
          LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
          WHERE a.shop_id=?
            AND date(datetime(a.created_at,'+5 hours')) BETWEEN ? AND ?
            AND (lower(a.action) LIKE '%correct%'
-             OR lower(a.action) LIKE '%edit%'
+             OR lower(a.action) LIKE 'edit_expense%'
              OR lower(a.action) LIKE '%adjust%'
              OR lower(a.action) LIKE '%cancel%'
              OR lower(a.action) LIKE '%closing%')
@@ -881,9 +896,14 @@ class ReportsRepository {
         .map(
           (r) => CorrectionReport(
             date: r.read<String>('business_date'),
-            action: r.read<String>('action'),
-            entity:
-                '${r.read<String>('entity_type')} · ${r.read<String>('entity_id')}',
+            action: switch (r.read<String>('action')) {
+              'correct_bill' => 'Bill correction',
+              'cancel_transfer' => 'Transfer cancel',
+              'account_adjustment' => 'Balance adjustment',
+              'daily_closing' => 'Daily closing',
+              final value => value.replaceAll('_', ' '),
+            },
+            entity: r.read<String>('reference'),
             worker: r.read<String>('worker'),
             reason: r.read<String>('reason'),
           ),

@@ -76,6 +76,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       if (!mounted) {
         return;
       }
+      final recent = expense == null ? await ref.read(expensesRepositoryProvider).recentNames() : <Expense>[];
+      if (!mounted) return;
       final input = await showAppBottomSheet<ExpenseInput>(
         context,
         heightFactor: .90,
@@ -88,6 +90,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           accounts: accounts,
           expense: expense,
           editing: editing,
+          recent: recent,
         ),
       );
       if (input == null || !mounted) {
@@ -360,8 +363,10 @@ class _ExpenseForm extends StatefulWidget {
     required this.accounts,
     this.expense,
     this.editing = false,
+    this.recent = const [],
   });
   final bool editing;
+  final List<Expense> recent;
   final List<BillAccount> accounts;
   final Expense? expense;
   @override
@@ -430,6 +435,14 @@ class _ExpenseFormState extends State<_ExpenseForm> {
           if (existing == null || widget.editing) ...[
             Text('Kharcha ki details', style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.md),
+            if (existing == null && widget.recent.isNotEmpty) ...[
+              Text('Recent kharchay', style: theme.textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.xs, children: [
+                for (final item in widget.recent) ActionChip(label: Text(item.name), onPressed: () => setState(() { _name.text = item.name; _category.text = item.category; })),
+              ]),
+              const SizedBox(height: AppSpacing.md),
+            ],
             AppTextField(
               label: 'Kharcha ka naam',
               prefixIcon: LucideIcons.wallet,
