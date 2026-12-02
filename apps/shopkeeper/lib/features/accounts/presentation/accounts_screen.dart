@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../data/accounts_service.dart';
+import 'account_action_form.dart';
 
 class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
@@ -18,16 +19,22 @@ class AccountsScreen extends ConsumerStatefulWidget {
 class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   late Future<List<QueryRow>> _rows;
   bool _busy = false;
+  bool _owner = false;
   AccountsService get service => ref.read(accountsServiceProvider);
 
   @override
   void initState() {
     super.initState();
-    _rows = service.list();
+    _rows = _load();
+  }
+
+  Future<List<QueryRow>> _load() async {
+    _owner = await service.isOwner();
+    return service.list();
   }
 
   void _refresh() {
-    final future = service.list();
+    final future = _load();
     setState(() {
       _rows = future;
     });
@@ -37,7 +44,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     Future<void> Function() action, {
     String success = 'Record save ho gaya.',
   }) async {
-    if (_busy) return;
+    if (_busy) {
+      return;
+    }
     setState(() {
       _busy = true;
     });
@@ -50,7 +59,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           return true;
         },
       );
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       _refresh();
       showAppMessage(context, success, type: AppMessageType.success);
     } catch (error) {
@@ -77,7 +88,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       title: 'Naya Account',
       builder: (_) => const _AccountForm(),
     );
-    if (result == null || !mounted) return;
+    if (result == null || !mounted) {
+      return;
+    }
     await _run(
       () => service.add(
         result['name']!,
@@ -108,7 +121,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       title: 'Raqam Transfer',
       builder: (_) => _TransferForm(rows: choices),
     );
-    if (result == null || !mounted) return;
+    if (result == null || !mounted) {
+      return;
+    }
     await _run(
       () => service.transfer(
         result['from']!,
@@ -118,6 +133,87 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         allowNegative: result['negative'] == 'yes',
       ),
     );
+  }
+
+  Future<void> _accountAction(
+    List<QueryRow> rows,
+    AccountAction action,
+  ) async {
+    final options = rows
+        .where((row) => row.read<int>('is_active') == 1 &&
+            (action == AccountAction.adjust ||
+                row.read<String>('account_category') != 'personal'))
+        .map((row) => AppSelectionOption(
+              row.read<String>('id'),
+              row.read<String>('name'),
+              subtitle: 'Rs. ${AccountsService.money(row.read<int>('balance'))}',
+            ))
+        .toList();
+    if (options.isEmpty) {
+      showAppMessage(
+        context,
+        'Pehle account tayyar karein.',
+        type: AppMessageType.warning,
+      );
+      return;
+    }
+    final result = await showAppBottomSheet<Map<String, String>>(
+      context,
+      title: action == AccountAction.adjust
+          ? 'Balance Adjustment'
+          : 'Malik Ki Raqam',
+      builder: (_) => AccountActionForm(action: action, accounts: options),
+    );
+    if (result == null || !mounted) {
+      return;
+    }
+    await _run(() async {
+      final amount = AccountsService.parseMoney(result['amount']!);
+      final increase = result['increase'] == 'yes';
+      final account = result['account']!;
+      final reason = result['reason']!;
+      final allowNegative = result['negative'] == 'yes';
+      if (action == AccountAction.adjust) {
+        await service.adjust(
+          account,
+          increase ? amount : -amount,
+          reason,
+          allowNegative: allowNegative,
+        );
+      } else {
+        await service.ownerFunds(
+          account,
+          increase ? 'contribution' : 'withdrawal',
+          amount,
+          reason,
+          allowNegative: allowNegative,
+        );
+      }
+    });
+  }
+
+  Future<void> _rename(QueryRow row) async {
+    final name = await showAppBottomSheet<String>(
+      context,
+      title: 'Account Edit Karein',
+      builder: (_) => AccountRenameForm(name: row.read<String>('name')),
+    );
+    if (name == null || !mounted) {
+      return;
+    }
+    await _run(() => service.rename(row.read<String>('id'), name));
+  }
+
+  Future<void> _deactivate(QueryRow row) async {
+    final confirmed = await showAppConfirmation(
+      context,
+      title: 'Account band karein?',
+      message: 'Sirf zero balance wala account band ho sakta hai.',
+      destructive: true,
+    );
+    if (confirmed && mounted) {
+      await _run(() => service.deactivate(row.read<String>('id')));
+    }
   }
 
   Future<void> _history(QueryRow account) async {
@@ -131,7 +227,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           if (snapshot.hasError) {
             return const AppErrorState(message: 'Hisaab load nahi hua.');
           }
-          if (!snapshot.hasData) return const AppLoading();
+          if (!snapshot.hasData) {
+            return const AppLoading();
+          }
           final rows = snapshot.data!;
           final balance = account.read<int>('balance');
           return Column(
@@ -160,6 +258,40 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
+              if (_owner &&
+                  account.read<int>('is_active') == 1 &&
+                  ['bank', 'wallet'].contains(
+                    account.read<String>('account_category'),
+                  )) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: 'Edit Karein',
+                        icon: Icons.edit_outlined,
+                        style: AppButtonStyle.secondary,
+                        onPressed: () async {
+                          Navigator.pop(context);
+                          await _rename(account);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: AppButton(
+                        label: 'Band Karein',
+                        icon: Icons.block,
+                        style: AppButtonStyle.text,
+                        onPressed: () async {
+                          Navigator.pop(context);
+                          await _deactivate(account);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
               if (rows.isEmpty)
                 const AppEmptyState(
                   message: 'Abhi koi entry nahi hai.',
@@ -223,7 +355,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   label: 'Naya Account',
                   icon: Icons.add,
                   fullWidth: true,
-                  onPressed: _busy ? null : _add,
+                  onPressed: _busy || !_owner ? null : _add,
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -234,6 +366,34 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   style: AppButtonStyle.secondary,
                   fullWidth: true,
                   onPressed: _busy ? null : () => _transfer(rows),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: 'Balance Adjustment',
+                  icon: Icons.tune,
+                  style: AppButtonStyle.secondary,
+                  fullWidth: true,
+                  onPressed: _busy
+                      ? null
+                      : () => _accountAction(rows, AccountAction.adjust),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: AppButton(
+                  label: 'Malik Ki Raqam',
+                  icon: Icons.account_balance_wallet_outlined,
+                  style: AppButtonStyle.secondary,
+                  fullWidth: true,
+                  onPressed: _busy
+                      ? null
+                      : () => _accountAction(rows, AccountAction.ownerFunds),
                 ),
               ),
             ],
@@ -285,27 +445,15 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                     ),
                   ),
                   onTap: _busy ? null : () => _history(row),
-                  onLongPress:
-                      _busy ||
+                  // Account management is available from the history sheet.
+
+                  onLongPress: _busy || !_owner ||
                           row.read<int>('is_active') != 1 ||
-                          ![
-                            'bank',
-                            'wallet',
-                          ].contains(row.read<String>('account_category'))
+                          !['bank', 'wallet'].contains(
+                            row.read<String>('account_category'),
+                          )
                       ? null
-                      : () async {
-                          final yes = await showAppConfirmation(
-                            context,
-                            title: 'Account band karein?',
-                            message: 'Sirf zero balance wala account band ho sakta hai.',
-                            destructive: true,
-                          );
-                          if (yes == true && mounted) {
-                            await _run(
-                              () => service.deactivate(row.read<String>('id')),
-                            );
-                          }
-                        },
+                      : () => _rename(row),
                 ),
               ),
             ),

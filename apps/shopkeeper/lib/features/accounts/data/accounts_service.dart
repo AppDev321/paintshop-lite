@@ -56,7 +56,9 @@ class AccountsService {
       AND w.status='active' ''',
       [d.deviceId, d.shopId, d.authUserId],
     );
-    if (rows.length != 1) throw StateError('Worker dobara select karein.');
+    if (rows.length != 1) {
+      throw StateError('Worker dobara select karein.');
+    }
     return rows.single;
   }
 
@@ -104,13 +106,15 @@ class AccountsService {
     String op,
     String type,
     String entity,
-    Map<String, Object?> payload,
-  ) async {
+    Map<String, Object?> payload, {
+    Map<String, Object?>? before,
+    String? reason,
+  }) async {
     final encoded = jsonEncode(payload);
     await db.customStatement(
       '''INSERT INTO audit_history
-      (id,shop_id,worker_id,device_id,entity_type,entity_id,action,after_data,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?)''',
+      (id,shop_id,worker_id,device_id,entity_type,entity_id,action,before_data,after_data,reason,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
       [
         uuid.v4(),
         d.shopId,
@@ -119,7 +123,9 @@ class AccountsService {
         type,
         entity,
         type,
+        before == null ? null : jsonEncode(before),
         encoded,
+        reason,
         now,
         now,
       ],
@@ -158,7 +164,9 @@ class AccountsService {
       'SELECT id FROM accounts WHERE shop_id=? AND system_code=?',
       [d.shopId, code],
     );
-    if (rows.isNotEmpty) return rows.single.read<String>('id');
+    if (rows.isNotEmpty) {
+      return rows.single.read<String>('id');
+    }
     final id = uuid.v4();
     await _insert(d, id, code, 'system', now, code: code, type: 'equity');
     return id;
@@ -323,7 +331,7 @@ class AccountsService {
 
   Future<QueryRow> _account(ActivationDetails d, String id) async {
     final rows = await _query(
-      '''SELECT a.id,a.name,a.account_category,a.is_active,
+      '''SELECT a.id,a.name,a.account_category,a.is_active,a.version,
       COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS balance
       FROM accounts a LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
       WHERE a.shop_id=? AND a.id=? AND a.account_category<>'system' GROUP BY a.id''',
@@ -416,5 +424,203 @@ class AccountsService {
       'id': id,
       'is_active': false,
     });
+  });
+
+  Future<bool> isOwner() async {
+    final details = await setup.details();
+    final actor = await _actor(details);
+    return actor.read<String>('role') == 'owner';
+  }
+
+  Future<void> rename(String id, String name) =>
+      _mutate((details, actor, now, operation) async {
+        if (actor.read<String>('role') != 'owner') {
+          throw StateError('Sirf malik account edit kar sakta hai.');
+        }
+        final account = await _account(details, id);
+        if (!['bank', 'wallet'].contains(
+          account.read<String>('account_category'),
+        )) {
+          throw StateError('Is account ka naam edit nahi ho sakta.');
+        }
+        final newName = name.trim();
+        if (newName.isEmpty || newName.length > 120) {
+          throw const FormatException('Account ka naam sahi likhein.');
+        }
+        final oldName = account.read<String>('name');
+        if (oldName == newName) {
+          return;
+        }
+        final duplicates = await _query(
+          '''SELECT id FROM accounts WHERE shop_id = ? AND id <> ?
+             AND lower(trim(name)) = lower(?)''',
+          [details.shopId, id, newName],
+        );
+        if (duplicates.isNotEmpty) {
+          throw StateError('Yeh account pehle se mojood hai.');
+        }
+        await db.customStatement(
+          '''UPDATE accounts SET name = ?, updated_at = ?, version = version + 1
+             WHERE shop_id = ? AND id = ?''',
+          [newName, now, details.shopId, id],
+        );
+        await _record(
+          details,
+          actor,
+          now,
+          operation,
+          'rename_account',
+          id,
+          {'id': id, 'name': newName, 'version': account.read<int>('version') + 1},
+          before: {'name': oldName, 'version': account.read<int>('version')},
+        );
+      });
+
+  Future<void> adjust(
+    String accountId,
+    int amount,
+    String reason, {
+    bool allowNegative = false,
+  }) => _mutate((details, actor, now, operation) async {
+    if (amount == 0 || amount.abs() > 99999999999 || reason.trim().isEmpty) {
+      throw const FormatException('Raqam aur wajah zaroor likhein.');
+    }
+    final account = await _account(details, accountId);
+    final balance = account.read<int>('balance');
+    if (amount < 0 && balance + amount < 0 && !allowNegative) {
+      throw StateError('Balance kam hai. Negative balance confirm karein.');
+    }
+    final id = uuid.v4();
+    final note = reason.trim();
+    final adjustment = await _system(details, 'adjustment', now);
+    await db.customStatement(
+      '''INSERT INTO account_adjustments
+         (id,shop_id,worker_id,device_id,business_date,account_id,amount,
+          reason,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)''',
+      [
+        id,
+        details.shopId,
+        actor.read<String>('id'),
+        details.deviceId,
+        _day(now),
+        accountId,
+        amount,
+        note,
+        now,
+        now,
+      ],
+    );
+    final ledger = await _post(
+      details,
+      actor,
+      now,
+      operation,
+      id,
+      'account_adjustment',
+      'Balance adjustment',
+      amount > 0 ? accountId : adjustment,
+      amount > 0 ? adjustment : accountId,
+      amount.abs(),
+    );
+    await _record(
+      details,
+      actor,
+      now,
+      operation,
+      'account_adjustment',
+      id,
+      {
+        'account_id': accountId,
+        'amount': amount,
+        'reason': note,
+        'ledger': ledger,
+      },
+      before: {'balance': balance},
+      reason: note,
+    );
+  });
+
+  Future<void> ownerFunds(
+    String accountId,
+    String type,
+    int amount,
+    String reason, {
+    bool allowNegative = false,
+  }) => _mutate((details, actor, now, operation) async {
+    if (!['contribution', 'withdrawal'].contains(type) ||
+        amount <= 0 ||
+        amount > 99999999999) {
+      throw const FormatException('Raqam sahi likhein.');
+    }
+    final account = await _account(details, accountId);
+    if (account.read<String>('account_category') == 'personal') {
+      throw StateError('Business account select karein.');
+    }
+    final personal = await _query(
+      '''SELECT id FROM accounts WHERE shop_id = ?
+         AND account_category = 'personal' AND is_active = 1''',
+      [details.shopId],
+    );
+    if (personal.length != 1) {
+      throw StateError('Pehle cash accounts tayyar karein.');
+    }
+    final personalId = personal.single.read<String>('id');
+    final contribution = type == 'contribution';
+    final sender = contribution
+        ? await _account(details, personalId)
+        : account;
+    if (sender.read<int>('balance') < amount && !allowNegative) {
+      throw StateError('Balance kam hai. Negative balance confirm karein.');
+    }
+    final id = uuid.v4();
+    final note = reason.trim();
+    await db.customStatement(
+      '''INSERT INTO owner_transactions
+         (id,shop_id,worker_id,device_id,business_date,account_id,
+          transaction_type,amount,reason,created_at,updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+      [
+        id,
+        details.shopId,
+        actor.read<String>('id'),
+        details.deviceId,
+        _day(now),
+        accountId,
+        type,
+        amount,
+        note.isEmpty ? null : note,
+        now,
+        now,
+      ],
+    );
+    final ledger = await _post(
+      details,
+      actor,
+      now,
+      operation,
+      id,
+      'owner_transaction',
+      contribution ? 'Malik ki lagayi raqam' : 'Malik ki nikali raqam',
+      contribution ? accountId : personalId,
+      contribution ? personalId : accountId,
+      amount,
+    );
+    await _record(
+      details,
+      actor,
+      now,
+      operation,
+      'owner_transaction',
+      id,
+      {
+        'account_id': accountId,
+        'personal_account_id': personalId,
+        'transaction_type': type,
+        'amount': amount,
+        'reason': note,
+        'ledger': ledger,
+      },
+      reason: note.isEmpty ? null : note,
+    );
   });
 }
