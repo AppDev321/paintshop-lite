@@ -76,7 +76,14 @@ class ExpensesRepository {
   }) async {
     final d = await setup.details();
     await _actor(d);
-    return _list(d, search, offset: offset, id: id, startDate: startDate, endDate: endDate);
+    return _list(
+      d,
+      search,
+      offset: offset,
+      id: id,
+      startDate: startDate,
+      endDate: endDate,
+    );
   }
 
   Future<List<Expense>> _list(
@@ -101,7 +108,10 @@ class ExpensesRepository {
         search.toLowerCase(),
         search,
         search.toLowerCase(),
-        startDate, startDate, endDate, endDate,
+        startDate,
+        startDate,
+        endDate,
+        endDate,
         offset.toString(),
       ],
     );

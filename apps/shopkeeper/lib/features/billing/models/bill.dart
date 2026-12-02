@@ -37,7 +37,12 @@ class BillLine {
 }
 
 class BillAccount {
-  const BillAccount(this.id, this.name, this.defaultCash, {this.openingBalance = 0});
+  const BillAccount(
+    this.id,
+    this.name,
+    this.defaultCash, {
+    this.openingBalance = 0,
+  });
   final int openingBalance;
 
   final String id;

@@ -136,7 +136,21 @@ class KhataRepository {
             (SELECT 1 FROM bills b WHERE b.shop_id=t.shop_id AND b.id=t.source_id AND b.status='confirmed')
           GROUP BY t.id,t.description,t.created_at
           ORDER BY created_at DESC,bill_id DESC LIMIT 50 OFFSET CAST(? AS INTEGER)''',
-        [d.shopId, id, startDate,startDate,endDate,endDate,d.shopId,id,startDate,startDate,endDate,endDate,offset.toString()],
+        [
+          d.shopId,
+          id,
+          startDate,
+          startDate,
+          endDate,
+          endDate,
+          d.shopId,
+          id,
+          startDate,
+          startDate,
+          endDate,
+          endDate,
+          offset.toString(),
+        ],
       );
       return rows
           .map(
@@ -160,7 +174,7 @@ class KhataRepository {
          WHERE e.shop_id=? AND e.$key=? AND (?='' OR t.business_date>=?) AND (?='' OR t.business_date<=?)
          GROUP BY t.id,t.description,t.created_at,t.transaction_type,b.id
          ORDER BY t.created_at DESC,t.id DESC LIMIT 50 OFFSET CAST(? AS INTEGER)''',
-      [d.shopId,id,startDate,startDate,endDate,endDate,offset.toString()],
+      [d.shopId, id, startDate, startDate, endDate, endDate, offset.toString()],
     );
     return rows
         .map(

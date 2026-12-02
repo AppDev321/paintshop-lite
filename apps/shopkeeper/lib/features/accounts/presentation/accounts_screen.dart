@@ -105,7 +105,11 @@ class _AccountsContent extends StatelessWidget {
       context,
       title: 'Transfer History',
       builder: (_) => TransferHistory(
-        load: (offset, start, end) => controller.transfers(offset: offset, startDate: start, endDate: end),
+        load: (offset, start, end) => controller.transfers(
+          offset: offset,
+          startDate: start,
+          endDate: end,
+        ),
       ),
     );
   }
@@ -173,7 +177,12 @@ class _AccountsContent extends StatelessWidget {
       title: account.name,
       builder: (_) => AccountHistory(
         account: account,
-        load: (offset, start, end) => controller.history(account.id, offset: offset, startDate: start, endDate: end),
+        load: (offset, start, end) => controller.history(
+          account.id,
+          offset: offset,
+          startDate: start,
+          endDate: end,
+        ),
         canManage: state.isOwner && (account.canManage || account.canRemove),
       ),
     );

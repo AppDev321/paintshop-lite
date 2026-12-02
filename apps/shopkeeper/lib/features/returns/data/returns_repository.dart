@@ -181,7 +181,10 @@ class ReturnsRepository {
         search.toLowerCase(),
         search.toLowerCase(),
         search,
-        startDate, startDate, endDate, endDate,
+        startDate,
+        startDate,
+        endDate,
+        endDate,
         offset.toString(),
       ],
     );

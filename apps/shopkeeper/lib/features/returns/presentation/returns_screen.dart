@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -46,7 +47,11 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     _generation++;
     final future = ref
         .read(returnsRepositoryProvider)
-        .list(_search.text.trim(), startDate: _dates.start, endDate: _dates.end);
+        .list(
+          _search.text.trim(),
+          startDate: _dates.start,
+          endDate: _dates.end,
+        );
     setState(() {
       _future = future;
       _more = true;
@@ -68,7 +73,12 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       final rows = await _future;
       final next = await ref
           .read(returnsRepositoryProvider)
-          .list(_search.text.trim(), offset: rows.length, startDate: _dates.start, endDate: _dates.end);
+          .list(
+            _search.text.trim(),
+            offset: rows.length,
+            startDate: _dates.start,
+            endDate: _dates.end,
+          );
       if (mounted && generation == _generation) {
         setState(() {
           _future = Future.value([...rows, ...next]);
@@ -317,11 +327,19 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
             prefixIcon: LucideIcons.search,
             onChanged: (_) {
               _debounce?.cancel();
-              _debounce = Timer(const Duration(milliseconds: 250), () { if (mounted) _reload(); });
+              _debounce = Timer(const Duration(milliseconds: 250), () {
+                if (mounted) _reload();
+              });
             },
           ),
           const SizedBox(height: AppSpacing.sm),
-          AppHistoryDates(value: _dates, onChanged: (value) { _dates = value; _reload(); }),
+          AppHistoryDates(
+            value: _dates,
+            onChanged: (value) {
+              _dates = value;
+              _reload();
+            },
+          ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: FutureBuilder<List<ReturnRecord>>(

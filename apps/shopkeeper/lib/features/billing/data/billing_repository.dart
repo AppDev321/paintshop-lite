@@ -196,11 +196,21 @@ class BillingRepository {
           amounts.values.any((value) => value < 0 || value > 99999999999)) {
         throw const FormatException('Opening balance sahi likhein.');
       }
-      if (contribution < 0 || contribution > 99999999999) throw const FormatException('Raqam sahi likhein.');
+      if (contribution < 0 || contribution > 99999999999) {
+        throw const FormatException('Raqam sahi likhein.');
+      }
       if (contribution > 0) {
         final cash = missing.where((a) => a.name == 'Cash in Hand').toList();
-        if (cash.length != 1) throw StateError('Cash in Hand ka opening pehle hi darj hai.');
-        await _accounts.ownerFunds(cash.single.id, 'contribution', contribution, 'Subah shop mein raqam dali', allowNegative: true);
+        if (cash.length != 1) {
+          throw StateError('Cash in Hand ka opening pehle hi darj hai.');
+        }
+        await _accounts.ownerFunds(
+          cash.single.id,
+          'contribution',
+          contribution,
+          'Subah shop mein raqam dali',
+          allowNegative: true,
+        );
       }
       final records = <Map<String, Object?>>[];
       for (final account in missing) {
@@ -859,7 +869,13 @@ class BillingRepository {
     });
   }
 
-  Future<List<BillSummary>> recent({String search = '', int offset = 0, String startDate = '', String endDate = '', String status = 'all'}) async {
+  Future<List<BillSummary>> recent({
+    String search = '',
+    int offset = 0,
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
+  }) async {
     final d = await _setup.details();
     await _actor(d);
     final term = search.trim().toLowerCase();
@@ -878,7 +894,22 @@ class BillingRepository {
          WHERE (?='all' OR (?='paid' AND paid>=total) OR (?='due' AND paid<total))
          ORDER BY coalesce(confirmed_at,created_at) DESC,id DESC
          LIMIT 30 OFFSET CAST(? AS INTEGER)''',
-      [d.shopId, term, term, term, term, term, startDate,startDate,endDate,endDate,status,status,status,offset.toString()],
+      [
+        d.shopId,
+        term,
+        term,
+        term,
+        term,
+        term,
+        startDate,
+        startDate,
+        endDate,
+        endDate,
+        status,
+        status,
+        status,
+        offset.toString(),
+      ],
     );
     return rows
         .map(

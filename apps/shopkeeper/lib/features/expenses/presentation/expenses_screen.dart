@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,7 +44,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     _limit = 40;
     final future = ref
         .read(expensesRepositoryProvider)
-        .list(_search.text.trim(), startDate: _dates.start, endDate: _dates.end);
+        .list(
+          _search.text.trim(),
+          startDate: _dates.start,
+          endDate: _dates.end,
+        );
     setState(() {
       _future = future;
     });
@@ -59,7 +64,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       final current = await _future;
       final next = await ref
           .read(expensesRepositoryProvider)
-          .list(_search.text.trim(), offset: current.length, startDate: _dates.start, endDate: _dates.end);
+          .list(
+            _search.text.trim(),
+            offset: current.length,
+            startDate: _dates.start,
+            endDate: _dates.end,
+          );
       if (mounted && generation == _generation) {
         setState(() {
           _limit = current.length + 40;
@@ -194,11 +204,19 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             prefixIcon: LucideIcons.search,
             onChanged: (_) {
               _debounce?.cancel();
-              _debounce = Timer(const Duration(milliseconds: 250), () { if (mounted) _reload(); });
+              _debounce = Timer(const Duration(milliseconds: 250), () {
+                if (mounted) _reload();
+              });
             },
           ),
           const SizedBox(height: AppSpacing.sm),
-          AppHistoryDates(value: _dates, onChanged: (value) { _dates = value; _reload(); }),
+          AppHistoryDates(
+            value: _dates,
+            onChanged: (value) {
+              _dates = value;
+              _reload();
+            },
+          ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: FutureBuilder<List<Expense>>(

@@ -29,24 +29,35 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
   String _period = 'Aaj';
   String _start = '', _end = '';
 
-  String _date(DateTime d) => d.toIso8601String().substring(0,10);
+  String _date(DateTime d) => d.toIso8601String().substring(0, 10);
   void _setDates(String period) {
     final now = DateTime.now().toUtc().add(const Duration(hours: 5));
     _period = period;
-    _end = period == 'Sab' ? '' : _date(period == 'Kal' ? now.subtract(const Duration(days: 1)) : now);
-    _start = switch(period) {
+    _end = period == 'Sab'
+        ? ''
+        : _date(period == 'Kal' ? now.subtract(const Duration(days: 1)) : now);
+    _start = switch (period) {
       'Sab' => '',
       'Hafta' => _date(now.subtract(const Duration(days: 6))),
-      'Mahina' => _date(DateTime(now.year,now.month)),
+      'Mahina' => _date(DateTime(now.year, now.month)),
       _ => _end,
     };
   }
+
   Future<void> _custom() async {
     final today = DateTime.now();
-    final range = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: today);
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: today,
+    );
     if (range == null || !mounted) return;
-    _period = 'Custom'; _start = _date(range.start); _end = _date(range.end); _reload(_query);
+    _period = 'Custom';
+    _start = _date(range.start);
+    _end = _date(range.end);
+    _reload(_query);
   }
+
   int _generation = 0;
   bool _loading = true;
   bool _more = true;
@@ -107,7 +118,13 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
     try {
       final rows = await ref
           .read(billingRepositoryProvider)
-          .recent(search: _query, offset: _bills.length, startDate: _start, endDate: _end, status: _status);
+          .recent(
+            search: _query,
+            offset: _bills.length,
+            startDate: _start,
+            endDate: _end,
+            status: _status,
+          );
       if (!mounted || generation != _generation) {
         return;
       }
@@ -150,20 +167,51 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-              for (final period in ['Aaj','Kal','Hafta','Mahina','Sab']) ...[
-                ChoiceChip(label: Text(period), selected: _period == period, onSelected: (_) { _setDates(period); _reload(_query); }),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              ActionChip(label: const Text('Custom'), onPressed: _custom),
-            ])),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final period in [
+                    'Aaj',
+                    'Kal',
+                    'Hafta',
+                    'Mahina',
+                    'Sab',
+                  ]) ...[
+                    ChoiceChip(
+                      label: Text(period),
+                      selected: _period == period,
+                      onSelected: (_) {
+                        _setDates(period);
+                        _reload(_query);
+                      },
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  ActionChip(label: const Text('Custom'), onPressed: _custom),
+                ],
+              ),
+            ),
             if (_period == 'Custom') Text('$_start - $_end'),
-            Row(children: [
-              for (final item in [('all','Sab sales'),('paid','Paid'),('due','Udhaar')]) ...[
-                ChoiceChip(label: Text(item.$2), selected: _status == item.$1, onSelected: (_) { _status = item.$1; _reload(_query); }),
-                const SizedBox(width: AppSpacing.xs),
+            Row(
+              children: [
+                for (final item in [
+                  ('all', 'Sab sales'),
+                  ('paid', 'Paid'),
+                  ('due', 'Udhaar'),
+                ]) ...[
+                  ChoiceChip(
+                    label: Text(item.$2),
+                    selected: _status == item.$1,
+                    onSelected: (_) {
+                      _status = item.$1;
+                      _reload(_query);
+                    },
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
               ],
-            ]),
+            ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(
               child: _bills.isEmpty && _loading

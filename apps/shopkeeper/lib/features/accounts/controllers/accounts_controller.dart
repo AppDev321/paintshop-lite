@@ -94,8 +94,11 @@ class AccountsController extends AsyncNotifier<AccountsState> {
 
   TransfersRepository get _transfers => ref.read(transfersRepositoryProvider);
 
-  Future<List<TransferRecord>> transfers({int offset = 0, String startDate = '', String endDate = ''}) =>
-      _transfers.list(offset: offset, startDate: startDate, endDate: endDate);
+  Future<List<TransferRecord>> transfers({
+    int offset = 0,
+    String startDate = '',
+    String endDate = '',
+  }) => _transfers.list(offset: offset, startDate: startDate, endDate: endDate);
 
   Future<void> transfer(Map<String, String> values) => _run(
     () => _service.transfer(
@@ -137,7 +140,17 @@ class AccountsController extends AsyncNotifier<AccountsState> {
 
   Future<void> deactivate(String id) => _run(() => _service.removeUnused(id));
 
-  Future<List<AccountTransaction>> history(String id, {int offset = 0, String startDate = '', String endDate = ''}) => _service.history(id, offset: offset, startDate: startDate, endDate: endDate);
+  Future<List<AccountTransaction>> history(
+    String id, {
+    int offset = 0,
+    String startDate = '',
+    String endDate = '',
+  }) => _service.history(
+    id,
+    offset: offset,
+    startDate: startDate,
+    endDate: endDate,
+  );
 
   static String errorMessage(Object error) => switch (error) {
     LicenseWriteDenied e => e.message,

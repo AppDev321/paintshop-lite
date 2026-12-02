@@ -125,7 +125,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                   'name': account['hasPrevious'] == true
                       ? '${account['name']} · Kal closing: Rs. ${Money.format(account['previous'] as int)}'
                       : account['name']!,
-                  'initial': Money.format((account['balance'] as int).clamp(0, 99999999999)),
+                  'initial': Money.format(
+                    (account['balance'] as int).clamp(0, 99999999999),
+                  ),
                 },
               )
               .toList(),
@@ -134,7 +136,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         ),
       );
       if (amounts == null || !mounted) return;
-      await ref.read(billingRepositoryProvider).openDay(amounts.balances, contribution: amounts.ownerAmount);
+      await ref
+          .read(billingRepositoryProvider)
+          .openDay(amounts.balances, contribution: amounts.ownerAmount);
       if (mounted) {
         _refresh();
         showAppMessage(context, 'Opening balance save ho gaya.');
@@ -200,7 +204,12 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
             (a) => {
               'id': a.id,
               'name': a.name,
-              'initial': Money.format((a.hasClosing ? a.actualClosing : a.ledgerBalance).clamp(0, 99999999999)),
+              'initial': Money.format(
+                (a.hasClosing ? a.actualClosing : a.ledgerBalance).clamp(
+                  0,
+                  99999999999,
+                ),
+              ),
               'allowOwnerAmount': a.category == 'cash' && !a.hasClosing,
             },
           )
@@ -214,7 +223,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         ),
       );
       if (amounts == null || !mounted) return;
-      await ref.read(reportsRepositoryProvider).saveClosings(amounts.balances, withdrawal: amounts.ownerAmount);
+      await ref
+          .read(reportsRepositoryProvider)
+          .saveClosings(amounts.balances, withdrawal: amounts.ownerAmount);
       if (mounted) {
         _refresh();
         showAppMessage(context, 'Closing balance save ho gaya.');
@@ -285,7 +296,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           _pdfRow('Total money in', report.cashIn),
           _pdfRow('Total money out', report.cashOut),
           _pdfRow('Business closing ledger balance', report.businessBalance),
-          for (final movement in report.cashMovements) _pdfRow('${_cashLabel(movement.type)} ${movement.person}', movement.amount),
+          for (final movement in report.cashMovements)
+            _pdfRow(
+              '${_cashLabel(movement.type)} ${movement.person}',
+              movement.amount,
+            ),
           _pdfRow('Total sales', report.sales),
           _pdfRow('Received against bills', report.billReceived),
           _pdfRow('Net sales after returns', report.sales - report.returnTotal),
@@ -559,53 +574,100 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Shop ki kul mojood raqam', style: theme.textTheme.titleSmall),
-          const SizedBox(height: AppSpacing.sm),
-          Text('Rs. ${Money.format(report.businessBalance)}', style: theme.textTheme.headlineMedium?.copyWith(color: colors.primary)),
-          const SizedBox(height: AppSpacing.xs),
-          Text('Cash, bank, wallet aur worker cash shamil hain.', style: theme.textTheme.bodySmall),
-          const Divider(height: 24),
-          _row('Kul sale', report.sales, strong: true),
-          Text('${report.billCount} sales', style: theme.textTheme.bodySmall),
-          const Divider(height: 24),
-          _row('Pehle se mojood raqam', report.businessOpening),
-          _row('Raqam aayi', report.cashIn, color: colors.primary, strong: true),
-          _row('Raqam gayi', report.cashOut, color: colors.error, strong: true),
-
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Shop ki kul mojood raqam', style: theme.textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Rs. ${Money.format(report.businessBalance)}',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Cash, bank, wallet aur worker cash shamil hain.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const Divider(height: 24),
+            _row('Kul sale', report.sales, strong: true),
+            Text('${report.billCount} sales', style: theme.textTheme.bodySmall),
+            const Divider(height: 24),
+            _row('Pehle se mojood raqam', report.businessOpening),
+            _row(
+              'Raqam aayi',
+              report.cashIn,
+              color: colors.primary,
+              strong: true,
+            ),
+            _row(
+              'Raqam gayi',
+              report.cashOut,
+              color: colors.error,
+              strong: true,
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _cashDirection(DailyReport report, bool incoming) {
     final theme = Theme.of(context);
-    final color = incoming ? theme.colorScheme.primary : theme.colorScheme.error;
-    final grouped = <String,int>{};
+    final color = incoming
+        ? theme.colorScheme.primary
+        : theme.colorScheme.error;
+    final grouped = <String, int>{};
     for (final movement in report.cashMovements) {
       if (incoming ? movement.amount <= 0 : movement.amount >= 0) continue;
       final name = _cashLabel(movement.type);
       final label = name;
-      grouped.update(label, (value) => value + movement.amount.abs(), ifAbsent: () => movement.amount.abs());
+      grouped.update(
+        label,
+        (value) => value + movement.amount.abs(),
+        ifAbsent: () => movement.amount.abs(),
+      );
     }
-    return Card(margin: EdgeInsets.zero, child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(incoming ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight, color: color),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Text(incoming ? 'Raqam aayi' : 'Raqam gayi', style: theme.textTheme.titleMedium)),
-        ]),
-        const SizedBox(height: AppSpacing.sm),
-        Text('Rs. ${Money.format(incoming ? report.cashIn : report.cashOut)}', style: theme.textTheme.headlineSmall?.copyWith(color: color)),
-        const Divider(height: 24),
-        for (final entry in grouped.entries) ...[
-          _row(entry.key, entry.value, color: color),
-          const SizedBox(height: AppSpacing.xs),
-        ],
-        if (grouped.isEmpty) const Text('Koi entry nahi.'),
-      ]),
-    ));
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  incoming
+                      ? LucideIcons.arrowDownLeft
+                      : LucideIcons.arrowUpRight,
+                  color: color,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    incoming ? 'Raqam aayi' : 'Raqam gayi',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Rs. ${Money.format(incoming ? report.cashIn : report.cashOut)}',
+              style: theme.textTheme.headlineSmall?.copyWith(color: color),
+            ),
+            const Divider(height: 24),
+            for (final entry in grouped.entries) ...[
+              _row(entry.key, entry.value, color: color),
+              const SizedBox(height: AppSpacing.xs),
+            ],
+            if (grouped.isEmpty) const Text('Koi entry nahi.'),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _accountSection(DailyReport report) {
@@ -672,18 +734,38 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final item in [( 'Aaj', _ReportPeriod.today), ('Kal', _ReportPeriod.yesterday), ('Hafta', _ReportPeriod.week), ('Mahina', _ReportPeriod.month), ('Saal', _ReportPeriod.year)]) ...[
-                _periodChip(item.$1, item.$2),
-                const SizedBox(width: AppSpacing.sm),
+            child: Row(
+              children: [
+                for (final item in [
+                  ('Aaj', _ReportPeriod.today),
+                  ('Kal', _ReportPeriod.yesterday),
+                  ('Hafta', _ReportPeriod.week),
+                  ('Mahina', _ReportPeriod.month),
+                  ('Saal', _ReportPeriod.year),
+                ]) ...[
+                  _periodChip(item.$1, item.$2),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                ActionChip(
+                  avatar: const Icon(LucideIcons.calendarDays, size: 16),
+                  label: const Text('Custom'),
+                  onPressed: _customRange,
+                ),
               ],
-              ActionChip(avatar: const Icon(LucideIcons.calendarDays, size: 16), label: const Text('Custom'), onPressed: _customRange),
-            ]),
+            ),
           ),
-          Row(children: [
-            Expanded(child: Text(_rangeLabel, style: theme.textTheme.bodySmall)),
-            IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(LucideIcons.refreshCw)),
-          ]),
+          Row(
+            children: [
+              Expanded(
+                child: Text(_rangeLabel, style: theme.textTheme.bodySmall),
+              ),
+              IconButton(
+                tooltip: 'Refresh',
+                onPressed: _refresh,
+                icon: const Icon(LucideIcons.refreshCw),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: FutureBuilder<DailyReport>(
@@ -699,265 +781,300 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                   );
                 }
                 final report = snapshot.data!;
-                return Column(children: [
-                  Expanded(child: ListView(
-                  key: ValueKey('${report.startDate}:${report.endDate}'),
+                return Column(
                   children: [
-                    if (report.sync.incomplete)
-                      Card(
-                        color: colors.errorContainer,
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Report mukammal nahi ho sakti',
-                                style: theme.textTheme.titleSmall,
-                              ),
-                              Text(
-                                '${report.sync.pending} pending · ${report.sync.failed} failed · ${report.sync.conflicts} conflicts',
-                              ),
-                              if (report.sync.stale)
-                                const Text(
-                                  'Last successful sync 24 ghantay se purani hai.',
+                    Expanded(
+                      child: ListView(
+                        key: ValueKey('${report.startDate}:${report.endDate}'),
+                        children: [
+                          if (report.sync.incomplete)
+                            Card(
+                              color: colors.errorContainer,
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Report mukammal nahi ho sakti',
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                    Text(
+                                      '${report.sync.pending} pending · ${report.sync.failed} failed · ${report.sync.conflicts} conflicts',
+                                    ),
+                                    if (report.sync.stale)
+                                      const Text(
+                                        'Last successful sync 24 ghantay se purani hai.',
+                                      ),
+                                    const Text(
+                                      'Doosre devices ka unsynced data is report mein shamil nahi ho sakta.',
+                                    ),
+                                  ],
                                 ),
-                              const Text(
-                                'Doosre devices ka unsynced data is report mein shamil nahi ho sakta.',
+                              ),
+                            ),
+                          if (report.sync.lastSyncedAt != null)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
+                              ),
+                              child: Text(
+                                'Last successful sync: ${report.sync.lastSyncedAt}',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                            child: Text(
+                              'Offline ya doosre device par abhi sync na hua data is report mein shamil nahi hota.',
+                            ),
+                          ),
+                          _cashOverview(report),
+                          const SizedBox(height: AppSpacing.lg),
+                          _cashDirection(report, true),
+                          const SizedBox(height: AppSpacing.md),
+                          _cashDirection(report, false),
+                          const SizedBox(height: AppSpacing.md),
+                          Card(
+                            child: ExpansionTile(
+                              title: const Text('Hisaab ke kaam'),
+                              leading: const Icon(LucideIcons.wallet),
+                              children: [
+                                if (_start == _today() && _end == _today()) ...[
+                                  ListTile(
+                                    leading: const Icon(LucideIcons.wallet),
+                                    title: const Text('Opening balance'),
+                                    onTap: _busy ? null : _opening,
+                                  ),
+                                  ListTile(
+                                    leading: const Icon(LucideIcons.calculator),
+                                    title: const Text('Daily closing'),
+                                    onTap: _busy
+                                        ? null
+                                        : () => _closing(report),
+                                  ),
+                                  ListTile(
+                                    leading: const Icon(LucideIcons.banknote),
+                                    title: const Text('Doosri payment'),
+                                    onTap: _busy
+                                        ? null
+                                        : () => _otherPayment(report),
+                                  ),
+                                ],
+                                ListTile(
+                                  leading: const Icon(LucideIcons.users),
+                                  title: const Text('Worker hisaab'),
+                                  onTap: () async {
+                                    await Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => WorkerSettlementScreen(
+                                          startDate: report.startDate,
+                                          endDate: report.endDate,
+                                        ),
+                                      ),
+                                    );
+                                    if (mounted) _refresh();
+                                  },
+                                ),
+                                ListTile(
+                                  leading: const Icon(
+                                    LucideIcons.fileChartColumn,
+                                  ),
+                                  title: const Text('Expense report'),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const ExpenseReportScreen(),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _section(
+                            context,
+                            title: 'Sales Report',
+                            icon: LucideIcons.receiptText,
+                            rows: [
+                              Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text('Sales ki tadaad'),
+                                  ),
+                                  Text(
+                                    '${report.billCount}',
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                ],
+                              ),
+                              _row('Kul sale', report.sales, strong: true),
+                              _row(
+                                'Sales se wasool raqam',
+                                report.billReceived,
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                    if (report.sync.lastSyncedAt != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: Text(
-                          'Last successful sync: ${report.sync.lastSyncedAt}',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Text(
-                        'Offline ya doosre device par abhi sync na hua data is report mein shamil nahi hota.',
-                      ),
-                    ),
-                    _cashOverview(report),
-                    const SizedBox(height: AppSpacing.lg),
-                    _cashDirection(report, true),
-                    const SizedBox(height: AppSpacing.md),
-                    _cashDirection(report, false),
-                    const SizedBox(height: AppSpacing.md),
-                    Card(
-                      child: ExpansionTile(
-                        title: const Text('Hisaab ke kaam'),
-                        leading: const Icon(LucideIcons.wallet),
-                        children: [
-                          if (_start == _today() && _end == _today()) ...[
-                            ListTile(
-                              leading: const Icon(LucideIcons.wallet),
-                              title: const Text('Opening balance'),
-                              onTap: _busy ? null : _opening,
-                            ),
-                            ListTile(
-                              leading: const Icon(LucideIcons.calculator),
-                              title: const Text('Daily closing'),
-                              onTap: _busy ? null : () => _closing(report),
-                            ),
-                            ListTile(
-                              leading: const Icon(LucideIcons.banknote),
-                              title: const Text('Doosri payment'),
-                              onTap: _busy ? null : () => _otherPayment(report),
-                            ),
-                          ],
-                          ListTile(
-                            leading: const Icon(LucideIcons.users),
-                            title: const Text('Worker hisaab'),
-                            onTap: () async {
-                              await Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => WorkerSettlementScreen(
-                                    startDate: report.startDate,
-                                    endDate: report.endDate,
-                                  ),
-                                ),
-                              );
-                              if (mounted) _refresh();
-                            },
-                          ),
-                          ListTile(
-                            leading: const Icon(LucideIcons.fileChartColumn),
-                            title: const Text('Expense report'),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const ExpenseReportScreen(),
+                          const SizedBox(height: AppSpacing.md),
+                          _section(
+                            context,
+                            title: 'Customer Hisaab',
+                            icon: LucideIcons.users,
+                            rows: [
+                              _row(
+                                'Purana udhaar wasool',
+                                report.customerRecovery,
                               ),
-                            ),
+                              _row('Advance wasool', report.customerAdvance),
+                              _row(
+                                'Customer refunds',
+                                report.customerRefund,
+                                color: colors.error,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(
-                      context,
-                      title: 'Sales Report',
-                      icon: LucideIcons.receiptText,
-                      rows: [
-                        Row(
-                          children: [
-                            const Expanded(child: Text('Sales ki tadaad')),
-                            Text(
-                              '${report.billCount}',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                        _row('Kul sale', report.sales, strong: true),
-                        _row('Sales se wasool raqam', report.billReceived),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(
-                      context,
-                      title: 'Customer Hisaab',
-                      icon: LucideIcons.users,
-                      rows: [
-                        _row('Purana udhaar wasool', report.customerRecovery),
-                        _row('Advance wasool', report.customerAdvance),
-                        _row(
-                          'Customer refunds',
-                          report.customerRefund,
-                          color: colors.error,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(
-                      context,
-                      title: 'Maal Wapsi',
-                      icon: LucideIcons.undo2,
-                      rows: [
-                        _row('Kul wapsi', report.returnTotal, strong: true),
-                        _row('Udhaar mein adjust', report.returnOffset),
-                        _row(
-                          'Refund ada kiya',
-                          report.refundPaid,
-                          color: colors.error,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(
-                      context,
-                      title: 'Kharchay',
-                      icon: LucideIcons.wallet,
-                      rows: [
-                        _row('Kul kharcha', report.expenses, strong: true),
-                        _row('Paid', report.expensesPaid),
-                        _row(
-                          'Baqi kharcha',
-                          report.expensesPending,
-                          color: report.expensesPending > 0
-                              ? colors.error
-                              : colors.primary,
-                          strong: true,
-                        ),
-                        for (final category in report.expenseCategories) ...[
-                          const Divider(),
+                          const SizedBox(height: AppSpacing.md),
+                          _section(
+                            context,
+                            title: 'Maal Wapsi',
+                            icon: LucideIcons.undo2,
+                            rows: [
+                              _row(
+                                'Kul wapsi',
+                                report.returnTotal,
+                                strong: true,
+                              ),
+                              _row('Udhaar mein adjust', report.returnOffset),
+                              _row(
+                                'Refund ada kiya',
+                                report.refundPaid,
+                                color: colors.error,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _section(
+                            context,
+                            title: 'Kharchay',
+                            icon: LucideIcons.wallet,
+                            rows: [
+                              _row(
+                                'Kul kharcha',
+                                report.expenses,
+                                strong: true,
+                              ),
+                              _row('Paid', report.expensesPaid),
+                              _row(
+                                'Baqi kharcha',
+                                report.expensesPending,
+                                color: report.expensesPending > 0
+                                    ? colors.error
+                                    : colors.primary,
+                                strong: true,
+                              ),
+                              for (final category
+                                  in report.expenseCategories) ...[
+                                const Divider(),
+                                Text(
+                                  category.name,
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                                _row('Total', category.amount),
+                                _row('Paid', category.paid),
+                                _row(
+                                  'Pending',
+                                  category.pending,
+                                  color: category.pending > 0
+                                      ? colors.error
+                                      : colors.primary,
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _section(
+                            context,
+                            title: 'Painter Hisaab',
+                            icon: LucideIcons.paintbrush,
+                            rows: [
+                              _row(
+                                'Commission bana',
+                                report.painterCommission,
+                                strong: true,
+                              ),
+                              _row('Painter ko ada kiya', report.painterPaid),
+                              _row('Painter se wasool', report.painterRecovery),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _section(
+                            context,
+                            title: 'Owner aur Doosri Payments',
+                            icon: LucideIcons.walletCards,
+                            rows: [
+                              _row(
+                                'Owner ne shop mein paise dale',
+                                report.ownerContribution,
+                              ),
+                              _row(
+                                'Owner ne paise nikale',
+                                report.ownerWithdrawal,
+                              ),
+                              _row('Doosri Payment', report.otherPayments),
+                              _row(
+                                'Account transfers (income nahi)',
+                                report.transfers,
+                              ),
+                              _row(
+                                'Worker settlements (included in transfers)',
+                                report.workerSettlements,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _accountSection(report),
+                          const SizedBox(height: AppSpacing.md),
+                          _section(
+                            context,
+                            title: 'Worker ka tafseeli hisaab',
+                            icon: LucideIcons.users,
+                            rows: [
+                              const Text(
+                                'Yeh raqam worker ke paas mojood business funds hain; shop cash mein dobara count nahi hoti.',
+                              ),
+                              for (final worker in report.workers) ...[
+                                const Divider(),
+                                Text(
+                                  worker.name,
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                                _row('Kul aayi raqam', worker.incoming),
+                                _row('Kul gayi raqam', worker.outgoing),
+                                _row(
+                                  worker.balance >= 0
+                                      ? 'Worker ke paas shop ki raqam'
+                                      : 'Shop ne worker ko dene hain',
+                                  worker.balance.abs(),
+                                  strong: true,
+                                ),
+                              ],
+                              if (report.workers.isEmpty)
+                                const Text(
+                                  'Koi worker cash balance record nahi hai.',
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
                           Text(
-                            category.name,
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          _row('Total', category.amount),
-                          _row('Paid', category.paid),
-                          _row(
-                            'Pending',
-                            category.pending,
-                            color: category.pending > 0
-                                ? colors.error
-                                : colors.primary,
+                            'Sale, wasooli, advance aur actual payment alag hisaab hain. Transfers income ya expense nahi hain. Yeh report profit ya inventory report nahi hai.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(
-                      context,
-                      title: 'Painter Hisaab',
-                      icon: LucideIcons.paintbrush,
-                      rows: [
-                        _row(
-                          'Commission bana',
-                          report.painterCommission,
-                          strong: true,
-                        ),
-                        _row('Painter ko ada kiya', report.painterPaid),
-                        _row('Painter se wasool', report.painterRecovery),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(
-                      context,
-                      title: 'Owner aur Doosri Payments',
-                      icon: LucideIcons.walletCards,
-                      rows: [
-                        _row(
-                          'Owner ne shop mein paise dale',
-                          report.ownerContribution,
-                        ),
-                        _row('Owner ne paise nikale', report.ownerWithdrawal),
-                        _row('Doosri Payment', report.otherPayments),
-                        _row(
-                          'Account transfers (income nahi)',
-                          report.transfers,
-                        ),
-                        _row(
-                          'Worker settlements (included in transfers)',
-                          report.workerSettlements,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _accountSection(report),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(
-                      context,
-                      title: 'Worker ka tafseeli hisaab',
-                      icon: LucideIcons.users,
-                      rows: [
-                        const Text(
-                          'Yeh raqam worker ke paas mojood business funds hain; shop cash mein dobara count nahi hoti.',
-                        ),
-                        for (final worker in report.workers) ...[
-                          const Divider(),
-                          Text(worker.name, style: theme.textTheme.titleSmall),
-                          _row('Kul aayi raqam', worker.incoming),
-                          _row('Kul gayi raqam', worker.outgoing),
-                          _row(
-                            worker.balance >= 0
-                                ? 'Worker ke paas shop ki raqam'
-                                : 'Shop ne worker ko dene hain',
-                            worker.balance.abs(),
-                            strong: true,
-                          ),
-                        ],
-                        if (report.workers.isEmpty)
-                          const Text(
-                            'Koi worker cash balance record nahi hai.',
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'Sale, wasooli, advance aur actual payment alag hisaab hain. Transfers income ya expense nahi hain. Yeh report profit ya inventory report nahi hai.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
                       ),
                     ),
-                  ],
-                )),
-                const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
                         Expanded(
@@ -977,8 +1094,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                         ),
                       ],
                     ),
-
-                ]);
+                  ],
+                );
               },
             ),
           ),
@@ -1091,7 +1208,11 @@ class _DailyBalanceInput {
 }
 
 class _BalanceForm extends StatefulWidget {
-  const _BalanceForm({required this.accounts, required this.buttonLabel, this.opening = false});
+  const _BalanceForm({
+    required this.accounts,
+    required this.buttonLabel,
+    this.opening = false,
+  });
   final List<Map<String, Object?>> accounts;
   final String buttonLabel;
   final bool opening;
@@ -1105,24 +1226,36 @@ class _BalanceFormState extends State<_BalanceForm> {
   final _owner = TextEditingController(text: '0');
   late final _fields = {
     for (final account in widget.accounts)
-      account['id']! as String: TextEditingController(text: account['initial'] as String? ?? '0'),
+      account['id']! as String: TextEditingController(
+        text: account['initial'] as String? ?? '0',
+      ),
   };
 
   Map<String, Object?>? get _cash {
     for (final account in widget.accounts) {
-      if (widget.opening ? (account['name'] as String).startsWith('Cash in Hand') : account['allowOwnerAmount'] == true) return account;
+      if (widget.opening
+          ? (account['name'] as String).startsWith('Cash in Hand')
+          : account['allowOwnerAmount'] == true) {
+        return account;
+      }
     }
     return null;
   }
 
   int? _parse(String value) {
-    try { return Money.parse(value); } on FormatException { return null; }
+    try {
+      return Money.parse(value);
+    } on FormatException {
+      return null;
+    }
   }
 
   @override
   void dispose() {
     _owner.dispose();
-    for (final field in _fields.values) { field.dispose(); }
+    for (final field in _fields.values) {
+      field.dispose();
+    }
     super.dispose();
   }
 
@@ -1132,48 +1265,109 @@ class _BalanceFormState extends State<_BalanceForm> {
     final cash = _cash;
     return Form(
       key: _form,
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (cash != null) ...[
-          Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(widget.opening ? 'Malik ghar se raqam laya?' : 'Malik ghar kitni raqam le ja raha hai?', style: theme.textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            Text(widget.opening ? 'Yeh sale nahi hai.' : 'Yeh shop ka kharcha nahi hai.', style: theme.textTheme.bodySmall),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(label: 'Raqam (Rs.)', controller: _owner, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              validator: (value) {
-                final amount = _parse(value ?? '');
-                final initial = _parse(cash['initial'] as String? ?? '0') ?? 0;
-                return amount == null || amount < 0 || (!widget.opening && amount > initial) ? 'Sahi raqam likhein.' : null;
-              },
-              onChanged: (value) {
-                final amount = _parse(value);
-                final initial = _parse(cash['initial'] as String? ?? '0') ?? 0;
-                if (amount != null && amount >= 0 && (widget.opening || amount <= initial)) {
-                  _fields[cash['id']]!.text = Money.format(initial + (widget.opening ? amount : -amount));
-                }
-              }),
-          ]))),
-          const SizedBox(height: AppSpacing.lg),
-        ],
-        Text(widget.opening ? 'Actual opening raqam' : 'Shop mein baqi actual raqam', style: theme.textTheme.titleMedium),
-        const SizedBox(height: AppSpacing.sm),
-        Text('Raqam gin kar confirm karein. Farq report mein alag nazar aayega.', style: theme.textTheme.bodySmall),
-        const SizedBox(height: AppSpacing.md),
-        for (final account in widget.accounts) ...[
-          AppTextField(label: account['name']! as String, controller: _fields[account['id']],
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            validator: (value) => _parse(value ?? '') == null ? 'Sahi balance likhein.' : null),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (cash != null) ...[
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      widget.opening
+                          ? 'Malik ghar se raqam laya?'
+                          : 'Malik ghar kitni raqam le ja raha hai?',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      widget.opening
+                          ? 'Yeh sale nahi hai.'
+                          : 'Yeh shop ka kharcha nahi hai.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Raqam (Rs.)',
+                      controller: _owner,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: (value) {
+                        final amount = _parse(value ?? '');
+                        final initial =
+                            _parse(cash['initial'] as String? ?? '0') ?? 0;
+                        return amount == null ||
+                                amount < 0 ||
+                                (!widget.opening && amount > initial)
+                            ? 'Sahi raqam likhein.'
+                            : null;
+                      },
+                      onChanged: (value) {
+                        final amount = _parse(value);
+                        final initial =
+                            _parse(cash['initial'] as String? ?? '0') ?? 0;
+                        if (amount != null &&
+                            amount >= 0 &&
+                            (widget.opening || amount <= initial)) {
+                          _fields[cash['id']]!.text = Money.format(
+                            initial + (widget.opening ? amount : -amount),
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+          Text(
+            widget.opening
+                ? 'Actual opening raqam'
+                : 'Shop mein baqi actual raqam',
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Raqam gin kar confirm karein. Farq report mein alag nazar aayega.',
+            style: theme.textTheme.bodySmall,
+          ),
           const SizedBox(height: AppSpacing.md),
+          for (final account in widget.accounts) ...[
+            AppTextField(
+              label: account['name']! as String,
+              controller: _fields[account['id']],
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (value) =>
+                  _parse(value ?? '') == null ? 'Sahi balance likhein.' : null,
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          AppButton(
+            label: widget.buttonLabel,
+            icon: LucideIcons.check,
+            fullWidth: true,
+            onPressed: () {
+              if (_form.currentState!.validate()) {
+                Navigator.pop(
+                  context,
+                  _DailyBalanceInput({
+                    for (final entry in _fields.entries)
+                      entry.key: Money.parse(entry.value.text),
+                  }, cash == null ? 0 : Money.parse(_owner.text)),
+                );
+              }
+            },
+          ),
         ],
-        AppButton(label: widget.buttonLabel, icon: LucideIcons.check, fullWidth: true,
-          onPressed: () {
-            if (_form.currentState!.validate()) {
-              Navigator.pop(context, _DailyBalanceInput({
-                for (final entry in _fields.entries) entry.key: Money.parse(entry.value.text),
-              }, cash == null ? 0 : Money.parse(_owner.text)));
-            }
-          }),
-      ]),
+      ),
     );
   }
 }

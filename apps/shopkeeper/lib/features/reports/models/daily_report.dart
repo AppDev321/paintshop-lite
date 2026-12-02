@@ -186,8 +186,12 @@ class DailyReport {
   final SyncReportStatus sync;
   final List<CashMovement> cashMovements;
   final int businessOpening, businessBalance, returnOffset;
-  int get cashIn => cashMovements.where((m) => m.amount > 0).fold(0, (sum,m) => sum + m.amount);
-  int get cashOut => cashMovements.where((m) => m.amount < 0).fold(0, (sum,m) => sum - m.amount);
+  int get cashIn => cashMovements
+      .where((m) => m.amount > 0)
+      .fold(0, (sum, m) => sum + m.amount);
+  int get cashOut => cashMovements
+      .where((m) => m.amount < 0)
+      .fold(0, (sum, m) => sum - m.amount);
 
   int get expensesPending => (expenses - expensesPaid).clamp(0, expenses);
 }

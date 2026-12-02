@@ -19,7 +19,12 @@ class AccountHistory extends StatefulWidget {
   });
 
   final Account account;
-  final Future<List<AccountTransaction>> Function(int offset, String start, String end) load;
+  final Future<List<AccountTransaction>> Function(
+    int offset,
+    String start,
+    String end,
+  )
+  load;
   final bool canManage;
 
   @override
@@ -28,7 +33,11 @@ class AccountHistory extends StatefulWidget {
 
 class _AccountHistoryState extends State<AccountHistory> {
   HistoryDates _dates = HistoryDates.period('Aaj');
-  late Future<List<AccountTransaction>> _history = widget.load(0, _dates.start, _dates.end);
+  late Future<List<AccountTransaction>> _history = widget.load(
+    0,
+    _dates.start,
+    _dates.end,
+  );
   bool _more = true, _busy = false;
   int _generation = 0;
   Account get account => widget.account;
@@ -39,13 +48,21 @@ class _AccountHistoryState extends State<AccountHistory> {
     try {
       final current = await _history;
       final next = await widget.load(current.length, _dates.start, _dates.end);
-      if (mounted && generation == _generation) setState(() { _more = next.length == 30; _history = Future.value([...current, ...next]); });
+      if (mounted && generation == _generation) {
+        setState(() {
+          _more = next.length == 30;
+          _history = Future.value([...current, ...next]);
+        });
+      }
     } catch (_) {
-      if (mounted && generation == _generation) showAppMessage(context, 'History load nahi hui.', isError: true);
+      if (mounted && generation == _generation) {
+        showAppMessage(context, 'History load nahi hui.', isError: true);
+      }
     } finally {
       if (mounted && generation == _generation) setState(() => _busy = false);
     }
   }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<AccountTransaction>>(
     future: _history,
@@ -111,7 +128,16 @@ class _AccountHistoryState extends State<AccountHistory> {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
-          AppHistoryDates(value: _dates, onChanged: (value) => setState(() { _dates = value; _generation++; _busy = false; _more = true; _history = widget.load(0, value.start, value.end); })),
+          AppHistoryDates(
+            value: _dates,
+            onChanged: (value) => setState(() {
+              _dates = value;
+              _generation++;
+              _busy = false;
+              _more = true;
+              _history = widget.load(0, value.start, value.end);
+            }),
+          ),
           const SizedBox(height: AppSpacing.md),
           if (transactions.isEmpty)
             const AppEmptyState(
@@ -193,7 +219,11 @@ class _AccountHistoryState extends State<AccountHistory> {
                 ),
               ),
           if (_more && transactions.isNotEmpty && transactions.length % 30 == 0)
-            AppButton(label: 'Aur dekhein', onPressed: _busy ? null : _next, style: AppButtonStyle.text),
+            AppButton(
+              label: 'Aur dekhein',
+              onPressed: _busy ? null : _next,
+              style: AppButtonStyle.text,
+            ),
         ],
       );
     },

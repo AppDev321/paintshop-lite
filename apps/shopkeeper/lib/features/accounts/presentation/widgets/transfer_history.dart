@@ -9,7 +9,12 @@ import '../../models/transfer_record.dart';
 class TransferHistory extends StatefulWidget {
   const TransferHistory({super.key, required this.load});
 
-  final Future<List<TransferRecord>> Function(int offset, String start, String end) load;
+  final Future<List<TransferRecord>> Function(
+    int offset,
+    String start,
+    String end,
+  )
+  load;
 
   @override
   State<TransferHistory> createState() => _TransferHistoryState();
@@ -66,10 +71,20 @@ class _TransferHistoryState extends State<TransferHistory> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      AppHistoryDates(value: _dates, onChanged: (value) {
-        setState(() { _dates = value; _generation++; _rows.clear(); _more = true; _loading = false; _error = false; });
-        _next();
-      }),
+      AppHistoryDates(
+        value: _dates,
+        onChanged: (value) {
+          setState(() {
+            _dates = value;
+            _generation++;
+            _rows.clear();
+            _more = true;
+            _loading = false;
+            _error = false;
+          });
+          _next();
+        },
+      ),
       const SizedBox(height: AppSpacing.md),
       if (_rows.isEmpty && !_loading && !_error)
         const AppEmptyState(

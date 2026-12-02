@@ -685,7 +685,10 @@ class DailyOpeningForm extends StatefulWidget {
 class _DailyOpeningFormState extends State<DailyOpeningForm> {
   final _form = GlobalKey<FormState>();
   late final _fields = {
-    for (final a in widget.accounts) a.id: TextEditingController(text: Money.format(a.openingBalance < 0 ? 0 : a.openingBalance)),
+    for (final a in widget.accounts)
+      a.id: TextEditingController(
+        text: Money.format(a.openingBalance < 0 ? 0 : a.openingBalance),
+      ),
   };
   @override
   void dispose() {

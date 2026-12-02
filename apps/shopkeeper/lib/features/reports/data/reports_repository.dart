@@ -221,17 +221,34 @@ class ReportsRepository {
     final corrections = await _corrections(shopId, startDate, endDate);
     final sync = await _syncStatus(shopId);
 
-    final cashRows = await _query('''SELECT kind, '' AS person, sum(amount) AS amount FROM (
+    final cashRows = await _query(
+      '''SELECT kind, '' AS person, sum(amount) AS amount FROM (
       SELECT t.transaction_type AS kind, sum(l.debit_amount-l.credit_amount) AS amount
       FROM financial_transactions t JOIN ledger_entries l ON l.shop_id=t.shop_id AND l.transaction_id=t.id
       JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
       WHERE t.shop_id=? AND t.business_date BETWEEN ? AND ? AND a.account_category IN ('cash','bank','wallet')
       GROUP BY t.id,t.transaction_type HAVING sum(l.debit_amount-l.credit_amount)<>0
-      ) GROUP BY kind, CASE WHEN amount>0 THEN 1 ELSE 0 END ORDER BY kind''', dates);
-    final cashMovements = cashRows.map((x) => CashMovement(x.read<String>('kind'),x.read<String>('person'),x.read<int>('amount'))).toList();
-    final balances = (await _query('''SELECT coalesce(sum(CASE WHEN t.business_date < ? THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
-      coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance FROM ledger_entries l JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id WHERE l.shop_id=? AND t.business_date<=? AND a.account_category IN ('cash','bank','wallet')''',[startDate,shopId,endDate])).single;
-    final returnOffset = await _sum('''SELECT coalesce(sum(amount),0) AS amount FROM return_settlements WHERE shop_id=? AND business_date BETWEEN ? AND ? AND status='confirmed' AND settlement_type='credit_offset' ''',dates);
+      ) GROUP BY kind, CASE WHEN amount>0 THEN 1 ELSE 0 END ORDER BY kind''',
+      dates,
+    );
+    final cashMovements = cashRows
+        .map(
+          (x) => CashMovement(
+            x.read<String>('kind'),
+            x.read<String>('person'),
+            x.read<int>('amount'),
+          ),
+        )
+        .toList();
+    final balances = (await _query(
+      '''SELECT coalesce(sum(CASE WHEN t.business_date < ? THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
+      coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance FROM ledger_entries l JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id WHERE l.shop_id=? AND t.business_date<=? AND a.account_category IN ('cash','bank','wallet')''',
+      [startDate, shopId, endDate],
+    )).single;
+    final returnOffset = await _sum(
+      '''SELECT coalesce(sum(amount),0) AS amount FROM return_settlements WHERE shop_id=? AND business_date BETWEEN ? AND ? AND status='confirmed' AND settlement_type='credit_offset' ''',
+      dates,
+    );
     return DailyReport(
       cashMovements: cashMovements,
       businessOpening: balances.read<int>('opening'),
@@ -475,7 +492,10 @@ class ReportsRepository {
         .toList();
   }
 
-  Future<void> saveClosings(Map<String, int> amounts, {int withdrawal = 0}) async {
+  Future<void> saveClosings(
+    Map<String, int> amounts, {
+    int withdrawal = 0,
+  }) async {
     final (details, actor) = await _actor();
     await guard.requireWrite(shopId: details.shopId);
     final now = DateTime.now().toUtc().toIso8601String();
@@ -484,12 +504,25 @@ class ReportsRepository {
       throw const FormatException('Closing balance sahi likhein.');
     }
     await db.transaction(() async {
-      if (withdrawal < 0 || withdrawal > 99999999999) throw const FormatException('Raqam sahi likhein.');
+      if (withdrawal < 0 || withdrawal > 99999999999) {
+        throw const FormatException('Raqam sahi likhein.');
+      }
       final before = await summary(date, date);
       if (withdrawal > 0) {
-        final cash = before.accounts.where((a) => a.category == 'cash').toList();
-        if (cash.length != 1 || cash.single.hasClosing) throw StateError('Aaj ki closing pehle hi darj hai ya cash account nahi mila.');
-        await AccountsService(db, setup, guard).ownerFunds(cash.single.id, 'withdrawal', withdrawal, 'Shop band karte waqt malik ghar le gaya');
+        final cash = before.accounts
+            .where((a) => a.category == 'cash')
+            .toList();
+        if (cash.length != 1 || cash.single.hasClosing) {
+          throw StateError(
+            'Aaj ki closing pehle hi darj hai ya cash account nahi mila.',
+          );
+        }
+        await AccountsService(db, setup, guard).ownerFunds(
+          cash.single.id,
+          'withdrawal',
+          withdrawal,
+          'Shop band karte waqt malik ghar le gaya',
+        );
       }
       final report = await summary(date, date);
       final missing = report.accounts.where((a) => !a.hasOpening).toList();

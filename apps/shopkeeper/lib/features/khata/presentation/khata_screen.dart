@@ -438,24 +438,43 @@ class _KhataDetailsState extends ConsumerState<_KhataDetails> {
   bool _busy = false;
   String _period = 'Aaj';
   String _start = '', _end = '';
-  String _date(DateTime value) => value.toIso8601String().substring(0,10);
+  String _date(DateTime value) => value.toIso8601String().substring(0, 10);
   void _setDates(String period) {
     final now = DateTime.now().toUtc().add(const Duration(hours: 5));
     _period = period;
-    _end = period == 'Sab' ? '' : _date(period == 'Kal' ? now.subtract(const Duration(days: 1)) : now);
-    _start = switch(period) {
+    _end = period == 'Sab'
+        ? ''
+        : _date(period == 'Kal' ? now.subtract(const Duration(days: 1)) : now);
+    _start = switch (period) {
       'Sab' => '',
       'Hafta' => _date(now.subtract(const Duration(days: 6))),
-      'Mahina' => _date(DateTime(now.year,now.month)),
+      'Mahina' => _date(DateTime(now.year, now.month)),
       _ => _end,
     };
   }
-  Future<List<KhataEntry>> _loadHistory({int offset = 0}) => _repo.history(widget.painter, _person.id, offset: offset, startDate: _start, endDate: _end);
+
+  Future<List<KhataEntry>> _loadHistory({int offset = 0}) => _repo.history(
+    widget.painter,
+    _person.id,
+    offset: offset,
+    startDate: _start,
+    endDate: _end,
+  );
   Future<void> _customHistory() async {
-    final range = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: DateTime.now());
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
     if (range == null || !mounted) return;
-    setState(() { _period = 'Custom'; _start = _date(range.start); _end = _date(range.end); _history = _loadHistory(); });
+    setState(() {
+      _period = 'Custom';
+      _start = _date(range.start);
+      _end = _date(range.end);
+      _history = _loadHistory();
+    });
   }
+
   KhataRepository get _repo => ref.read(khataRepositoryProvider);
   @override
   void initState() {
@@ -721,13 +740,34 @@ class _KhataDetailsState extends ConsumerState<_KhataDetails> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-                for (final period in ['Aaj','Kal','Hafta','Mahina','Sab']) ...[
-                  ChoiceChip(label: Text(period), selected: _period == period, onSelected: (_) => setState(() { _setDates(period); _history = _loadHistory(); })),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                ActionChip(label: const Text('Custom'), onPressed: _customHistory),
-              ])),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final period in [
+                      'Aaj',
+                      'Kal',
+                      'Hafta',
+                      'Mahina',
+                      'Sab',
+                    ]) ...[
+                      ChoiceChip(
+                        label: Text(period),
+                        selected: _period == period,
+                        onSelected: (_) => setState(() {
+                          _setDates(period);
+                          _history = _loadHistory();
+                        }),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    ActionChip(
+                      label: const Text('Custom'),
+                      onPressed: _customHistory,
+                    ),
+                  ],
+                ),
+              ),
             ),
             if (_period == 'Custom') Text('$_start - $_end'),
             const SizedBox(height: AppSpacing.sm),
