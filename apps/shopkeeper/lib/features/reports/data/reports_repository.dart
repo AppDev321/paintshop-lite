@@ -118,6 +118,20 @@ class ReportsRepository {
       dates,
     );
 
+    final expenseCategoryRows = await _query(
+      '''SELECT coalesce(c.name, 'Other') AS name,
+           sum(e.amount) AS amount,
+           coalesce((SELECT sum(ep.amount) FROM expense_payments ep
+             WHERE ep.shop_id=e.shop_id AND ep.expense_id=e.id
+               AND ep.status='confirmed' AND ep.business_date <= ?),0) AS paid
+         FROM expenses e LEFT JOIN expense_categories c
+           ON c.shop_id=e.shop_id AND c.id=e.category_id
+         WHERE e.shop_id=? AND e.status='confirmed'
+           AND e.business_date BETWEEN ? AND ?
+         GROUP BY c.id,c.name ORDER BY amount DESC''',
+      [endDate, shopId, startDate, endDate],
+    );
+
     final expensesPaid = await _sum(
       '''SELECT coalesce(sum(p.amount), 0) AS amount
          FROM expense_payments p
@@ -155,7 +169,7 @@ class ReportsRepository {
            AND c.bill_painter_id = bp.id AND c.status = 'confirmed'
          WHERE p.shop_id = ? AND c.business_date BETWEEN ? AND ?
          GROUP BY p.id ORDER BY commission DESC, p.name COLLATE NOCASE''',
-      [DateTime.now().toUtc().toIso8601String(), startDate, endDate,
+      ['${endDate}T23:59:59.999', startDate, endDate,
        startDate, endDate, shopId, startDate, endDate],
     );
 
@@ -211,6 +225,11 @@ class ReportsRepository {
         recovery: r.read<int>('recovery'),
       )).toList(),
       workers: workers,
+      expenseCategories: expenseCategoryRows.map((r) => ExpenseCategoryReport(
+        name: r.read<String>('name'),
+        amount: r.read<int>('amount'),
+        paid: r.read<int>('paid'),
+      )).toList(),
       sync: sync,
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -209,6 +211,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         _pdfRow('Expenses accrued', report.expenses),
         _pdfRow('Expenses paid', report.expensesPaid),
         _pdfRow('Expenses pending', report.expensesPending),
+        ...report.expenseCategories.map((e) => _pdfRow('${e.name} (paid ${Money.format(e.paid)})', e.amount)),
         _pdfRow('Painter commission', report.painterCommission),
         _pdfRow('Painter payments', report.painterPaid),
         _pdfRow('Painter recovery', report.painterRecovery),
@@ -231,6 +234,16 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
           cellStyle: const pw.TextStyle(fontSize: 8),
         ),
+        if (report.expenseCategories.isNotEmpty) ...[
+          pw.SizedBox(height: 14),
+          pw.Text('Expense Categories', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+          pw.TableHelper.fromTextArray(
+            headers: ['Category','Total','Paid','Pending'],
+            data: report.expenseCategories.map((e) => [e.name, Money.format(e.amount), Money.format(e.paid), Money.format(e.pending)]).toList(),
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 8),
+          ),
+        ],
         if (report.painters.isNotEmpty) ...[
           pw.SizedBox(height: 14),
           pw.Text('Painter-wise Performance', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
@@ -389,12 +402,12 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       child: Text('Last successful sync: ${report.sync.lastSyncedAt}', style: theme.textTheme.bodySmall),
                     ),
                   Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
-                    OutlinedButton.icon(
+                    if (_start == _today() && _end == _today()) OutlinedButton.icon(
                       onPressed: _busy ? null : _opening,
                       icon: const Icon(LucideIcons.wallet),
                       label: const Text('Opening Balance'),
                     ),
-                    OutlinedButton.icon(
+                    if (_start == _today() && _end == _today()) OutlinedButton.icon(
                       onPressed: _busy ? null : () => _closing(report),
                       icon: const Icon(LucideIcons.calculator),
                       label: const Text('Daily Closing'),
@@ -433,6 +446,13 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     _row('Paid', report.expensesPaid),
                     _row('Baqi kharcha', report.expensesPending,
                       color: report.expensesPending > 0 ? colors.error : colors.primary, strong: true),
+                    for (final category in report.expenseCategories) ...[
+                      const Divider(),
+                      Text(category.name, style: theme.textTheme.titleSmall),
+                      _row('Total', category.amount),
+                      _row('Paid', category.paid),
+                      _row('Pending', category.pending, color: category.pending > 0 ? colors.error : colors.primary),
+                    ],
                   ]),
                   const SizedBox(height: AppSpacing.md),
                   _section(context, title: 'Painter Hisaab', icon: LucideIcons.paintbrush, rows: [
