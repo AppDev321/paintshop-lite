@@ -1,3 +1,4 @@
+import '../../../../core/widgets/app_date_group.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -91,19 +92,19 @@ class _TransferHistoryState extends State<TransferHistory> {
           message: 'Abhi koi transfer nahi hai.',
           icon: Icons.swap_horiz,
         ),
-      for (final row in _rows)
-        Padding(
+      for (var i = 0; i < _rows.length; i++)
+        AppDateGroup(date: _rows[i].date, previous: i == 0 ? null : _rows[i - 1].date, child: Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
           child: Card(
             child: ListTile(
-              title: Text('${row.fromName} → ${row.toName}'),
+              title: Text('${_rows[i].fromName} → ${_rows[i].toName}'),
               subtitle: Text(
-                '${row.date} • Rs. ${Money.format(row.amount)}'
-                '${row.cancelled ? ' • Cancelled' : ''}',
+                '${_rows[i].date} • Rs. ${Money.format(_rows[i].amount)}'
+                '${_rows[i].cancelled ? ' • Cancelled' : ''}',
               ),
             ),
           ),
-        ),
+        )),
       if (_loading)
         const Padding(
           padding: EdgeInsets.all(AppSpacing.md),

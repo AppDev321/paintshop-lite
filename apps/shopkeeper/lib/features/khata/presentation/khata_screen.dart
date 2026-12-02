@@ -1,3 +1,4 @@
+import '../../../core/widgets/app_date_group.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -873,7 +874,7 @@ class _HistoryState extends State<_History> {
                 : (paid ?? 0) > 0
                 ? const Color(0xFFFFF4E5)
                 : colors.errorContainer;
-            return Padding(
+            return AppDateGroup(date: e.date, previous: i == 0 ? null : _rows[i - 1].date, child: Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Card(
                 margin: EdgeInsets.zero,
@@ -990,7 +991,7 @@ class _HistoryState extends State<_History> {
                   ),
                 ),
               ),
-            );
+            ));
           },
         );
 }

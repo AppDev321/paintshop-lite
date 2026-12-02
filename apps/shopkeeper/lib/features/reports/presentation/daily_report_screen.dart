@@ -111,7 +111,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           .openingAccounts();
       if (!mounted) return;
       if (accounts.isEmpty) {
-        showAppMessage(context, 'Aaj tamam accounts ka opening save hai.');
+        await showAppBottomSheet<void>(context, title: 'Opening Balance', builder: (_) => const Padding(padding: EdgeInsets.all(AppSpacing.lg), child: Text('Aaj ki opening pehle se save hai. Dobara entry ki zaroorat nahi.')));
         return;
       }
       final amounts = await showAppBottomSheet<_DailyBalanceInput>(
