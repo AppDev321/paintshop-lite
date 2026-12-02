@@ -26,15 +26,23 @@ class AppAmountRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Text(label, style: strong ? theme.textTheme.titleSmall : theme.textTheme.bodyMedium),
+            child: Text(
+              label,
+              style: strong
+                  ? theme.textTheme.titleSmall
+                  : theme.textTheme.bodyMedium,
+            ),
           ),
           const SizedBox(width: AppSpacing.md),
           Flexible(
             child: Text(
               'Rs. ${Money.format(amount)}',
               textAlign: TextAlign.end,
-              style: (strong ? theme.textTheme.titleLarge : theme.textTheme.titleSmall)
-                  ?.copyWith(color: color, fontWeight: FontWeight.w600),
+              style:
+                  (strong
+                          ? theme.textTheme.titleLarge
+                          : theme.textTheme.titleSmall)
+                      ?.copyWith(color: color, fontWeight: FontWeight.w600),
             ),
           ),
         ],

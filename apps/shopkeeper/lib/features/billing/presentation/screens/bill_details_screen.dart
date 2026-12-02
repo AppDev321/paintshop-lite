@@ -168,8 +168,12 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     }
   }
 
-  Widget _amount(BuildContext context, String label, int amount, {bool strong = false}) =>
-      AppAmountRow(label: label, amount: amount, strong: strong);
+  Widget _amount(
+    BuildContext context,
+    String label,
+    int amount, {
+    bool strong = false,
+  }) => AppAmountRow(label: label, amount: amount, strong: strong);
 
   Widget _highlight(
     BuildContext context,
@@ -201,12 +205,14 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          Flexible(child: Text(
-            'Rs. ${Money.format(amount)}',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: color, fontWeight: FontWeight.w700),
-            textAlign: TextAlign.end,
-          )),
+          Flexible(
+            child: Text(
+              'Rs. ${Money.format(amount)}',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: color, fontWeight: FontWeight.w700),
+              textAlign: TextAlign.end,
+            ),
+          ),
         ],
       ),
     );
@@ -280,11 +286,25 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           ),
           if (bill.phone.isNotEmpty) Text(bill.phone),
           Text('Worker: ${bill.worker}', style: theme.textTheme.bodySmall),
-
         ]),
         const SizedBox(height: AppSpacing.md),
         _card([
-          Row(children: [Icon(LucideIcons.package, color: theme.colorScheme.primary, size: 20), const SizedBox(width: AppSpacing.sm), Expanded(child: Text('Maal ki details', style: theme.textTheme.titleMedium))]),
+          Row(
+            children: [
+              Icon(
+                LucideIcons.package,
+                color: theme.colorScheme.primary,
+                size: 20,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Maal ki details',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.md),
           for (final line in bill.lines) ...[
             Row(
@@ -323,7 +343,22 @@ class _ReceiptContentState extends State<_ReceiptContent> {
         ]),
         const SizedBox(height: AppSpacing.md),
         _card([
-          Row(children: [Icon(LucideIcons.wallet, color: theme.colorScheme.primary, size: 20), const SizedBox(width: AppSpacing.sm), Expanded(child: Text('Payment details', style: theme.textTheme.titleMedium))]),
+          Row(
+            children: [
+              Icon(
+                LucideIcons.wallet,
+                color: theme.colorScheme.primary,
+                size: 20,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Payment details',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.sm),
           for (final payment in bill.payments)
             _amount(

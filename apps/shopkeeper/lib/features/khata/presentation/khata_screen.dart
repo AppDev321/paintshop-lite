@@ -787,61 +787,137 @@ class _HistoryState extends State<_History> {
               );
             }
             final e = _rows[i];
-            final date = DateTime.parse(e.date).toUtc().add(const Duration(hours: 5));
+            final date = DateTime.parse(e.date)
+                .toUtc()
+                .add(const Duration(hours: 5));
             final theme = Theme.of(context);
             final colors = theme.colorScheme;
             final paid = e.billPaid;
             final due = paid == null ? 0 : e.amount - paid;
-            final statusColor = due <= 0 ? colors.primary : (paid ?? 0) > 0 ? const Color(0xFF92400E) : colors.error;
-            final statusBackground = due <= 0 ? colors.primaryContainer : (paid ?? 0) > 0 ? const Color(0xFFFFF4E5) : colors.errorContainer;
+            final statusColor = due <= 0
+                ? colors.primary
+                : (paid ?? 0) > 0
+                ? const Color(0xFF92400E)
+                : colors.error;
+            final statusBackground = due <= 0
+                ? colors.primaryContainer
+                : (paid ?? 0) > 0
+                ? const Color(0xFFFFF4E5)
+                : colors.errorContainer;
             return Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Card(
                 margin: EdgeInsets.zero,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: e.billId == null ? null : () async {
-                    await openBillDetails(context, e.billId!);
-                    if (mounted) { await widget.onBillReturn(); }
-                  },
+                  onTap: e.billId == null
+                      ? null
+                      : () async {
+                          await openBillDetails(context, e.billId!);
+                          if (mounted) {
+                            await widget.onBillReturn();
+                          }
+                        },
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Row(children: [
-                        Icon(paid != null ? LucideIcons.receiptText : LucideIcons.wallet, size: 20, color: colors.primary),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: Text(e.label, style: theme.textTheme.titleSmall)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              paid != null
+                                  ? LucideIcons.receiptText
+                                  : LucideIcons.wallet,
+                              size: 20,
+                              color: colors.primary,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                e.label,
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
+                            if (paid != null) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                  vertical: AppSpacing.xs,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusBackground,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  due <= 0
+                                      ? 'Paid'
+                                      : paid > 0
+                                      ? 'Partial'
+                                      : 'Udhaar',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: statusColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          '${MaterialLocalizations.of(context).formatShortDate(date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const Divider(height: 24),
+                        AppAmountRow(
+                          label: paid == null ? 'Raqam' : 'Bill total',
+                          amount: e.amount,
+                          strong: true,
+                        ),
                         if (paid != null) ...[
-                          const SizedBox(width: AppSpacing.sm),
+                          AppAmountRow(label: 'Wasool', amount: paid),
+                          const SizedBox(height: AppSpacing.sm),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-                            decoration: BoxDecoration(color: statusBackground, borderRadius: BorderRadius.circular(20)),
-                            child: Text(due <= 0 ? 'Paid' : paid > 0 ? 'Partial' : 'Udhaar', style: theme.textTheme.labelMedium?.copyWith(color: statusColor)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md,
+                            ),
+                            decoration: BoxDecoration(
+                              color: due > 0
+                                  ? colors.errorContainer
+                                  : colors.primaryContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: AppAmountRow(
+                              label: 'Baqi udhaar',
+                              amount: due,
+                              color: due > 0 ? colors.error : colors.primary,
+                              strong: true,
+                            ),
                           ),
                         ],
-                      ]),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text('${MaterialLocalizations.of(context).formatShortDate(date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}', style: theme.textTheme.bodySmall),
-                      const Divider(height: 24),
-                      AppAmountRow(label: paid == null ? 'Raqam' : 'Bill total', amount: e.amount, strong: true),
-                      if (paid != null) ...[
-                        AppAmountRow(label: 'Wasool', amount: paid),
-                        const SizedBox(height: AppSpacing.sm),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                          decoration: BoxDecoration(color: due > 0 ? colors.errorContainer : colors.primaryContainer, borderRadius: BorderRadius.circular(8)),
-                          child: AppAmountRow(label: 'Baqi udhaar', amount: due, color: due > 0 ? colors.error : colors.primary, strong: true),
-                        ),
+                        if (e.billId != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                'Bill Details',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: colors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Icon(
+                                LucideIcons.chevronRight,
+                                size: 18,
+                                color: colors.primary,
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
-                      if (e.billId != null) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                          Text('Bill Details', style: theme.textTheme.labelLarge?.copyWith(color: colors.primary)),
-                          const SizedBox(width: AppSpacing.xs),
-                          Icon(LucideIcons.chevronRight, size: 18, color: colors.primary),
-                        ]),
-                      ],
-                    ]),
+                    ),
                   ),
                 ),
               ),

@@ -38,27 +38,48 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final excess = _total < _paid;
-    final changed = List.generate(_lines.length, (i) =>
-      _lines[i].quantity != widget.bill.lines[i].quantity ||
-      _lines[i].rate != widget.bill.lines[i].rate).any((value) => value);
+    final changed = List.generate(
+      _lines.length,
+      (i) =>
+          _lines[i].quantity != widget.bill.lines[i].quantity ||
+          _lines[i].rate != widget.bill.lines[i].rate,
+    ).any((value) => value);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(children: [
-          Icon(LucideIcons.receiptText, color: colors.primary),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Text(widget.bill.summary.number, style: theme.textTheme.titleMedium)),
-        ]),
+        Row(
+          children: [
+            Icon(LucideIcons.receiptText, color: colors.primary),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                widget.bill.summary.number,
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.md),
         Container(
           padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(10)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(LucideIcons.info, color: colors.primary, size: 20),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(child: Text('Quantity ya rate edit karein. Pehle se wasool raqam change nahi hogi.', style: theme.textTheme.bodyMedium)),
-          ]),
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(LucideIcons.info, color: colors.primary, size: 20),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Quantity ya rate edit karein. Pehle se wasool raqam change nahi hogi.',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         Text('Maal ki details', style: theme.textTheme.titleMedium),
@@ -73,15 +94,37 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
                 onTap: () => _edit(i),
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [
-                      Icon(LucideIcons.package, color: colors.primary, size: 20),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: Text(_lines[i].product.name, style: theme.textTheme.titleMedium)),
-                      IconButton(tooltip: 'Maal edit karein', icon: const Icon(LucideIcons.pencil, size: 20), onPressed: () => _edit(i)),
-                    ]),
-                    AppAmountRow(label: '${_lines[i].quantityText} ${_lines[i].product.unit} × Rs. ${Money.format(_lines[i].rate)}', amount: _lines[i].total),
-                  ]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            LucideIcons.package,
+                            color: colors.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              _lines[i].product.name,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Maal edit karein',
+                            icon: const Icon(LucideIcons.pencil, size: 20),
+                            onPressed: () => _edit(i),
+                          ),
+                        ],
+                      ),
+                      AppAmountRow(
+                        label:
+                            '${_lines[i].quantityText} ${_lines[i].product.unit} × Rs. ${Money.format(_lines[i].rate)}',
+                        amount: _lines[i].total,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -91,29 +134,51 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Updated hisaab', style: theme.textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              AppAmountRow(label: 'Purana total', amount: widget.bill.summary.total),
-              if (_discount > 0) AppAmountRow(label: 'Existing discount', amount: _discount),
-              const Divider(height: 24),
-              AppAmountRow(label: 'Naya total', amount: _total, strong: true),
-              AppAmountRow(label: 'Pehle se wasool', amount: _paid),
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: excess || _total > _paid ? colors.errorContainer : colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(10)),
-                child: AppAmountRow(label: excess ? 'Extra wasool' : 'Baqi udhaar',
-                  amount: excess ? _paid - _total : _total - _paid, strong: true,
-                  color: excess || _total > _paid ? colors.error : colors.primary),
-              ),
-              if (excess) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text('Is correction ke liye refund ya advance settlement zaroori hai.', style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Updated hisaab', style: theme.textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.sm),
+                AppAmountRow(
+                  label: 'Purana total',
+                  amount: widget.bill.summary.total,
+                ),
+                if (_discount > 0)
+                  AppAmountRow(label: 'Existing discount', amount: _discount),
+                const Divider(height: 24),
+                AppAmountRow(label: 'Naya total', amount: _total, strong: true),
+                AppAmountRow(label: 'Pehle se wasool', amount: _paid),
+                const SizedBox(height: AppSpacing.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  decoration: BoxDecoration(
+                    color: excess || _total > _paid
+                        ? colors.errorContainer
+                        : colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: AppAmountRow(
+                    label: excess ? 'Extra wasool' : 'Baqi udhaar',
+                    amount: excess ? _paid - _total : _total - _paid,
+                    strong: true,
+                    color: excess || _total > _paid
+                        ? colors.error
+                        : colors.primary,
+                  ),
+                ),
+                if (excess) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Is correction ke liye refund ya advance settlement zaroori hai.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.error,
+                    ),
+                  ),
+                ],
               ],
-            ]),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -121,9 +186,19 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           label: 'Correction Save Karein',
           icon: LucideIcons.check,
           fullWidth: true,
-          onPressed: !changed || _total <= 0 || excess ? null : () {
-            Navigator.pop(context, BillCorrection(List.of(_lines), _discount, _paid, widget.bill.version));
-          },
+          onPressed: !changed || _total <= 0 || excess
+              ? null
+              : () {
+                  Navigator.pop(
+                    context,
+                    BillCorrection(
+                      List.of(_lines),
+                      _discount,
+                      _paid,
+                      widget.bill.version,
+                    ),
+                  );
+                },
         ),
       ],
     );
