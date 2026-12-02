@@ -9,20 +9,25 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'paint_shop'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
       await _ensureAuditAction();
-      for (final statement in _indexes) {
+      for (final statement in [..._indexes, ..._reportIndexes]) {
         await customStatement(statement);
       }
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await transaction(_ensureAuditAction);
+      }
+      if (from < 3) {
+        for (final statement in _reportIndexes) {
+          await customStatement(statement);
+        }
       }
     },
     beforeOpen: (_) async {
@@ -104,4 +109,21 @@ const _indexes = <String>[
   "CREATE INDEX idx_daily_closings_57 ON daily_closings (shop_id);",
   "CREATE INDEX idx_audit_history_58 ON audit_history (shop_id);",
   "CREATE INDEX idx_outbox_pending ON sync_outbox(shop_id,status,created_at);",
+];
+
+
+const _reportIndexes = <String>[
+  'CREATE INDEX idx_bills_shop_date_status ON bills(shop_id,business_date,status);',
+  'CREATE INDEX idx_bill_purchases_shop_date ON bill_purchases(shop_id,business_date);',
+  'CREATE INDEX idx_bill_payments_shop_date_status ON bill_payments(shop_id,business_date,status);',
+  'CREATE INDEX idx_customer_payments_shop_date_status ON customer_payments(shop_id,business_date,status);',
+  'CREATE INDEX idx_returns_shop_date_status ON returns(shop_id,business_date,status);',
+  'CREATE INDEX idx_return_settlements_shop_date_status ON return_settlements(shop_id,business_date,status);',
+  'CREATE INDEX idx_expenses_shop_date_status ON expenses(shop_id,business_date,status);',
+  'CREATE INDEX idx_expense_payments_shop_date_status ON expense_payments(shop_id,business_date,status);',
+  'CREATE INDEX idx_painter_commissions_shop_date_status ON painter_commissions(shop_id,business_date,status);',
+  'CREATE INDEX idx_painter_payments_shop_date_status ON painter_payments(shop_id,business_date,status);',
+  'CREATE INDEX idx_daily_openings_shop_date ON daily_openings(shop_id,business_date,account_id);',
+  'CREATE INDEX idx_daily_closings_shop_date ON daily_closings(shop_id,business_date,account_id);',
+  'CREATE INDEX idx_audit_history_shop_created ON audit_history(shop_id,created_at);',
 ];
