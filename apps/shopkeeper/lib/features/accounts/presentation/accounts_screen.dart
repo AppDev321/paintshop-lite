@@ -75,8 +75,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
     final rows=snapshot.data!;
     return ListView(padding:const EdgeInsets.all(16),children:[
-      Text('Accounts',style:Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height:12),
       Wrap(spacing:8,runSpacing:8,children:[
         FilledButton(onPressed:_busy?null:()=>_run(service.initializeCashAccounts),child:const Text('Cash Accounts Tayyar Karein')),
         OutlinedButton(onPressed:_busy?null:_add,child:const Text('Naya Account')),

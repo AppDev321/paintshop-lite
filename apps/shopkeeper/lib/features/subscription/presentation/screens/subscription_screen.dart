@@ -122,11 +122,6 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                   children: [
                     Icon(Icons.verified_user_outlined, size: 48, color: color),
                     const SizedBox(height: 16),
-                    Text(
-                      'Subscription',
-                      style: theme.textTheme.headlineSmall,
-                      textAlign: TextAlign.center,
-                    ),
                     const SizedBox(height: 24),
                     Card(
                       child: Padding(

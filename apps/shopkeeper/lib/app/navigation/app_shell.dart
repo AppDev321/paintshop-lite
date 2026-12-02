@@ -105,7 +105,13 @@ class AppShell extends StatelessWidget {
                         const VerticalDivider(width: 1),
                         Expanded(
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              AppBar(
+                                primary: false,
+                                automaticallyImplyLeading: false,
+                                title: Text(appDestinations[selected].label),
+                              ),
                               const LicenseNotice(),
                               Expanded(child: child),
                             ],

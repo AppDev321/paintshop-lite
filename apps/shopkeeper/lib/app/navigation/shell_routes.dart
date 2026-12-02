@@ -22,7 +22,7 @@ ShellRoute buildAppShellRoute(
               ? const SubscriptionScreen()
               : destination.path == '/accounts'
                   ? const AccountsScreen()
-                  : ModulePlaceholder(title: destination.label),
+                  : const ModulePlaceholder(),
         ),
     ],
   );
