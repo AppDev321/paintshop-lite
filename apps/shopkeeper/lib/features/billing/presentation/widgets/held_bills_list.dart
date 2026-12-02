@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart' show debugPrint, debugPrintStack;
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -9,6 +8,7 @@ import 'held_bill_card.dart';
 
 class HeldBillsList extends StatefulWidget {
   const HeldBillsList({super.key, required this.load, required this.delete});
+
   final Future<List<HeldBillSummary>> Function() load;
   final Future<void> Function(String) delete;
 
@@ -25,7 +25,10 @@ class _HeldBillsListState extends State<HeldBillsList> {
     if (_busy) {
       return;
     }
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     Object? deleteError;
     try {
       await widget.delete(bill.id);
@@ -44,11 +47,7 @@ class _HeldBillsListState extends State<HeldBillsList> {
       final future = Future.value(bills);
       setState(() {
         _future = future;
-        _error = stillHeld
-            ? (deleteError == null
-                ? 'Hold bill delete nahi hua.'
-                : BillingController.errorMessage(deleteError))
-            : null;
+        _error = stillHeld ? (deleteError == null ? 'Hold bill delete nahi hua.' : BillingController.errorMessage(deleteError)) : null;
         _busy = false;
       });
     } catch (error, stack) {
@@ -89,21 +88,11 @@ class _HeldBillsListState extends State<HeldBillsList> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_error != null) ...[
-            Text(_error!, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error)),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          Text(
-            '${bills.length} hold bills',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          if (_error != null) ...[Text(_error!, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error)), const SizedBox(height: AppSpacing.sm)],
+          Text('${bills.length} hold bills', style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
           for (final bill in bills) ...[
-            HeldBillCard(
-              bill: bill,
-              onTap: _busy ? null : () => Navigator.pop(context, bill.id),
-              onDelete: _busy ? null : () => _delete(bill),
-            ),
+            HeldBillCard(bill: bill, onTap: _busy ? null : () => Navigator.pop(context, bill.id), onDelete: _busy ? null : () => _delete(bill)),
             const SizedBox(height: AppSpacing.sm),
           ],
         ],
