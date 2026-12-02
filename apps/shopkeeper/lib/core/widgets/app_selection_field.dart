@@ -34,15 +34,16 @@ class AppSelectionField extends StatelessWidget {
     return _SelectionInput(
       label: label,
       text: selected.isEmpty ? null : selected.first.label,
-      onTap: !enabled || options.isEmpty ? null : () async {
-        final result = await _showSelection(
-          context, label, options, {if (value != null) value!},
-          multiple: false,
-        );
-        if (context.mounted && result != null && result.isNotEmpty) {
-          onChanged(result.first);
-        }
-      },
+      onTap: !enabled || options.isEmpty
+          ? null
+          : () async {
+              final result = await _showSelection(context, label, options, {
+                ?value,
+              }, multiple: false);
+              if (context.mounted && result != null && result.isNotEmpty) {
+                onChanged(result.first);
+              }
+            },
     );
   }
 }
@@ -69,15 +70,23 @@ class AppMultiSelectionField extends StatelessWidget {
     final labels = selected.map((option) => option.label).toList();
     return _SelectionInput(
       label: label,
-      text: labels.isEmpty ? null : labels.length <= 2
+      text: labels.isEmpty
+          ? null
+          : labels.length <= 2
           ? labels.join(', ')
           : '${labels.length} select kiye gaye',
-      onTap: !enabled || options.isEmpty ? null : () async {
-        final result = await _showSelection(
-          context, label, options, values, multiple: true,
-        );
-        if (context.mounted && result != null) onChanged(result);
-      },
+      onTap: !enabled || options.isEmpty
+          ? null
+          : () async {
+              final result = await _showSelection(
+                context,
+                label,
+                options,
+                values,
+                multiple: true,
+              );
+              if (context.mounted && result != null) onChanged(result);
+            },
     );
   }
 }
@@ -123,7 +132,9 @@ class _SelectionInputState extends State<_SelectionInput> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyLarge?.copyWith(
-              color: widget.text == null ? theme.colorScheme.onSurfaceVariant : null,
+              color: widget.text == null
+                  ? theme.colorScheme.onSurfaceVariant
+                  : null,
             ),
           ),
         ),
@@ -174,8 +185,13 @@ class _SelectionDialogState extends State<_SelectionDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final filtered = widget.options.where((option) =>
-        '${option.label} ${option.subtitle ?? ''}'.toLowerCase().contains(_search)).toList();
+    final filtered = widget.options
+        .where(
+          (option) => '${option.label} ${option.subtitle ?? ''}'
+              .toLowerCase()
+              .contains(_search),
+        )
+        .toList();
     final showSearch = widget.options.length > 5;
     final height = MediaQuery.sizeOf(context).height;
     return AlertDialog(
@@ -183,14 +199,17 @@ class _SelectionDialogState extends State<_SelectionDialog> {
       insetPadding: const EdgeInsets.all(AppSpacing.lg),
       content: SizedBox(
         width: 420,
-        height: (height * .42).clamp(120.0, showSearch ? 380.0 : 240.0).toDouble(),
+        height: (height * .42)
+            .clamp(120.0, showSearch ? 380.0 : 240.0)
+            .toDouble(),
         child: Column(
           children: [
             if (showSearch) ...[
               AppTextField(
                 label: 'Talash karein',
                 prefixIcon: Icons.search,
-                onChanged: (value) => setState(() => _search = value.trim().toLowerCase()),
+                onChanged: (value) =>
+                    setState(() => _search = value.trim().toLowerCase()),
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
@@ -216,24 +235,33 @@ class _SelectionDialogState extends State<_SelectionDialog> {
                             }
                           });
                         }
+
                         if (widget.multiple) {
                           return CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
                             controlAffinity: ListTileControlAffinity.leading,
                             value: selected,
                             title: Text(option.label),
-                            subtitle: option.subtitle == null ? null : Text(option.subtitle!),
+                            subtitle: option.subtitle == null
+                                ? null
+                                : Text(option.subtitle!),
                             onChanged: (_) => toggle(),
                           );
                         }
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(
-                            selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                            color: selected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                            selected
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked,
+                            color: selected
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
                           ),
                           title: Text(option.label),
-                          subtitle: option.subtitle == null ? null : Text(option.subtitle!),
+                          subtitle: option.subtitle == null
+                              ? null
+                              : Text(option.subtitle!),
                           selected: selected,
                           onTap: toggle,
                         );
@@ -244,7 +272,10 @@ class _SelectionDialogState extends State<_SelectionDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Wapas')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Wapas'),
+        ),
         if (widget.multiple)
           FilledButton(
             onPressed: () => Navigator.pop(context, Set<String>.of(_selected)),

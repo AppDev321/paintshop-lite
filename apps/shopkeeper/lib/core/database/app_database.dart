@@ -31,7 +31,8 @@ class AppDatabase extends _$AppDatabase {
   );
 
   Future<void> _ensureAuditAction() async {
-    final columns = await customSelect('PRAGMA table_info(audit_history)').get();
+    final columns = await customSelect('PRAGMA table_info(audit_history)')
+        .get();
     if (columns.any((column) => column.read<String>('name') == 'action')) {
       return;
     }

@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 
-import '../lib/core/security/license_verifier.dart';
-import '../lib/features/subscription/domain/shop_license.dart';
+import 'package:paintshop/core/security/license_verifier.dart';
+import 'package:paintshop/features/subscription/domain/shop_license.dart';
 
 Future<void> main() async {
   final algorithm = Ed25519();

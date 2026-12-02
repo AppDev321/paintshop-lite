@@ -21,8 +21,8 @@ ShellRoute buildAppShellRoute(
           builder: (context, state) => destination.path == '/settings'
               ? const SubscriptionScreen()
               : destination.path == '/accounts'
-                  ? const AccountsScreen()
-                  : const ModulePlaceholder(),
+              ? const AccountsScreen()
+              : const ModulePlaceholder(),
         ),
     ],
   );

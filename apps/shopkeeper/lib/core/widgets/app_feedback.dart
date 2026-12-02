@@ -66,19 +66,24 @@ void showAppMessage(
     AppMessageType.info => Icons.info_outline,
   };
   final foreground = effective == AppMessageType.warning
-      ? AppColors.textPrimary : Colors.white;
+      ? AppColors.textPrimary
+      : Colors.white;
   messenger.clearSnackBars();
-  messenger.showSnackBar(SnackBar(
-    behavior: SnackBarBehavior.floating,
-    backgroundColor: color,
-    content: Row(
-      children: [
-        Icon(icon, color: foreground),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text(message, style: TextStyle(color: foreground))),
-      ],
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: color,
+      content: Row(
+        children: [
+          Icon(icon, color: foreground),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(message, style: TextStyle(color: foreground)),
+          ),
+        ],
+      ),
     ),
-  ));
+  );
 }
 
 /// The dialog owns the operation and closes after either success or failure.
@@ -132,8 +137,11 @@ class _AppProgressDialogState<T> extends State<_AppProgressDialog<T>> {
     child: AlertDialog(
       content: Row(
         children: [
-          const SizedBox(width: 24, height: 24,
-            child: CircularProgressIndicator(strokeWidth: 3)),
+          const SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
           const SizedBox(width: AppSpacing.lg),
           Expanded(child: Text(widget.message)),
         ],

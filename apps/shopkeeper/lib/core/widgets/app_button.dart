@@ -40,7 +40,15 @@ class AppButton extends StatelessWidget {
           Icon(icon, size: AppDimensions.smallIconSize),
           const SizedBox(width: AppSpacing.sm),
         ],
-        Flexible(child: Text(label, textAlign: TextAlign.center, softWrap: true, maxLines: 2, overflow: TextOverflow.ellipsis)),
+        Flexible(
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            softWrap: true,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
     final Widget button = switch (style) {

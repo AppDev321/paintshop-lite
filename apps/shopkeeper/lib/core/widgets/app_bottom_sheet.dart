@@ -28,7 +28,10 @@ Future<T?> showAppBottomSheet<T>(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg,
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.lg,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -36,8 +39,12 @@ Future<T?> showAppBottomSheet<T>(
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(title,
-                        style: Theme.of(context).textTheme.titleLarge)),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
                       IconButton(
                         tooltip: 'Band karein',
                         onPressed: () => Navigator.pop(sheetContext),
