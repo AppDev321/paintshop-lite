@@ -242,13 +242,21 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   );
 
   Future<Uint8List> _pdf(DailyReport report) async {
-    final expenses = await ref.read(reportsRepositoryProvider).expenseDetails(report.startDate, report.endDate);
+    final expenses = await ref
+        .read(reportsRepositoryProvider)
+        .expenseDetails(report.startDate, report.endDate);
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
-        footer: (context) => pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('Page ${context.pageNumber} / ${context.pagesCount}', style: const pw.TextStyle(fontSize: 9))),
+        footer: (context) => pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text(
+            'Page ${context.pageNumber} / ${context.pagesCount}',
+            style: const pw.TextStyle(fontSize: 9),
+          ),
+        ),
         build: (_) => [
           pw.Text(
             'Paint Shop - Business Report',
@@ -345,17 +353,53 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           ),
           for (final account in report.accounts) ...[
             pw.SizedBox(height: 8),
-            pw.Text(account.name, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              account.name,
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            ),
             _pdfRow('Ledger balance at period end', account.ledgerBalance),
             _pdfRow('Full period incoming', account.fullIncoming),
             _pdfRow('Full period outgoing', account.fullOutgoing),
-            if (account.hasOpening) _pdfRow('Ledger less expected closing', account.ledgerBalance - account.expected),
+            if (account.hasOpening)
+              _pdfRow(
+                'Ledger less expected closing',
+                account.ledgerBalance - account.expected,
+              ),
             if (!account.hasOpening) pw.Text('Opening not recorded'),
           ],
           if (expenses.isNotEmpty) ...[
             pw.SizedBox(height: 14),
-            pw.Text('Individual Expenses', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
-            pw.TableHelper.fromTextArray(headers: ['Date','Expense','Total','Paid','Pending','Status'], data: expenses.map((e) => [e.date,e.name,Money.format(e.amount),Money.format(e.paid),Money.format(e.pending),e.cancelled ? 'Cancelled' : e.pending == 0 ? 'Paid' : 'Pending']).toList(), cellStyle: const pw.TextStyle(fontSize: 8)),
+            pw.Text(
+              'Individual Expenses',
+              style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.TableHelper.fromTextArray(
+              headers: [
+                'Date',
+                'Expense',
+                'Total',
+                'Paid',
+                'Pending',
+                'Status',
+              ],
+              data: expenses
+                  .map(
+                    (e) => [
+                      e.date,
+                      e.name,
+                      Money.format(e.amount),
+                      Money.format(e.paid),
+                      Money.format(e.pending),
+                      e.cancelled
+                          ? 'Cancelled'
+                          : e.pending == 0
+                          ? 'Paid'
+                          : 'Pending',
+                    ],
+                  )
+                  .toList(),
+              cellStyle: const pw.TextStyle(fontSize: 8),
+            ),
           ],
           if (report.expenseCategories.isNotEmpty) ...[
             pw.SizedBox(height: 14),
@@ -417,7 +461,10 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
             ),
             for (final worker in report.workers) ...[
-              pw.Text(worker.name, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+              pw.Text(
+                worker.name,
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
               _pdfRow('Total incoming', worker.incoming),
               _pdfRow('Total outgoing', worker.outgoing),
               _pdfRow('Current balance', worker.balance),
@@ -474,10 +521,18 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     return Card(
       margin: EdgeInsets.zero,
       child: ExpansionTile(
-        leading: Icon(icon ?? LucideIcons.receiptText, color: theme.colorScheme.primary),
+        leading: Icon(
+          icon ?? LucideIcons.receiptText,
+          color: theme.colorScheme.primary,
+        ),
         title: Text(title, style: theme.textTheme.titleMedium),
         childrenPadding: const EdgeInsets.all(AppSpacing.md),
-        children: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows)],
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rows,
+          ),
+        ],
       ),
     );
   }
@@ -509,7 +564,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           const Divider(height: 24),
           _row('Darj opening', account.opening),
           if (account.hasOpening && account.ledgerBalance != account.expected)
-            _row('Ledger aur closing ka farq', account.ledgerBalance - account.expected, color: colors.error),
+            _row(
+              'Ledger aur closing ka farq',
+              account.ledgerBalance - account.expected,
+              color: colors.error,
+            ),
           _row('Opening ke baad aayi', account.incoming, color: colors.primary),
           _row('Opening ke baad gayi', account.outgoing, color: colors.error),
           _row('Expected closing', account.expected, strong: true),
@@ -635,45 +694,119 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Text('Kul sale', style: theme.textTheme.bodySmall),
-                          Text('Rs. ${Money.format(report.sales)}', style: theme.textTheme.headlineMedium?.copyWith(color: colors.primary)),
-                          const SizedBox(height: AppSpacing.md),
-                          _row('Bills se wasool', report.billReceived),
-                          _row('Purana udhaar wasool', report.customerRecovery),
-                          _row('Kul kharcha', report.expenses),
-                          _row('Maal wapsi', report.returnTotal),
-                          const Divider(height: 24),
-                          Row(children: [const Expanded(child: Text('Total bills')), Text('${report.billCount}')]),
-                        ]),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Kul sale', style: theme.textTheme.bodySmall),
+                            Text(
+                              'Rs. ${Money.format(report.sales)}',
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                color: colors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            _row('Bills se wasool', report.billReceived),
+                            _row(
+                              'Purana udhaar wasool',
+                              report.customerRecovery,
+                            ),
+                            _row('Kul kharcha', report.expenses),
+                            _row('Maal wapsi', report.returnTotal),
+                            const Divider(height: 24),
+                            Row(
+                              children: [
+                                const Expanded(child: Text('Total bills')),
+                                Text('${report.billCount}'),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Card(child: ExpansionTile(
-                      title: const Text('Hisaab ke kaam'),
-                      leading: const Icon(LucideIcons.wallet),
-                      children: [
-                        if (_start == _today() && _end == _today()) ...[
-                          ListTile(leading: const Icon(LucideIcons.wallet), title: const Text('Opening balance'), onTap: _busy ? null : _opening),
-                          ListTile(leading: const Icon(LucideIcons.calculator), title: const Text('Daily closing'), onTap: _busy ? null : () => _closing(report)),
-                          ListTile(leading: const Icon(LucideIcons.banknote), title: const Text('Doosri payment'), onTap: _busy ? null : () => _otherPayment(report)),
+                    Card(
+                      child: ExpansionTile(
+                        title: const Text('Hisaab ke kaam'),
+                        leading: const Icon(LucideIcons.wallet),
+                        children: [
+                          if (_start == _today() && _end == _today()) ...[
+                            ListTile(
+                              leading: const Icon(LucideIcons.wallet),
+                              title: const Text('Opening balance'),
+                              onTap: _busy ? null : _opening,
+                            ),
+                            ListTile(
+                              leading: const Icon(LucideIcons.calculator),
+                              title: const Text('Daily closing'),
+                              onTap: _busy ? null : () => _closing(report),
+                            ),
+                            ListTile(
+                              leading: const Icon(LucideIcons.banknote),
+                              title: const Text('Doosri payment'),
+                              onTap: _busy ? null : () => _otherPayment(report),
+                            ),
+                          ],
+                          ListTile(
+                            leading: const Icon(LucideIcons.users),
+                            title: const Text('Worker hisaab'),
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => WorkerSettlementScreen(
+                                    startDate: report.startDate,
+                                    endDate: report.endDate,
+                                  ),
+                                ),
+                              );
+                              if (mounted) _refresh();
+                            },
+                          ),
+                          ListTile(
+                            leading: const Icon(LucideIcons.fileChartColumn),
+                            title: const Text('Expense report'),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const ExpenseReportScreen(),
+                              ),
+                            ),
+                          ),
                         ],
-                        ListTile(leading: const Icon(LucideIcons.users), title: const Text('Worker hisaab'), onTap: () async { await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkerSettlementScreen(startDate: report.startDate, endDate: report.endDate))); if (mounted) _refresh(); }),
-                        ListTile(leading: const Icon(LucideIcons.fileChartColumn), title: const Text('Expense report'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpenseReportScreen()))),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _print(report),
+                            icon: const Icon(LucideIcons.printer),
+                            label: const Text('Print'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _share(report),
+                            icon: const Icon(LucideIcons.share2),
+                            label: const Text('Share PDF'),
+                          ),
+                        ),
                       ],
-                    )),
-                    Row(children: [
-                      Expanded(child: OutlinedButton.icon(onPressed: () => _print(report), icon: const Icon(LucideIcons.printer), label: const Text('Print'))),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: OutlinedButton.icon(onPressed: () => _share(report), icon: const Icon(LucideIcons.share2), label: const Text('Share PDF'))),
-                    ]),
+                    ),
                     const SizedBox(height: AppSpacing.md),
                     _section(
                       context,
                       title: 'Sales aur Bills',
                       icon: LucideIcons.receiptText,
                       rows: [
-                        Row(children: [const Expanded(child: Text('Total bills')), Text('${report.billCount}', style: theme.textTheme.titleMedium)]),
+                        Row(
+                          children: [
+                            const Expanded(child: Text('Total bills')),
+                            Text(
+                              '${report.billCount}',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ],
+                        ),
                         _row('Kul sale', report.sales, strong: true),
                         _row('Bills se wasool raqam', report.billReceived),
                       ],
@@ -807,7 +940,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                             style: theme.textTheme.titleSmall,
                           ),
                           Text(
-                            correction.entity.isEmpty ? correction.date : '${correction.date} · ${correction.entity}',
+                            correction.entity.isEmpty
+                                ? correction.date
+                                : '${correction.date} · ${correction.entity}',
                             style: theme.textTheme.bodySmall,
                           ),
                           if (correction.worker.isNotEmpty)

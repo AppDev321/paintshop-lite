@@ -200,7 +200,38 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                                         style: theme.textTheme.titleSmall,
                                       ),
                                     ),
-                                    Container(padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs), decoration: BoxDecoration(color: (expense.cancelled ? colors.onSurfaceVariant : expense.pending > 0 ? colors.error : colors.primary).withValues(alpha: .1), borderRadius: BorderRadius.circular(20)), child: Text(expense.cancelled ? 'Cancelled' : expense.pending == 0 ? 'Paid' : expense.paid == 0 ? 'Pending' : 'Partial', style: TextStyle(color: expense.cancelled ? colors.onSurfaceVariant : expense.pending > 0 ? colors.error : colors.primary))),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.sm,
+                                        vertical: AppSpacing.xs,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            (expense.cancelled
+                                                    ? colors.onSurfaceVariant
+                                                    : expense.pending > 0
+                                                    ? colors.error
+                                                    : colors.primary)
+                                                .withValues(alpha: .1),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        expense.cancelled
+                                            ? 'Cancelled'
+                                            : expense.pending == 0
+                                            ? 'Paid'
+                                            : expense.paid == 0
+                                            ? 'Pending'
+                                            : 'Partial',
+                                        style: TextStyle(
+                                          color: expense.cancelled
+                                              ? colors.onSurfaceVariant
+                                              : expense.pending > 0
+                                              ? colors.error
+                                              : colors.primary,
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 Text(

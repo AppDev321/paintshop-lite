@@ -118,11 +118,27 @@ class ExpensesRepository {
   Future<List<Expense>> recentNames() async {
     final d = await setup.details();
     await _actor(d);
-    final rows = await _query('''SELECT e.*,coalesce(c.name,'') AS category FROM expenses e
+    final rows = await _query(
+      '''SELECT e.*,coalesce(c.name,'') AS category FROM expenses e
       LEFT JOIN expense_categories c ON c.shop_id=e.shop_id AND c.id=e.category_id
       WHERE e.shop_id=? AND e.status='confirmed' AND e.id=(SELECT x.id FROM expenses x WHERE x.shop_id=e.shop_id AND x.status='confirmed' AND lower(trim(x.name))=lower(trim(e.name)) ORDER BY x.created_at DESC,x.id DESC LIMIT 1)
-      ORDER BY e.created_at DESC LIMIT 12''', [d.shopId]);
-    return rows.map((r) => Expense(r.read<String>('id'),r.read<String>('name'),r.read<String>('business_date'),r.read<int>('amount'),0,false,r.read<String>('category'),'')).toList();
+      ORDER BY e.created_at DESC LIMIT 12''',
+      [d.shopId],
+    );
+    return rows
+        .map(
+          (r) => Expense(
+            r.read<String>('id'),
+            r.read<String>('name'),
+            r.read<String>('business_date'),
+            r.read<int>('amount'),
+            0,
+            false,
+            r.read<String>('category'),
+            '',
+          ),
+        )
+        .toList();
   }
 
   Future<String?> _category(

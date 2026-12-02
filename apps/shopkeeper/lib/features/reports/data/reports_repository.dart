@@ -325,7 +325,21 @@ class ReportsRepository {
            AND (a.account_category IN ('bank','wallet')
              OR (a.account_category='cash' AND w.role='owner'))
          ORDER BY a.account_category,a.name COLLATE NOCASE''',
-      [startDate, endDate, shopId, startDate, endDate, startDate, endDate, startDate, endDate, startDate, endDate, shopId, shopId],
+      [
+        startDate,
+        endDate,
+        shopId,
+        startDate,
+        endDate,
+        startDate,
+        endDate,
+        startDate,
+        endDate,
+        startDate,
+        endDate,
+        shopId,
+        shopId,
+      ],
     );
     return rows.map((r) {
       final opening = r.read<int>('opening');

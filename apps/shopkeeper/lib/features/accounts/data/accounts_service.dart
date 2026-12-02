@@ -394,12 +394,32 @@ class AccountsService {
       '''SELECT a.id,a.account_category,a.name,
           coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance
           FROM accounts a LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
-          WHERE a.shop_id=? AND a.id=? GROUP BY a.id''', [d.shopId,id]);
-    if (rows.length != 1 || !['bank','wallet'].contains(rows.single.read<String>('account_category')) || rows.single.read<int>('balance') != 0) {
-      throw StateError('Sirf zero balance wala bank ya wallet hata sakte hain.');
+          WHERE a.shop_id=? AND a.id=? GROUP BY a.id''',
+      [d.shopId, id],
+    );
+    if (rows.length != 1 ||
+        ![
+          'bank',
+          'wallet',
+        ].contains(rows.single.read<String>('account_category')) ||
+        rows.single.read<int>('balance') != 0) {
+      throw StateError(
+        'Sirf zero balance wala bank ya wallet hata sakte hain.',
+      );
     }
-    await db.customStatement('UPDATE accounts SET is_active=0,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',[now,d.shopId,id]);
-    await _recorder.record(d,actor.read<String>('id'),now,op,'archive_account',id,{'id':id,'is_active':false});
+    await db.customStatement(
+      'UPDATE accounts SET is_active=0,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
+      [now, d.shopId, id],
+    );
+    await _recorder.record(
+      d,
+      actor.read<String>('id'),
+      now,
+      op,
+      'archive_account',
+      id,
+      {'id': id, 'is_active': false},
+    );
   });
 
   Future<bool> isOwner() async {

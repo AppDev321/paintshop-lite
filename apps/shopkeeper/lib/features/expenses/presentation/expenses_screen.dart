@@ -76,7 +76,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       if (!mounted) {
         return;
       }
-      final recent = expense == null ? await ref.read(expensesRepositoryProvider).recentNames() : <Expense>[];
+      final recent = expense == null
+          ? await ref.read(expensesRepositoryProvider).recentNames()
+          : <Expense>[];
       if (!mounted) return;
       final input = await showAppBottomSheet<ExpenseInput>(
         context,
@@ -438,9 +440,20 @@ class _ExpenseFormState extends State<_ExpenseForm> {
             if (existing == null && widget.recent.isNotEmpty) ...[
               Text('Recent kharchay', style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
-              Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.xs, children: [
-                for (final item in widget.recent) ActionChip(label: Text(item.name), onPressed: () => setState(() { _name.text = item.name; _category.text = item.category; })),
-              ]),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final item in widget.recent)
+                    ActionChip(
+                      label: Text(item.name),
+                      onPressed: () => setState(() {
+                        _name.text = item.name;
+                        _category.text = item.category;
+                      }),
+                    ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.md),
             ],
             AppTextField(

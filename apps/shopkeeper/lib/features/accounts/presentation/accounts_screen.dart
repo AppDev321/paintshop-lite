@@ -158,7 +158,8 @@ class _AccountsContent extends StatelessWidget {
     final confirmed = await showAppConfirmation(
       context,
       title: 'Account delete karein?',
-      message: 'Account active list se hat jayega. Purana hisaab mehfooz rahega.',
+      message:
+          'Account active list se hat jayega. Purana hisaab mehfooz rahega.',
       destructive: true,
     );
     if (confirmed && context.mounted) {
