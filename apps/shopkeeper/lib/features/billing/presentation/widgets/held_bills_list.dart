@@ -29,7 +29,10 @@ class _HeldBillsListState extends State<HeldBillsList> {
     try {
       await widget.delete(bill.id);
       if (mounted) {
-        setState(() => _future = widget.load());
+        final future = widget.load();
+        setState(() {
+          _future = future;
+        });
       }
     } catch (error, stack) {
       debugPrint('Held bill delete: ${error.runtimeType}');
@@ -56,7 +59,13 @@ class _HeldBillsListState extends State<HeldBillsList> {
       if (snapshot.hasError) {
         return AppErrorState(
           message: 'Hold bills load nahi huay.',
-          onRetry: () => setState(() => _future = widget.load()),
+          onRetry: () {
+            final future = widget.load();
+            setState(() {
+              _error = null;
+              _future = future;
+            });
+          },
         );
       }
       final bills = snapshot.data ?? [];
