@@ -257,6 +257,65 @@ class AccountsService {
     return rows.single;
   }
 
+  Future<void> transfer(
+    String from,
+    String to,
+    int amount,
+    String notes, {
+    bool allowNegative = false,
+  }) => _mutate((d, actor, now, op) async {
+    if (from == to || amount <= 0 || amount > 99999999999) {
+      throw const FormatException('Transfer sahi likhein.');
+    }
+    final sender = await _account(d, from);
+    final receiver = await _account(d, to);
+    if (sender.read<String>('account_category') == 'personal' ||
+        receiver.read<String>('account_category') == 'personal') {
+      throw StateError('Shop Drawer ke liye Owner Funds ka option use karein.');
+    }
+    if (sender.read<int>('balance') < amount && !allowNegative) {
+      throw StateError('Balance kam hai. Negative balance confirm karein.');
+    }
+    final id = uuid.v4();
+    await db.customStatement(
+      '''INSERT INTO account_transfers
+        (id,shop_id,worker_id,device_id,business_date,from_account_id,to_account_id,amount,notes,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+      [
+        id,
+        d.shopId,
+        actor.read<String>('id'),
+        d.deviceId,
+        businessDate(now),
+        from,
+        to,
+        amount,
+        notes,
+        now,
+        now,
+      ],
+    );
+    final ledger = await _ledger.post(
+      d,
+      actor.read<String>('id'),
+      now,
+      op,
+      id,
+      'account_transfer',
+      'Raqam transfer',
+      to,
+      from,
+      amount,
+    );
+    await _recorder.record(d, actor.read<String>('id'), now, op, 'account_transfer', id, {
+      'from': from,
+      'to': to,
+      'amount': amount,
+      'notes': notes,
+      'ledger': ledger,
+    });
+  });
+
   Future<void> deactivate(String id) => _mutate((d, actor, now, op) async {
     if (actor.read<String>('role') != 'owner') {
       throw StateError('Sirf malik account band kar sakta hai.');

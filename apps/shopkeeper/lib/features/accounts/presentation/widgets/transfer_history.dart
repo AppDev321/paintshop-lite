@@ -68,16 +68,18 @@ class _TransferHistoryState extends State<TransferHistory> {
           icon: Icons.swap_horiz,
         ),
       for (final row in _rows)
-        Card(
-          child: ListTile(
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: Card(
+            child: ListTile(
             title: Text('${row.fromName} → ${row.toName}'),
             subtitle: Text(
               '${row.date} • Rs. ${Money.format(row.amount)}'
-              '${row.fee > 0 ? ' • Fee: Rs. ${Money.format(row.fee)}' : ''}'
               '${row.cancelled ? ' • Cancelled' : ''}',
             ),
             trailing: row.cancelled ? null : const Icon(Icons.chevron_right),
             onTap: row.cancelled ? null : () => Navigator.pop(context, row),
+            ),
           ),
         ),
       if (_loading)

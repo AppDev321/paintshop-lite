@@ -6,7 +6,6 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../controllers/accounts_controller.dart';
 import '../models/account.dart';
-import '../models/transfer_record.dart';
 import 'widgets/transfer_history.dart';
 import 'account_action_form.dart';
 import 'widgets/account_actions.dart';
@@ -96,75 +95,25 @@ class _AccountsContent extends StatelessWidget {
     }
     final values = await showAppBottomSheet<Map<String, String>>(
       context,
-      title: previous == null ? 'Raqam Transfer' : 'Transfer Edit Karein',
-      builder: (_) => TransferForm(rows: accounts, previous: previous),
+      title: 'Raqam Transfer',
+      builder: (_) => TransferForm(rows: accounts),
     );
     if (values != null && context.mounted) {
       await _run(
         context,
-        () => controller.transfer(values, previous: previous),
+        () => controller.transfer(values),
       );
     }
   }
 
   Future<void> _transferHistory(BuildContext context) async {
-    final record = await showAppBottomSheet<TransferRecord>(
+    await showAppBottomSheet<void>(
       context,
       title: 'Transfer History',
       builder: (_) => TransferHistory(
         load: (offset) => controller.transfers(offset: offset),
       ),
     );
-    if (record == null || !context.mounted) {
-      return;
-    }
-    final action = await showAppBottomSheet<String>(
-      context,
-      title: 'Transfer Options',
-      builder: (sheetContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: const Text('Transfer edit karein'),
-            onTap: () => Navigator.pop(sheetContext, 'edit'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.cancel_outlined),
-            title: const Text('Transfer cancel karein'),
-            onTap: () => Navigator.pop(sheetContext, 'cancel'),
-          ),
-        ],
-      ),
-    );
-    if (!context.mounted) {
-      return;
-    }
-    if (action == 'edit') {
-      await _transfer(context, previous: record);
-    } else if (action == 'cancel') {
-      final confirmed = await showAppConfirmation(
-        context,
-        title: 'Transfer cancel karein?',
-        message: 'Purani raqam aur fee reverse hogi. Hisaab mehfooz rahega.',
-        destructive: true,
-      );
-      if (confirmed && context.mounted) {
-        final negative = await showAppConfirmation(
-          context,
-          title: 'Negative balance ki ijazat?',
-          message: 'Agar balance kam ho to bhi cancellation karni hai?',
-          confirmLabel: 'Ijazat dein',
-          cancelLabel: 'Sirf kafi balance par',
-        );
-        if (context.mounted) {
-          await _run(
-            context,
-            () => controller.cancelTransfer(record, negative),
-          );
-        }
-      }
-    }
   }
 
   Future<void> _action(BuildContext context, AccountAction action) async {
