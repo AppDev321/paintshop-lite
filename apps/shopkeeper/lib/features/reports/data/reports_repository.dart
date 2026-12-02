@@ -520,7 +520,7 @@ class ReportsRepository {
   Future<List<WorkerLedgerEntry>> workerHistory(String workerId) async {
     final (details, _) = await _actor();
     final rows = await _query(
-      '''SELECT t.business_date,t.description,
+      '''SELECT t.business_date,t.description,t.transaction_type,t.source_id,
            l.debit_amount,l.credit_amount
          FROM accounts a
          JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
@@ -532,9 +532,85 @@ class ReportsRepository {
     return rows.map((r) => WorkerLedgerEntry(
       date: r.read<String>('business_date'),
       description: r.read<String>('description'),
+      type: r.read<String>('transaction_type'),
+      sourceId: r.readNullable<String>('source_id'),
       incoming: r.read<int>('debit_amount'),
       outgoing: r.read<int>('credit_amount'),
     )).toList();
+  }
+
+  Future<void> cancelWorkerSettlement(String transferId, String reason) async {
+    final note = reason.trim();
+    if (note.isEmpty) {
+      throw const FormatException('Correction ki wajah likhein.');
+    }
+    final (details, actor) = await _actor();
+    await guard.requireWrite(shopId: details.shopId);
+    await db.transaction(() async {
+      final transferRows = await _query(
+        '''SELECT amount,status FROM account_transfers
+           WHERE shop_id=? AND id=?''',
+        [details.shopId, transferId],
+      );
+      if (transferRows.length != 1 ||
+          transferRows.single.read<String>('status') != 'confirmed') {
+        throw StateError('Yeh settlement pehle hi correct ya cancel ho chuki hai.');
+      }
+      final originals = await _query(
+        '''SELECT id FROM financial_transactions
+           WHERE shop_id=? AND source_id=? AND transaction_type='worker_settlement'
+             AND reversal_of_id IS NULL''',
+        [details.shopId, transferId],
+      );
+      if (originals.length != 1) {
+        throw StateError('Original settlement ledger entry nahi mili.');
+      }
+      final originalId = originals.single.read<String>('id');
+      final reversed = await _query(
+        'SELECT id FROM financial_transactions WHERE shop_id=? AND reversal_of_id=?',
+        [details.shopId, originalId],
+      );
+      if (reversed.isNotEmpty) {
+        throw StateError('Yeh settlement pehle hi correct ho chuki hai.');
+      }
+      final entries = await _query(
+        '''SELECT account_id,debit_amount,credit_amount
+           FROM ledger_entries WHERE shop_id=? AND transaction_id=?''',
+        [details.shopId, originalId],
+      );
+      if (entries.length != 2) {
+        throw StateError('Settlement ledger check karein.');
+      }
+      final debit = entries.singleWhere((e) => e.read<int>('debit_amount') > 0);
+      final credit = entries.singleWhere((e) => e.read<int>('credit_amount') > 0);
+      final amount = transferRows.single.read<int>('amount');
+      if (debit.read<int>('debit_amount') != amount ||
+          credit.read<int>('credit_amount') != amount) {
+        throw StateError('Settlement ki raqam ledger se match nahi karti.');
+      }
+      final now = DateTime.now().toUtc().toIso8601String();
+      final operation = _uuid.v4();
+      final reversal = await LedgerRepository(db).post(
+        details, actor, now, operation, transferId,
+        'worker_settlement_reversal', 'Worker settlement correction',
+        credit.read<String>('account_id'),
+        debit.read<String>('account_id'),
+        amount,
+        reversalOf: originalId,
+      );
+      await db.customStatement(
+        '''UPDATE account_transfers SET status='cancelled',updated_at=?,
+           version=version+1 WHERE shop_id=? AND id=? AND status='confirmed' ''',
+        [now, details.shopId, transferId],
+      );
+      await OperationRecorder(db).record(
+        details, actor, now, operation, 'cancel_worker_settlement',
+        transferId,
+        {'reason': note, 'ledger': reversal, 'status': 'cancelled'},
+        before: {'amount': amount, 'status': 'confirmed'},
+        reason: note,
+      );
+    });
   }
 
   Future<void> settleWorker({

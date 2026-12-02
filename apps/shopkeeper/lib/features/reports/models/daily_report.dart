@@ -50,8 +50,9 @@ class WorkerFundsReport {
 }
 
 class WorkerLedgerEntry {
-  const WorkerLedgerEntry({required this.date, required this.description, required this.incoming, required this.outgoing});
-  final String date, description;
+  const WorkerLedgerEntry({required this.date, required this.description, required this.incoming, required this.outgoing, required this.type, this.sourceId});
+  final String date, description, type;
+  final String? sourceId;
   final int incoming, outgoing;
 }
 

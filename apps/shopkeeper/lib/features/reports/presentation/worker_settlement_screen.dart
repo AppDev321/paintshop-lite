@@ -288,8 +288,35 @@ class _WorkerHistory extends ConsumerStatefulWidget {
 }
 
 class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
-  late Future<List<WorkerLedgerEntry>> _future = ref
+  late Future<List<WorkerLedgerEntry>> _future = _load();
+
+  Future<List<WorkerLedgerEntry>> _load() => ref
       .read(reportsRepositoryProvider).workerHistory(widget.worker.id);
+
+  Future<void> _cancel(WorkerLedgerEntry entry) async {
+    final confirmed = await showAppConfirmation(
+      context,
+      title: 'Ghalat entry correct karein?',
+      message: 'Sirf tab cancel karein jab asal mein paisay transfer nahi huay thay. Agar paisay move huay thay to is entry ko cancel na karein.',
+      destructive: true,
+    );
+    if (!confirmed || entry.sourceId == null || !mounted) return;
+    try {
+      await ref.read(reportsRepositoryProvider).cancelWorkerSettlement(
+        entry.sourceId!, 'Worker settlement history se correction',
+      );
+      if (mounted) {
+        setState(() => _future = _load());
+        showAppMessage(context, 'Entry reverse ho gayi. Ab sahi settlement dobara enter karein.');
+      }
+    } catch (error) {
+      if (mounted) showAppMessage(
+        context,
+        error is StateError ? error.message.toString() : 'Correction nahi hui.',
+        isError: true,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<WorkerLedgerEntry>>(
@@ -306,15 +333,26 @@ class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
           for (final entry in entries) ListTile(
             title: Text(entry.description),
             subtitle: Text(entry.date),
-            trailing: Text(
-              entry.incoming > 0
-                  ? '+ Rs. ${Money.format(entry.incoming)}'
-                  : '- Rs. ${Money.format(entry.outgoing)}',
-              style: TextStyle(
-                color: entry.incoming > 0
-                    ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.error,
-              ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  entry.incoming > 0
+                      ? '+ Rs. ${Money.format(entry.incoming)}'
+                      : '- Rs. ${Money.format(entry.outgoing)}',
+                  style: TextStyle(
+                    color: entry.incoming > 0
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.error,
+                  ),
+                ),
+                if (entry.type == 'worker_settlement' && entry.sourceId != null)
+                  IconButton(
+                    tooltip: 'Ghalat entry correct karein',
+                    onPressed: () => _cancel(entry),
+                    icon: const Icon(LucideIcons.undo2, size: 18),
+                  ),
+              ],
             ),
           ),
           ],
