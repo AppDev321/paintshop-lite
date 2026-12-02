@@ -57,9 +57,10 @@ class AccountsService {
     final d = await setup.details();
     await _actor(d);
     final rows = await _query(
-      '''SELECT a.id,a.name,a.account_category,a.worker_id,a.is_active,
+      '''SELECT a.id,a.name,a.account_category,a.worker_id,a.is_active,w.role AS worker_role,
       COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS balance
       FROM accounts a LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
+      LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
       WHERE a.shop_id=? AND a.account_category<>'system'
       GROUP BY a.id ORDER BY a.is_active DESC,a.name COLLATE NOCASE''',
       [d.shopId],
@@ -69,8 +70,9 @@ class AccountsService {
           (row) => Account(
             id: row.read<String>('id'),
             name: row.read<String>('account_category') == 'personal'
-                ? 'Shop Drawer'
-                : row.read<String>('name'),
+                ? 'Malik ki Personal Raqam'
+                : row.readNullable<String>('worker_role') == 'owner' && row.read<String>('account_category') == 'cash'
+                    ? 'Cash in Hand' : row.read<String>('name'),
             category: row.read<String>('account_category'),
             active: row.read<int>('is_active') == 1,
             balance: row.read<int>('balance'),
@@ -189,7 +191,7 @@ class AccountsService {
     final created = <Map<String, Object?>>[];
     for (final worker in workers) {
       final id = uuid.v4();
-      final name = '${worker.read<String>('name')} Cash';
+      final name = worker.read<String>('role') == 'owner' ? 'Cash in Hand' : '${worker.read<String>('name')} Cash';
       final workerId = worker.read<String>('id');
       await _insert(d, id, name, 'cash', now, worker: workerId);
       created.add({
@@ -205,8 +207,8 @@ class AccountsService {
     );
     if (personal.isEmpty) {
       final id = uuid.v4();
-      await _insert(d, id, 'Shop Drawer', 'personal', now);
-      created.add({'id': id, 'name': 'Shop Drawer', 'category': 'personal'});
+      await _insert(d, id, 'Malik ki Personal Raqam', 'personal', now);
+      created.add({'id': id, 'name': 'Malik ki Personal Raqam', 'category': 'personal'});
     }
     if (created.isNotEmpty) {
       await _recorder.record(
@@ -231,7 +233,7 @@ class AccountsService {
       throw StateError('Sirf malik account bana sakta hai.');
     }
     name = name.trim();
-    if (name.toLowerCase() == 'shop drawer' ||
+    if (['shop drawer','cash in hand','malik ki personal raqam'].contains(name.toLowerCase()) ||
         name.isEmpty ||
         name.length > 120 ||
         !['bank', 'wallet'].contains(category) ||
@@ -307,7 +309,7 @@ class AccountsService {
     final receiver = await _account(d, to);
     if (sender.read<String>('account_category') == 'personal' ||
         receiver.read<String>('account_category') == 'personal') {
-      throw StateError('Shop Drawer ke liye Owner Funds ka option use karein.');
+      throw StateError('Malik ki Personal Raqam ke liye Owner Funds ka option use karein.');
     }
     if (sender.read<int>('balance') < amount && !allowNegative) {
       throw StateError('Balance kam hai. Negative balance confirm karein.');
@@ -448,7 +450,7 @@ class AccountsService {
       throw StateError('Is account ka naam edit nahi ho sakta.');
     }
     final newName = name.trim();
-    if (newName.toLowerCase() == 'shop drawer' ||
+    if (['shop drawer','cash in hand','malik ki personal raqam'].contains(newName.toLowerCase()) ||
         newName.isEmpty ||
         newName.length > 120) {
       throw const FormatException('Account ka naam sahi likhein.');
@@ -553,6 +555,9 @@ class AccountsService {
     String reason, {
     bool allowNegative = false,
   }) => _mutate((details, actor, now, operation) async {
+    if (actor.read<String>('role') != 'owner') {
+      throw StateError('Sirf malik apni raqam darj kar sakta hai.');
+    }
     if (!['contribution', 'withdrawal'].contains(type) ||
         amount <= 0 ||
         amount > 99999999999) {

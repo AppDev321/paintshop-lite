@@ -7,6 +7,7 @@ import '../../../core/database/database_provider.dart';
 import '../../../core/database/operation_recorder.dart';
 import '../../../core/finance/ledger_repository.dart';
 import '../../activation/data/activation_storage.dart';
+import '../../accounts/data/accounts_service.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../subscription/data/license_write_guard.dart';
 import '../models/daily_report.dart';
@@ -299,7 +300,7 @@ class ReportsRepository {
     String endDate,
   ) async {
     final rows = await _query(
-      '''SELECT a.id,a.name,a.account_category,
+      '''SELECT a.id,CASE WHEN a.account_category='cash' AND w.role='owner' THEN 'Cash in Hand' ELSE a.name END AS name,a.account_category,
            coalesce(o.actual_amount,0) AS opening,
            coalesce(m.incoming,0) AS incoming,
            coalesce(m.outgoing,0) AS outgoing,
@@ -442,7 +443,8 @@ class ReportsRepository {
     final (details, _) = await _actor();
     final date = businessDate(DateTime.now().toUtc().toIso8601String());
     final rows = await _query(
-      '''SELECT a.id,a.name,
+      '''SELECT a.id,CASE WHEN a.account_category='cash' AND w.role='owner' THEN 'Cash in Hand' ELSE a.name END AS name,
+           coalesce((SELECT sum(l.debit_amount-l.credit_amount) FROM ledger_entries l WHERE l.shop_id=a.shop_id AND l.account_id=a.id),0) AS balance,
            (SELECT c.actual_amount FROM daily_closings c
              WHERE c.shop_id=a.shop_id AND c.account_id=a.id
                AND c.business_date=date(?,'-1 day')) AS previous_closing,
@@ -466,13 +468,14 @@ class ReportsRepository {
             'id': r.read<String>('id'),
             'name': r.read<String>('name'),
             'previous': r.readNullable<int>('previous_closing') ?? 0,
+            'balance': r.read<int>('balance'),
             'hasPrevious': r.read<int>('has_previous_closing') == 1,
           },
         )
         .toList();
   }
 
-  Future<void> saveClosings(Map<String, int> amounts) async {
+  Future<void> saveClosings(Map<String, int> amounts, {int withdrawal = 0}) async {
     final (details, actor) = await _actor();
     await guard.requireWrite(shopId: details.shopId);
     final now = DateTime.now().toUtc().toIso8601String();
@@ -481,6 +484,13 @@ class ReportsRepository {
       throw const FormatException('Closing balance sahi likhein.');
     }
     await db.transaction(() async {
+      if (withdrawal < 0 || withdrawal > 99999999999) throw const FormatException('Raqam sahi likhein.');
+      final before = await summary(date, date);
+      if (withdrawal > 0) {
+        final cash = before.accounts.where((a) => a.category == 'cash').toList();
+        if (cash.length != 1 || cash.single.hasClosing) throw StateError('Aaj ki closing pehle hi darj hai ya cash account nahi mila.');
+        await AccountsService(db, setup, guard).ownerFunds(cash.single.id, 'withdrawal', withdrawal, 'Shop band karte waqt malik ghar le gaya');
+      }
       final report = await summary(date, date);
       final missing = report.accounts.where((a) => !a.hasOpening).toList();
       if (missing.isNotEmpty) {

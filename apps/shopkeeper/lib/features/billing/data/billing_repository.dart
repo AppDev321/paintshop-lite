@@ -64,7 +64,8 @@ class BillingRepository {
 
   Future<List<BillAccount>> _missing(ActivationDetails d, String date) async {
     final rows = await _query(
-      '''SELECT a.id, a.name FROM accounts a
+      '''SELECT a.id, CASE WHEN a.account_category='cash' AND w.role='owner' THEN 'Cash in Hand' ELSE a.name END AS name,
+         coalesce((SELECT sum(l.debit_amount-l.credit_amount) FROM ledger_entries l WHERE l.shop_id=a.shop_id AND l.account_id=a.id),0) AS balance FROM accounts a
          LEFT JOIN workers w ON w.shop_id = a.shop_id AND w.id = a.worker_id
          WHERE a.shop_id = ? AND a.is_active = 1
            AND (a.account_category IN ('bank','wallet')
@@ -81,6 +82,7 @@ class BillingRepository {
             row.read<String>('id'),
             row.read<String>('name'),
             false,
+            openingBalance: row.read<int>('balance'),
           ),
         )
         .toList();
@@ -91,9 +93,10 @@ class BillingRepository {
     final d = await _setup.details();
     final actor = await _actor(d);
     final rows = await _query(
-      '''SELECT id, name, worker_id, account_category FROM accounts
-         WHERE shop_id = ? AND is_active = 1
-           AND account_category IN ('cash','bank','wallet')
+      '''SELECT a.id, CASE WHEN a.account_category='cash' AND w.role='owner' THEN 'Cash in Hand' ELSE a.name END AS name, a.worker_id, a.account_category FROM accounts a
+         LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
+         WHERE a.shop_id = ? AND a.is_active = 1
+           AND a.account_category IN ('cash','bank','wallet')
          ORDER BY name''',
       [d.shopId],
     );
@@ -181,7 +184,7 @@ class BillingRepository {
     return id;
   }
 
-  Future<void> openDay(Map<String, int> amounts) async {
+  Future<void> openDay(Map<String, int> amounts, {int contribution = 0}) async {
     final d = await _setup.details();
     await _guard.requireWrite(shopId: d.shopId);
     await _db.transaction(() async {
@@ -192,6 +195,12 @@ class BillingRepository {
       if (missing.any((a) => !amounts.containsKey(a.id)) ||
           amounts.values.any((value) => value < 0 || value > 99999999999)) {
         throw const FormatException('Opening balance sahi likhein.');
+      }
+      if (contribution < 0 || contribution > 99999999999) throw const FormatException('Raqam sahi likhein.');
+      if (contribution > 0) {
+        final cash = missing.where((a) => a.name == 'Cash in Hand').toList();
+        if (cash.length != 1) throw StateError('Cash in Hand ka opening pehle hi darj hai.');
+        await _accounts.ownerFunds(cash.single.id, 'contribution', contribution, 'Subah shop mein raqam dali', allowNegative: true);
       }
       final records = <Map<String, Object?>>[];
       for (final account in missing) {

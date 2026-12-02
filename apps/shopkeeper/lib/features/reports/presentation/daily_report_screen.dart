@@ -114,7 +114,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         showAppMessage(context, 'Aaj tamam accounts ka opening save hai.');
         return;
       }
-      final amounts = await showAppBottomSheet<Map<String, int>>(
+      final amounts = await showAppBottomSheet<_DailyBalanceInput>(
         context,
         title: 'Opening Balance',
         builder: (_) => _BalanceForm(
@@ -125,15 +125,16 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                   'name': account['hasPrevious'] == true
                       ? '${account['name']} · Kal closing: Rs. ${Money.format(account['previous'] as int)}'
                       : account['name']!,
-                  'initial': '0',
+                  'initial': Money.format((account['balance'] as int).clamp(0, 99999999999)),
                 },
               )
               .toList(),
           buttonLabel: 'Opening Save Karein',
+          opening: true,
         ),
       );
       if (amounts == null || !mounted) return;
-      await ref.read(billingRepositoryProvider).openDay(amounts);
+      await ref.read(billingRepositoryProvider).openDay(amounts.balances, contribution: amounts.ownerAmount);
       if (mounted) {
         _refresh();
         showAppMessage(context, 'Opening balance save ho gaya.');
@@ -199,11 +200,12 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
             (a) => {
               'id': a.id,
               'name': a.name,
-              'initial': a.hasClosing ? a.actualClosing.toString() : '',
+              'initial': Money.format((a.hasClosing ? a.actualClosing : a.ledgerBalance).clamp(0, 99999999999)),
+              'allowOwnerAmount': a.category == 'cash' && !a.hasClosing,
             },
           )
           .toList();
-      final amounts = await showAppBottomSheet<Map<String, int>>(
+      final amounts = await showAppBottomSheet<_DailyBalanceInput>(
         context,
         title: 'Actual Closing Balance',
         builder: (_) => _BalanceForm(
@@ -212,7 +214,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         ),
       );
       if (amounts == null || !mounted) return;
-      await ref.read(reportsRepositoryProvider).saveClosings(amounts);
+      await ref.read(reportsRepositoryProvider).saveClosings(amounts.balances, withdrawal: amounts.ownerAmount);
       if (mounted) {
         _refresh();
         showAppMessage(context, 'Closing balance save ho gaya.');
@@ -1082,10 +1084,17 @@ class _OtherPaymentFormState extends State<_OtherPaymentForm> {
   );
 }
 
+class _DailyBalanceInput {
+  const _DailyBalanceInput(this.balances, this.ownerAmount);
+  final Map<String, int> balances;
+  final int ownerAmount;
+}
+
 class _BalanceForm extends StatefulWidget {
-  const _BalanceForm({required this.accounts, required this.buttonLabel});
+  const _BalanceForm({required this.accounts, required this.buttonLabel, this.opening = false});
   final List<Map<String, Object?>> accounts;
   final String buttonLabel;
+  final bool opening;
 
   @override
   State<_BalanceForm> createState() => _BalanceFormState();
@@ -1093,58 +1102,78 @@ class _BalanceForm extends StatefulWidget {
 
 class _BalanceFormState extends State<_BalanceForm> {
   final _form = GlobalKey<FormState>();
-  late final Map<String, TextEditingController> _fields = {
+  final _owner = TextEditingController(text: '0');
+  late final _fields = {
     for (final account in widget.accounts)
-      account['id']! as String: TextEditingController(
-        text: account['initial'] as String? ?? '0',
-      ),
+      account['id']! as String: TextEditingController(text: account['initial'] as String? ?? '0'),
   };
+
+  Map<String, Object?>? get _cash {
+    for (final account in widget.accounts) {
+      if (widget.opening ? (account['name'] as String).startsWith('Cash in Hand') : account['allowOwnerAmount'] == true) return account;
+    }
+    return null;
+  }
+
+  int? _parse(String value) {
+    try { return Money.parse(value); } on FormatException { return null; }
+  }
 
   @override
   void dispose() {
-    for (final field in _fields.values) {
-      field.dispose();
-    }
+    _owner.dispose();
+    for (final field in _fields.values) { field.dispose(); }
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Form(
-    key: _form,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cash = _cash;
+    return Form(
+      key: _form,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (cash != null) ...[
+          Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(widget.opening ? 'Malik ghar se raqam laya?' : 'Malik ghar kitni raqam le ja raha hai?', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(widget.opening ? 'Yeh sale nahi hai.' : 'Yeh shop ka kharcha nahi hai.', style: theme.textTheme.bodySmall),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(label: 'Raqam (Rs.)', controller: _owner, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              validator: (value) {
+                final amount = _parse(value ?? '');
+                final initial = _parse(cash['initial'] as String? ?? '0') ?? 0;
+                return amount == null || amount < 0 || (!widget.opening && amount > initial) ? 'Sahi raqam likhein.' : null;
+              },
+              onChanged: (value) {
+                final amount = _parse(value);
+                final initial = _parse(cash['initial'] as String? ?? '0') ?? 0;
+                if (amount != null && amount >= 0 && (widget.opening || amount <= initial)) {
+                  _fields[cash['id']]!.text = Money.format(initial + (widget.opening ? amount : -amount));
+                }
+              }),
+          ]))),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        Text(widget.opening ? 'Actual opening raqam' : 'Shop mein baqi actual raqam', style: theme.textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        Text('Raqam gin kar confirm karein. Farq report mein alag nazar aayega.', style: theme.textTheme.bodySmall),
+        const SizedBox(height: AppSpacing.md),
         for (final account in widget.accounts) ...[
-          AppTextField(
-            label: account['name']! as String,
-            controller: _fields[account['id']! as String],
+          AppTextField(label: account['name']! as String, controller: _fields[account['id']],
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            validator: (value) {
-              try {
-                Money.parse(value ?? '');
-                return null;
-              } on FormatException {
-                return 'Sahi balance likhein.';
-              }
-            },
-          ),
+            validator: (value) => _parse(value ?? '') == null ? 'Sahi balance likhein.' : null),
           const SizedBox(height: AppSpacing.md),
         ],
-        AppButton(
-          label: widget.buttonLabel,
-          icon: LucideIcons.check,
-          fullWidth: true,
+        AppButton(label: widget.buttonLabel, icon: LucideIcons.check, fullWidth: true,
           onPressed: () {
             if (_form.currentState!.validate()) {
-              Navigator.pop(context, {
-                for (final entry in _fields.entries)
-                  entry.key: Money.parse(entry.value.text),
-              });
+              Navigator.pop(context, _DailyBalanceInput({
+                for (final entry in _fields.entries) entry.key: Money.parse(entry.value.text),
+              }, cash == null ? 0 : Money.parse(_owner.text)));
             }
-          },
-        ),
-      ],
-    ),
-  );
+          }),
+      ]),
+    );
+  }
 }
