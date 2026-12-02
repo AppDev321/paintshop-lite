@@ -50,7 +50,15 @@ class WorkerFundsReport {
 }
 
 class WorkerLedgerEntry {
-  const WorkerLedgerEntry({required this.date, required this.description, required this.incoming, required this.outgoing, required this.type, required this.canCorrect, this.sourceId});
+  const WorkerLedgerEntry({
+    required this.date,
+    required this.description,
+    required this.incoming,
+    required this.outgoing,
+    required this.type,
+    required this.canCorrect,
+    this.sourceId,
+  });
   final String date, description, type;
   final String? sourceId;
   final bool canCorrect;
@@ -58,7 +66,15 @@ class WorkerLedgerEntry {
 }
 
 class ExpenseLineReport {
-  const ExpenseLineReport({required this.date, required this.name, required this.category, required this.amount, required this.paid, required this.cancelled, required this.notes});
+  const ExpenseLineReport({
+    required this.date,
+    required this.name,
+    required this.category,
+    required this.amount,
+    required this.paid,
+    required this.cancelled,
+    required this.notes,
+  });
   final String date, name, category, notes;
   final int amount, paid;
   final bool cancelled;
@@ -66,12 +82,22 @@ class ExpenseLineReport {
 }
 
 class CorrectionReport {
-  const CorrectionReport({required this.date, required this.action, required this.entity, required this.worker, required this.reason});
+  const CorrectionReport({
+    required this.date,
+    required this.action,
+    required this.entity,
+    required this.worker,
+    required this.reason,
+  });
   final String date, action, entity, worker, reason;
 }
 
 class ExpenseCategoryReport {
-  const ExpenseCategoryReport({required this.name, required this.amount, required this.paid});
+  const ExpenseCategoryReport({
+    required this.name,
+    required this.amount,
+    required this.paid,
+  });
   final String name;
   final int amount, paid;
   int get pending => (amount - paid).clamp(0, amount);
@@ -90,7 +116,9 @@ class SyncReportStatus {
   bool get stale {
     if (lastSyncedAt == null) return false;
     final last = DateTime.tryParse(lastSyncedAt!);
-    return last != null && DateTime.now().toUtc().difference(last.toUtc()) > const Duration(hours: 24);
+    return last != null &&
+        DateTime.now().toUtc().difference(last.toUtc()) >
+            const Duration(hours: 24);
   }
 
   bool get incomplete => pending > 0 || failed > 0 || conflicts > 0 || stale;

@@ -111,7 +111,6 @@ const _indexes = <String>[
   "CREATE INDEX idx_outbox_pending ON sync_outbox(shop_id,status,created_at);",
 ];
 
-
 const _reportIndexes = <String>[
   'CREATE INDEX idx_bill_purchases_shop_date ON bill_purchases(shop_id,business_date);',
   'CREATE INDEX idx_bill_payments_shop_date_status ON bill_payments(shop_id,business_date,status);',

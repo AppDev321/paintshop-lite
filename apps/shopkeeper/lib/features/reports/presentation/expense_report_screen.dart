@@ -14,7 +14,8 @@ class ExpenseReportScreen extends ConsumerStatefulWidget {
   const ExpenseReportScreen({super.key});
 
   @override
-  ConsumerState<ExpenseReportScreen> createState() => _ExpenseReportScreenState();
+  ConsumerState<ExpenseReportScreen> createState() =>
+      _ExpenseReportScreenState();
 }
 
 class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
@@ -93,33 +94,53 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
-              _chip('Aaj', _ExpensePeriod.today),
-              _chip('Kal', _ExpensePeriod.yesterday),
-              _chip('Hafta', _ExpensePeriod.week),
-              _chip('Mahina', _ExpensePeriod.month),
-              _chip('Saal', _ExpensePeriod.year),
-              ActionChip(
-                avatar: const Icon(LucideIcons.calendarDays, size: 16),
-                label: const Text('Custom'),
-                onPressed: _customRange,
-                backgroundColor: _period == _ExpensePeriod.custom ? colors.primaryContainer : null,
-              ),
-            ]),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                _chip('Aaj', _ExpensePeriod.today),
+                _chip('Kal', _ExpensePeriod.yesterday),
+                _chip('Hafta', _ExpensePeriod.week),
+                _chip('Mahina', _ExpensePeriod.month),
+                _chip('Saal', _ExpensePeriod.year),
+                ActionChip(
+                  avatar: const Icon(LucideIcons.calendarDays, size: 16),
+                  label: const Text('Custom'),
+                  onPressed: _customRange,
+                  backgroundColor: _period == _ExpensePeriod.custom
+                      ? colors.primaryContainer
+                      : null,
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
-            Row(children: [
-              Expanded(child: Text('${_date(_start)}  se  ${_date(_end)}', style: theme.textTheme.bodySmall)),
-              IconButton(onPressed: () => setState(() => _future = _load()), icon: const Icon(LucideIcons.refreshCw)),
-            ]),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${_date(_start)}  se  ${_date(_end)}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _future = _load()),
+                  icon: const Icon(LucideIcons.refreshCw),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(
               child: FutureBuilder<List<ExpenseLineReport>>(
                 future: _future,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) return const AppLoading();
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const AppLoading();
+                  }
                   if (snapshot.hasError) {
                     return AppErrorState(
-                      message: snapshot.error is StateError ? (snapshot.error as StateError).message.toString() : 'Expense report load nahi hui.',
+                      message: snapshot.error is StateError
+                          ? (snapshot.error as StateError).message.toString()
+                          : 'Expense report load nahi hui.',
                       onRetry: () => setState(() => _future = _load()),
                     );
                   }
@@ -128,39 +149,94 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                   final total = active.fold<int>(0, (sum, e) => sum + e.amount);
                   final paid = active.fold<int>(0, (sum, e) => sum + e.paid);
                   final pending = (total - paid).clamp(0, total);
-                  if (rows.isEmpty) return const AppEmptyState(message: 'Is period mein koi expense record nahi.');
-                  return ListView(children: [
-                    Card(child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Column(children: [
-                        AppAmountRow(label: 'Total expenses', amount: total, strong: true),
-                        AppAmountRow(label: 'Paid', amount: paid),
-                        AppAmountRow(label: 'Pending', amount: pending, color: pending > 0 ? colors.error : colors.primary, strong: true),
-                        Text('${active.length} expenses', style: theme.textTheme.bodySmall),
-                      ]),
-                    )),
-                    const SizedBox(height: AppSpacing.md),
-                    for (final expense in rows) Card(
-                      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Row(children: [
-                            Expanded(child: Text(expense.name, style: theme.textTheme.titleSmall)),
-                            if (expense.cancelled) const Chip(label: Text('Cancelled')),
-                          ]),
-                          Text('${expense.date} · ${expense.category}', style: theme.textTheme.bodySmall),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppAmountRow(label: 'Total', amount: expense.amount),
-                          if (!expense.cancelled) ...[
-                            AppAmountRow(label: 'Paid', amount: expense.paid),
-                            AppAmountRow(label: 'Pending', amount: expense.pending, color: expense.pending > 0 ? colors.error : colors.primary),
-                          ],
-                          if (expense.notes.isNotEmpty) Text(expense.notes, style: theme.textTheme.bodySmall),
-                        ]),
+                  if (rows.isEmpty) {
+                    return const AppEmptyState(
+                      message: 'Is period mein koi expense record nahi.',
+                    );
+                  }
+                  return ListView(
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Column(
+                            children: [
+                              AppAmountRow(
+                                label: 'Total expenses',
+                                amount: total,
+                                strong: true,
+                              ),
+                              AppAmountRow(label: 'Paid', amount: paid),
+                              AppAmountRow(
+                                label: 'Pending',
+                                amount: pending,
+                                color: pending > 0
+                                    ? colors.error
+                                    : colors.primary,
+                                strong: true,
+                              ),
+                              Text(
+                                '${active.length} expenses',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ]);
+                      const SizedBox(height: AppSpacing.md),
+                      for (final expense in rows)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        expense.name,
+                                        style: theme.textTheme.titleSmall,
+                                      ),
+                                    ),
+                                    if (expense.cancelled)
+                                      const Chip(label: Text('Cancelled')),
+                                  ],
+                                ),
+                                Text(
+                                  '${expense.date} · ${expense.category}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                AppAmountRow(
+                                  label: 'Total',
+                                  amount: expense.amount,
+                                ),
+                                if (!expense.cancelled) ...[
+                                  AppAmountRow(
+                                    label: 'Paid',
+                                    amount: expense.paid,
+                                  ),
+                                  AppAmountRow(
+                                    label: 'Pending',
+                                    amount: expense.pending,
+                                    color: expense.pending > 0
+                                        ? colors.error
+                                        : colors.primary,
+                                  ),
+                                ],
+                                if (expense.notes.isNotEmpty)
+                                  Text(
+                                    expense.notes,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
                 },
               ),
             ),

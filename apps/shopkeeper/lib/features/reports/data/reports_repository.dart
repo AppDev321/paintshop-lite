@@ -52,10 +52,11 @@ class ReportsRepository {
     return (details, rows.single.read<String>('id'));
   }
 
-  String _endExclusive(String date) => DateTime.parse('${date}T00:00:00Z')
-      .add(const Duration(days: 1))
-      .subtract(const Duration(hours: 5))
-      .toIso8601String();
+  String _endExclusive(String date) =>
+      DateTime.parse('${date}T00:00:00Z')
+          .add(const Duration(days: 1))
+          .subtract(const Duration(hours: 5))
+          .toIso8601String();
 
   Future<DailyReport> summary(String startDate, String endDate) async {
     if (DateTime.tryParse(startDate) == null ||
@@ -79,24 +80,18 @@ class ReportsRepository {
       dates,
     )).single;
 
-    final billReceived = await _sum(
-      '''SELECT coalesce(sum(amount), 0) AS amount
+    final billReceived = await _sum('''SELECT coalesce(sum(amount), 0) AS amount
          FROM bill_payments
          WHERE shop_id = ? AND status = 'confirmed'
-           AND business_date BETWEEN ? AND ?''',
-      dates,
-    );
+           AND business_date BETWEEN ? AND ?''', dates);
 
-    final customerPayments = (await _query(
-      '''SELECT
+    final customerPayments = (await _query('''SELECT
            coalesce(sum(CASE WHEN payment_type = 'recovery' THEN amount ELSE 0 END), 0) AS recovery,
            coalesce(sum(CASE WHEN payment_type = 'advance' THEN amount ELSE 0 END), 0) AS advance,
            coalesce(sum(CASE WHEN payment_type IN ('advance_refund','return_refund') THEN amount ELSE 0 END), 0) AS refund
          FROM customer_payments
          WHERE shop_id = ? AND status = 'confirmed'
-           AND business_date BETWEEN ? AND ?''',
-      dates,
-    )).single;
+           AND business_date BETWEEN ? AND ?''', dates)).single;
 
     final returns = await _sum(
       '''SELECT coalesce(sum(total_amount), 0) AS amount
@@ -106,22 +101,16 @@ class ReportsRepository {
       dates,
     );
 
-    final refundPaid = await _sum(
-      '''SELECT coalesce(sum(amount), 0) AS amount
+    final refundPaid = await _sum('''SELECT coalesce(sum(amount), 0) AS amount
          FROM return_settlements
          WHERE shop_id = ? AND status = 'confirmed'
            AND settlement_type IN ('cash_refund','account_refund')
-           AND business_date BETWEEN ? AND ?''',
-      dates,
-    );
+           AND business_date BETWEEN ? AND ?''', dates);
 
-    final expenses = await _sum(
-      '''SELECT coalesce(sum(amount), 0) AS amount
+    final expenses = await _sum('''SELECT coalesce(sum(amount), 0) AS amount
          FROM expenses
          WHERE shop_id = ? AND status = 'confirmed'
-           AND business_date BETWEEN ? AND ?''',
-      dates,
-    );
+           AND business_date BETWEEN ? AND ?''', dates);
 
     final expenseCategoryRows = await _query(
       '''SELECT coalesce(c.name, 'Other') AS name,
@@ -184,22 +173,29 @@ class ReportsRepository {
            )
          )
          GROUP BY p.id ORDER BY commission DESC, p.name COLLATE NOCASE''',
-      [startDate, endDate,
-       _endExclusive(endDate),
-       startDate, endDate, startDate, endDate,
-       startDate, endDate, shopId, startDate, endDate],
+      [
+        startDate,
+        endDate,
+        _endExclusive(endDate),
+        startDate,
+        endDate,
+        startDate,
+        endDate,
+        startDate,
+        endDate,
+        shopId,
+        startDate,
+        endDate,
+      ],
     );
 
-    final owner = (await _query(
-      '''SELECT
+    final owner = (await _query('''SELECT
            coalesce(sum(CASE WHEN transaction_type = 'contribution' THEN amount ELSE 0 END), 0) AS contribution,
            coalesce(sum(CASE WHEN transaction_type = 'withdrawal' THEN amount ELSE 0 END), 0) AS withdrawal,
            coalesce(sum(CASE WHEN transaction_type IN ('other_payment','reimbursement') THEN amount ELSE 0 END), 0) AS other_payment
          FROM owner_transactions
          WHERE shop_id = ? AND status = 'confirmed'
-           AND business_date BETWEEN ? AND ?''',
-      dates,
-    )).single;
+           AND business_date BETWEEN ? AND ?''', dates)).single;
 
     final transfers = await _sum(
       '''SELECT coalesce(sum(amount), 0) AS amount FROM account_transfers
@@ -237,36 +233,55 @@ class ReportsRepository {
       refundPaid: refundPaid,
       expenses: expenses,
       expensesPaid: expensesPaid,
-      painterCommission: painterRows.fold<int>(0, (sum, r) => sum + r.read<int>('commission')),
-      painterPaid: painterRows.fold<int>(0, (sum, r) => sum + r.read<int>('paid')),
-      painterRecovery: painterRows.fold<int>(0, (sum, r) => sum + r.read<int>('recovery')),
+      painterCommission: painterRows.fold<int>(
+        0,
+        (sum, r) => sum + r.read<int>('commission'),
+      ),
+      painterPaid: painterRows.fold<int>(
+        0,
+        (sum, r) => sum + r.read<int>('paid'),
+      ),
+      painterRecovery: painterRows.fold<int>(
+        0,
+        (sum, r) => sum + r.read<int>('recovery'),
+      ),
       ownerContribution: owner.read<int>('contribution'),
       ownerWithdrawal: owner.read<int>('withdrawal'),
       otherPayments: owner.read<int>('other_payment'),
       transfers: transfers,
       workerSettlements: workerSettlements,
       accounts: accounts,
-      painters: painterRows.map((r) => PainterDailyReport(
-        id: r.read<String>('id'),
-        name: r.read<String>('name'),
-        billCount: r.read<int>('bill_count'),
-        commission: r.read<int>('commission'),
-        paid: r.read<int>('paid'),
-        recovery: r.read<int>('recovery'),
-      )).toList(),
+      painters: painterRows
+          .map(
+            (r) => PainterDailyReport(
+              id: r.read<String>('id'),
+              name: r.read<String>('name'),
+              billCount: r.read<int>('bill_count'),
+              commission: r.read<int>('commission'),
+              paid: r.read<int>('paid'),
+              recovery: r.read<int>('recovery'),
+            ),
+          )
+          .toList(),
       workers: workers,
-      expenseCategories: expenseCategoryRows.map((r) => ExpenseCategoryReport(
-        name: r.read<String>('name'),
-        amount: r.read<int>('amount'),
-        paid: r.read<int>('paid'),
-      )).toList(),
+      expenseCategories: expenseCategoryRows
+          .map(
+            (r) => ExpenseCategoryReport(
+              name: r.read<String>('name'),
+              amount: r.read<int>('amount'),
+              paid: r.read<int>('paid'),
+            ),
+          )
+          .toList(),
       corrections: corrections,
       sync: sync,
     );
   }
 
   Future<List<AccountDailyReport>> _accountReports(
-    String shopId, String startDate, String endDate,
+    String shopId,
+    String startDate,
+    String endDate,
   ) async {
     final rows = await _query(
       '''SELECT a.id,a.name,a.account_category,
@@ -323,7 +338,9 @@ class ReportsRepository {
   }
 
   Future<List<WorkerFundsReport>> _workerReports(
-    String shopId, String startDate, String endDate,
+    String shopId,
+    String startDate,
+    String endDate,
   ) async {
     final rows = await _query(
       '''SELECT w.id,w.name,w.status,a.id AS account_id,
@@ -341,15 +358,19 @@ class ReportsRepository {
          GROUP BY w.id,a.id,w.status ORDER BY w.status='active' DESC,w.name COLLATE NOCASE''',
       [startDate, endDate, startDate, endDate, shopId],
     );
-    return rows.map((r) => WorkerFundsReport(
-      id: r.read<String>('id'),
-      accountId: r.read<String>('account_id'),
-      name: r.read<String>('name'),
-      active: r.read<String>('status') == 'active',
-      balance: r.read<int>('balance'),
-      incoming: r.read<int>('incoming'),
-      outgoing: r.read<int>('outgoing'),
-    )).toList();
+    return rows
+        .map(
+          (r) => WorkerFundsReport(
+            id: r.read<String>('id'),
+            accountId: r.read<String>('account_id'),
+            name: r.read<String>('name'),
+            active: r.read<String>('status') == 'active',
+            balance: r.read<int>('balance'),
+            incoming: r.read<int>('incoming'),
+            outgoing: r.read<int>('outgoing'),
+          ),
+        )
+        .toList();
   }
 
   Future<SyncReportStatus> _syncStatus(String shopId) async {
@@ -370,7 +391,9 @@ class ReportsRepository {
       pending: row.read<int>('pending'),
       failed: row.read<int>('failed'),
       conflicts: row.read<int>('conflicts'),
-      lastSyncedAt: state.isEmpty ? null : state.single.readNullable<String>('last_synced_at'),
+      lastSyncedAt: state.isEmpty
+          ? null
+          : state.single.readNullable<String>('last_synced_at'),
     );
   }
 
@@ -396,12 +419,16 @@ class ReportsRepository {
          ORDER BY a.name COLLATE NOCASE''',
       [date, date, details.shopId, date],
     );
-    return rows.map((r) => {
-      'id': r.read<String>('id'),
-      'name': r.read<String>('name'),
-      'previous': r.readNullable<int>('previous_closing') ?? 0,
-      'hasPrevious': r.read<int>('has_previous_closing') == 1,
-    }).toList();
+    return rows
+        .map(
+          (r) => {
+            'id': r.read<String>('id'),
+            'name': r.read<String>('name'),
+            'previous': r.readNullable<int>('previous_closing') ?? 0,
+            'hasPrevious': r.read<int>('has_previous_closing') == 1,
+          },
+        )
+        .toList();
   }
 
   Future<void> saveClosings(Map<String, int> amounts) async {
@@ -427,33 +454,54 @@ class ReportsRepository {
           'SELECT id FROM daily_closings WHERE shop_id=? AND account_id=? AND business_date=?',
           [details.shopId, account.id, date],
         );
-        final id = existing.isEmpty ? _uuid.v4() : existing.single.read<String>('id');
+        final id = existing.isEmpty
+            ? _uuid.v4()
+            : existing.single.read<String>('id');
         if (existing.isEmpty) {
           await db.customStatement(
             '''INSERT INTO daily_closings
               (id,shop_id,worker_id,device_id,business_date,account_id,
                expected_amount,actual_amount,created_at,updated_at)
               VALUES (?,?,?,?,?,?,?,?,?,?)''',
-            [id, details.shopId, actor, details.deviceId, date, account.id,
-             account.expected, actual, now, now],
+            [
+              id,
+              details.shopId,
+              actor,
+              details.deviceId,
+              date,
+              account.id,
+              account.expected,
+              actual,
+              now,
+              now,
+            ],
           );
         } else {
           await db.customStatement(
             '''UPDATE daily_closings SET expected_amount=?,actual_amount=?,
                updated_at=?,version=version+1 WHERE shop_id=? AND id=?''',
-            [account.expected, actual, now, details.shopId, existing.single.read<String>('id')],
+            [
+              account.expected,
+              actual,
+              now,
+              details.shopId,
+              existing.single.read<String>('id'),
+            ],
           );
         }
-        await OperationRecorder(db).record(
-          details, actor, now, _uuid.v4(), 'daily_closing', id,
-          {'account_id': account.id, 'expected': account.expected, 'actual': actual,
-           'difference': actual - account.expected, 'date': date},
-        );
+        await OperationRecorder(db)
+            .record(details, actor, now, _uuid.v4(), 'daily_closing', id, {
+              'account_id': account.id,
+              'expected': account.expected,
+              'actual': actual,
+              'difference': actual - account.expected,
+              'date': date,
+            });
       }
     });
   }
 
-      Future<void> recordOtherPayment({
+  Future<void> recordOtherPayment({
     required String accountId,
     required int amount,
     required String reason,
@@ -502,18 +550,38 @@ class ReportsRepository {
           (id,shop_id,worker_id,device_id,business_date,account_id,
            transaction_type,amount,reason,created_at,updated_at)
           VALUES (?,?,?,?,?,?,'other_payment',?,?,?,?)''',
-        [id, details.shopId, actor, details.deviceId, businessDate(now),
-         accountId, amount, note, now, now],
+        [
+          id,
+          details.shopId,
+          actor,
+          details.deviceId,
+          businessDate(now),
+          accountId,
+          amount,
+          note,
+          now,
+          now,
+        ],
       );
       final ledger = await LedgerRepository(db).post(
-        details, actor, now, operation, id, 'other_payment',
-        note, expenseAccount, accountId, amount,
+        details,
+        actor,
+        now,
+        operation,
+        id,
+        'other_payment',
+        note,
+        expenseAccount,
+        accountId,
+        amount,
       );
-      await OperationRecorder(db).record(
-        details, actor, now, operation, 'other_payment', id,
-        {'account_id': accountId, 'amount': amount, 'reason': note, 'ledger': ledger},
-        reason: note,
-      );
+      await OperationRecorder(db)
+          .record(details, actor, now, operation, 'other_payment', id, {
+            'account_id': accountId,
+            'amount': amount,
+            'reason': note,
+            'ledger': ledger,
+          }, reason: note);
     });
   }
 
@@ -531,15 +599,19 @@ class ReportsRepository {
          ORDER BY t.created_at DESC,l.id DESC LIMIT 100''',
       [details.shopId, workerId],
     );
-    return rows.map((r) => WorkerLedgerEntry(
-      date: r.read<String>('business_date'),
-      description: r.read<String>('description'),
-      type: r.read<String>('transaction_type'),
-      sourceId: r.readNullable<String>('source_id'),
-      canCorrect: r.read<int>('can_correct') == 1,
-      incoming: r.read<int>('debit_amount'),
-      outgoing: r.read<int>('credit_amount'),
-    )).toList();
+    return rows
+        .map(
+          (r) => WorkerLedgerEntry(
+            date: r.read<String>('business_date'),
+            description: r.read<String>('description'),
+            type: r.read<String>('transaction_type'),
+            sourceId: r.readNullable<String>('source_id'),
+            canCorrect: r.read<int>('can_correct') == 1,
+            incoming: r.read<int>('debit_amount'),
+            outgoing: r.read<int>('credit_amount'),
+          ),
+        )
+        .toList();
   }
 
   Future<void> cancelWorkerSettlement(String transferId, String reason) async {
@@ -557,7 +629,9 @@ class ReportsRepository {
       );
       if (transferRows.length != 1 ||
           transferRows.single.read<String>('status') != 'confirmed') {
-        throw StateError('Yeh settlement pehle hi correct ya cancel ho chuki hai.');
+        throw StateError(
+          'Yeh settlement pehle hi correct ya cancel ho chuki hai.',
+        );
       }
       final originals = await _query(
         '''SELECT id FROM financial_transactions
@@ -585,7 +659,9 @@ class ReportsRepository {
         throw StateError('Settlement ledger check karein.');
       }
       final debit = entries.singleWhere((e) => e.read<int>('debit_amount') > 0);
-      final credit = entries.singleWhere((e) => e.read<int>('credit_amount') > 0);
+      final credit = entries.singleWhere(
+        (e) => e.read<int>('credit_amount') > 0,
+      );
       final amount = transferRows.single.read<int>('amount');
       if (debit.read<int>('debit_amount') != amount ||
           credit.read<int>('credit_amount') != amount) {
@@ -594,8 +670,13 @@ class ReportsRepository {
       final now = DateTime.now().toUtc().toIso8601String();
       final operation = _uuid.v4();
       final reversal = await LedgerRepository(db).post(
-        details, actor, now, operation, transferId,
-        'worker_settlement_reversal', 'Worker settlement correction',
+        details,
+        actor,
+        now,
+        operation,
+        transferId,
+        'worker_settlement_reversal',
+        'Worker settlement correction',
         credit.read<String>('account_id'),
         debit.read<String>('account_id'),
         amount,
@@ -607,7 +688,11 @@ class ReportsRepository {
         [now, details.shopId, transferId],
       );
       await OperationRecorder(db).record(
-        details, actor, now, operation, 'cancel_worker_settlement',
+        details,
+        actor,
+        now,
+        operation,
+        'cancel_worker_settlement',
         transferId,
         {'reason': note, 'ledger': reversal, 'status': 'cancelled'},
         before: {'amount': amount, 'status': 'confirmed'},
@@ -671,22 +756,48 @@ class ReportsRepository {
       final from = payWorker ? shopAccountId : workerAccount;
       final to = payWorker ? workerAccount : shopAccountId;
       final note = payWorker
-          ? (amount > amountOwed ? 'Worker advance / settlement' : 'Worker settlement')
+          ? (amount > amountOwed
+                ? 'Worker advance / settlement'
+                : 'Worker settlement')
           : 'Worker ne shop ko paise wapas kiye';
       await db.customStatement(
         '''INSERT INTO account_transfers
           (id,shop_id,worker_id,device_id,business_date,from_account_id,
            to_account_id,amount,notes,created_at,updated_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-        [transferId, details.shopId, actor, details.deviceId,
-         businessDate(now), from, to, amount, note, now, now],
+        [
+          transferId,
+          details.shopId,
+          actor,
+          details.deviceId,
+          businessDate(now),
+          from,
+          to,
+          amount,
+          note,
+          now,
+          now,
+        ],
       );
       final ledger = await LedgerRepository(db).post(
-        details, actor, now, operation, transferId, 'worker_settlement',
-        note, to, from, amount,
+        details,
+        actor,
+        now,
+        operation,
+        transferId,
+        'worker_settlement',
+        note,
+        to,
+        from,
+        amount,
       );
       await OperationRecorder(db).record(
-        details, actor, now, operation, 'worker_settlement', transferId,
+        details,
+        actor,
+        now,
+        operation,
+        'worker_settlement',
+        transferId,
         {
           'worker_id': workerId,
           'worker_account_id': workerAccount,
@@ -704,7 +815,8 @@ class ReportsRepository {
   }
 
   Future<List<ExpenseLineReport>> expenseDetails(
-    String startDate, String endDate,
+    String startDate,
+    String endDate,
   ) async {
     if (DateTime.tryParse(startDate) == null ||
         DateTime.tryParse(endDate) == null ||
@@ -729,19 +841,25 @@ class ReportsRepository {
          ORDER BY e.business_date DESC,e.created_at DESC''',
       [endDate, details.shopId, startDate, endDate],
     );
-    return rows.map((r) => ExpenseLineReport(
-      date: r.read<String>('business_date'),
-      name: r.read<String>('name'),
-      category: r.read<String>('category'),
-      amount: r.read<int>('amount'),
-      paid: r.read<int>('paid'),
-      cancelled: r.read<String>('status') == 'cancelled',
-      notes: r.read<String>('notes'),
-    )).toList();
+    return rows
+        .map(
+          (r) => ExpenseLineReport(
+            date: r.read<String>('business_date'),
+            name: r.read<String>('name'),
+            category: r.read<String>('category'),
+            amount: r.read<int>('amount'),
+            paid: r.read<int>('paid'),
+            cancelled: r.read<String>('status') == 'cancelled',
+            notes: r.read<String>('notes'),
+          ),
+        )
+        .toList();
   }
 
   Future<List<CorrectionReport>> _corrections(
-    String shopId, String startDate, String endDate,
+    String shopId,
+    String startDate,
+    String endDate,
   ) async {
     final rows = await _query(
       '''SELECT date(datetime(a.created_at,'+5 hours')) AS business_date,
@@ -759,13 +877,18 @@ class ReportsRepository {
          ORDER BY a.created_at DESC LIMIT 100''',
       [shopId, startDate, endDate],
     );
-    return rows.map((r) => CorrectionReport(
-      date: r.read<String>('business_date'),
-      action: r.read<String>('action'),
-      entity: '${r.read<String>('entity_type')} · ${r.read<String>('entity_id')}',
-      worker: r.read<String>('worker'),
-      reason: r.read<String>('reason'),
-    )).toList();
+    return rows
+        .map(
+          (r) => CorrectionReport(
+            date: r.read<String>('business_date'),
+            action: r.read<String>('action'),
+            entity:
+                '${r.read<String>('entity_type')} · ${r.read<String>('entity_id')}',
+            worker: r.read<String>('worker'),
+            reason: r.read<String>('reason'),
+          ),
+        )
+        .toList();
   }
 
   Future<int> _sum(String sql, List<String> args) async {
