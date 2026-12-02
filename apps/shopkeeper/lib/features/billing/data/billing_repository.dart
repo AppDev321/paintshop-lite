@@ -184,7 +184,7 @@ class BillingRepository {
     return id;
   }
 
-  Future<void> openDay(Map<String, int> amounts, {int contribution = 0}) async {
+  Future<void> openDay(Map<String, int> amounts, {int contribution = 0, String reason = ''}) async {
     final d = await _setup.details();
     await _guard.requireWrite(shopId: d.shopId);
     await _db.transaction(() async {
@@ -236,7 +236,7 @@ class BillingRepository {
           _uuid.v4(),
           'daily_opening',
           d.shopId,
-          {'business_date': date, 'openings': records},
+          {'business_date': date, 'openings': records, 'reason': reason.trim()},
         );
       }
     });
