@@ -11,6 +11,7 @@ import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../subscription/data/license_write_guard.dart';
 import '../models/bill.dart';
+import '../../products/models/product_item.dart';
 
 final billingRepositoryProvider = Provider<BillingRepository>((ref) {
   return BillingRepository(
@@ -505,5 +506,74 @@ class BillingRepository {
           ),
         )
         .toList();
+  }
+
+  Future<BillReceipt> receipt(String id) async {
+    final d = await _setup.details();
+    await _actor(d);
+    return _db.transaction(() async {
+      final rows = await _query(
+        '''SELECT b.*, w.name AS worker_name, s.name AS shop_name
+           FROM bills b JOIN workers w ON w.shop_id=b.shop_id AND w.id=b.worker_id
+           JOIN shops s ON s.id=b.shop_id
+           WHERE b.shop_id=? AND b.id=? AND b.status='confirmed' ''',
+        [d.shopId,id],
+      );
+      if (rows.length != 1) {
+        throw StateError('Bill nahi mila.');
+      }
+      final bill = rows.single;
+      final purchases = await _query(
+        '''SELECT coalesce(sum(subtotal),0) AS subtotal,
+           coalesce(sum(discount_amount),0) AS discount,
+           coalesce(sum(total_amount),0) AS total
+           FROM bill_purchases WHERE shop_id=? AND bill_id=?''',
+        [d.shopId,id],
+      );
+      final items = await _query(
+        '''SELECT i.* FROM bill_items i JOIN bill_purchases p
+           ON p.shop_id=i.shop_id AND p.id=i.purchase_id
+           WHERE p.shop_id=? AND p.bill_id=?
+           ORDER BY p.created_at,p.id,i.sort_order,i.id''',
+        [d.shopId,id],
+      );
+      final payments = await _query(
+        '''SELECT p.amount,p.status,a.name FROM bill_payments p
+           JOIN accounts a ON a.shop_id=p.shop_id AND a.id=p.account_id
+           WHERE p.shop_id=? AND p.bill_id=?
+           ORDER BY p.created_at,p.id''',
+        [d.shopId,id],
+      );
+      final paid = payments.where((p)=>p.read<String>('status')=='confirmed')
+          .fold<int>(0,(sum,p)=>sum+p.read<int>('amount'));
+      return BillReceipt(
+        summary: BillSummary(
+          id:id,number:bill.read<String>('bill_number'),
+          date:bill.read<String>('business_date'),
+          customer:bill.readNullable<String>('customer_name')??'',
+          total:purchases.single.read<int>('total'),paid:paid,
+        ),
+        shop:bill.read<String>('shop_name'),
+        worker:bill.read<String>('worker_name'),
+        phone:bill.readNullable<String>('customer_phone')??'',
+        subtotal:purchases.single.read<int>('subtotal'),
+        discount:purchases.single.read<int>('discount'),
+        lines:items.map((i)=>BillLine(
+          product:ProductItem(
+            id:i.readNullable<String>('product_variant_id')??'',
+            name:i.read<String>('product_name'),unit:i.read<String>('unit_name'),
+            rate:i.read<int>('sale_rate'),active:true,
+            brand:i.readNullable<String>('brand_name')??'',
+            size:i.readNullable<String>('size')??'',
+            color:i.readNullable<String>('color')??'',
+            grade:i.readNullable<String>('grade')??'',
+          ),
+          quantity:i.read<int>('quantity_milli'),rate:i.read<int>('sale_rate'),
+        )).toList(),
+        payments:payments.map((p)=>ReceiptPayment(
+          p.read<String>('name'),p.read<int>('amount'),p.read<String>('status'),
+        )).toList(),
+      );
+    });
   }
 }

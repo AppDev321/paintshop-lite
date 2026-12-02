@@ -86,3 +86,33 @@ class BillSummary {
 
   int get due => total - paid;
 }
+
+class BillReceipt {
+  const BillReceipt({
+    required this.summary,
+    required this.shop,
+    required this.worker,
+    required this.phone,
+    required this.lines,
+    required this.payments,
+    required this.subtotal,
+    required this.discount,
+  });
+
+  final BillSummary summary;
+  final String shop;
+  final String worker;
+  final String phone;
+  final List<BillLine> lines;
+  final List<ReceiptPayment> payments;
+  final int subtotal;
+  final int discount;
+}
+
+class ReceiptPayment {
+  const ReceiptPayment(this.account, this.amount, this.status);
+
+  final String account;
+  final int amount;
+  final String status;
+}

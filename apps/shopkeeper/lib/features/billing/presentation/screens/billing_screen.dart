@@ -8,6 +8,7 @@ import '../../../products/models/product_item.dart';
 import '../../controllers/billing_controller.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_line_form.dart';
+import 'bill_details_screen.dart';
 import '../widgets/bill_payment_form.dart';
 import '../widgets/bill_product_picker.dart';
 
@@ -152,11 +153,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                   title: Text(bill.number),
                   subtitle: Text([bill.date, bill.customer].where((v) => v.isNotEmpty).join(' · ')),
                   trailing: Text('Rs. ${Money.format(bill.total)}'),
-                  onTap: () => showAppBottomSheet<void>(
-                    context,
-                    title: 'Bill',
-                    builder: (_) => _BillSummaryView(bill: bill),
-                  ),
+                  onTap: () => openBillDetails(context, bill.id),
                 ),
             ],
           );
@@ -321,6 +318,12 @@ class _BillSummaryView extends StatelessWidget {
           ]),
         )),
         const SizedBox(height: AppSpacing.lg),
+        if (saved) ...[
+          AppButton(label: 'Bill Details', icon: Icons.receipt_long_outlined,
+            style: AppButtonStyle.secondary, fullWidth: true,
+            onPressed: () => openBillDetails(context, bill.id)),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         AppButton(
           label: saved ? 'Agla Bill' : 'Band Karein',
           icon: saved ? Icons.add : Icons.check,
