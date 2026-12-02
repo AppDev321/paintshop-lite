@@ -71,10 +71,12 @@ class ExpensesRepository {
     String search, {
     int offset = 0,
     String? id,
+    String startDate = '',
+    String endDate = '',
   }) async {
     final d = await setup.details();
     await _actor(d);
-    return _list(d, search, offset: offset, id: id);
+    return _list(d, search, offset: offset, id: id, startDate: startDate, endDate: endDate);
   }
 
   Future<List<Expense>> _list(
@@ -82,12 +84,15 @@ class ExpensesRepository {
     String search, {
     int offset = 0,
     String? id,
+    String startDate = '',
+    String endDate = '',
   }) async {
     final rows = await _query(
       '''SELECT e.*,coalesce(c.name,'') AS category,
         coalesce((SELECT sum(p.amount) FROM expense_payments p WHERE p.shop_id=e.shop_id AND p.expense_id=e.id AND p.status='confirmed'),0) AS paid
         FROM expenses e LEFT JOIN expense_categories c ON c.shop_id=e.shop_id AND c.id=e.category_id
         WHERE e.shop_id=? AND (?='' OR e.id=?) AND (instr(lower(e.name),?)>0 OR instr(e.business_date,?)>0 OR instr(lower(coalesce(c.name,'')),?)>0)
+        AND (?='' OR e.business_date>=?) AND (?='' OR e.business_date<=?)
         ORDER BY e.business_date DESC,e.created_at DESC,e.id DESC LIMIT 40 OFFSET CAST(? AS INTEGER)''',
       [
         d.shopId,
@@ -96,6 +101,7 @@ class ExpensesRepository {
         search.toLowerCase(),
         search,
         search.toLowerCase(),
+        startDate, startDate, endDate, endDate,
         offset.toString(),
       ],
     );

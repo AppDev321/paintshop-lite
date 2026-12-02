@@ -476,18 +476,6 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               _pdfRow('Current balance', worker.balance),
             ],
           ],
-          if (report.corrections.isNotEmpty) ...[
-            pw.SizedBox(height: 14),
-            pw.Text(
-              'Corrections & Adjustments',
-              style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
-            ),
-            ...report.corrections.map(
-              (c) => pw.Text(
-                '${c.date} | ${c.action} | ${c.entity} | ${c.worker} | ${c.reason}',
-              ),
-            ),
-          ],
           if (report.sync.incomplete)
             pw.Text(
               'SYNC WARNING: ${report.sync.pending} pending, ${report.sync.failed} failed, ${report.sync.conflicts} conflicts. ${report.sync.stale ? 'Last successful sync is older than 24 hours.' : ''}',

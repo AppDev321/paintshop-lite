@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -6,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/app_amount_row.dart';
@@ -25,21 +27,26 @@ class ReturnsScreen extends ConsumerStatefulWidget {
 
 class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   final _search = TextEditingController();
+  HistoryDates _dates = HistoryDates.period('Aaj');
+  Timer? _debounce;
+  int _generation = 0;
   late Future<List<ReturnRecord>> _future = ref
       .read(returnsRepositoryProvider)
-      .list('');
+      .list('', startDate: _dates.start, endDate: _dates.end);
   bool _busy = false;
   bool _more = true;
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
 
   void _reload() {
+    _generation++;
     final future = ref
         .read(returnsRepositoryProvider)
-        .list(_search.text.trim());
+        .list(_search.text.trim(), startDate: _dates.start, endDate: _dates.end);
     setState(() {
       _future = future;
       _more = true;
@@ -56,12 +63,13 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       return;
     }
     setState(() => _busy = true);
+    final generation = _generation;
     try {
       final rows = await _future;
       final next = await ref
           .read(returnsRepositoryProvider)
-          .list(_search.text.trim(), offset: rows.length);
-      if (mounted) {
+          .list(_search.text.trim(), offset: rows.length, startDate: _dates.start, endDate: _dates.end);
+      if (mounted && generation == _generation) {
         setState(() {
           _future = Future.value([...rows, ...next]);
           _more = next.length == 40;
@@ -307,8 +315,13 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
             label: 'Bill no., wajah ya tareekh',
             controller: _search,
             prefixIcon: LucideIcons.search,
-            onChanged: (_) => _reload(),
+            onChanged: (_) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 250), () { if (mounted) _reload(); });
+            },
           ),
+          const SizedBox(height: AppSpacing.sm),
+          AppHistoryDates(value: _dates, onChanged: (value) { _dates = value; _reload(); }),
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: FutureBuilder<List<ReturnRecord>>(

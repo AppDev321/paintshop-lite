@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/app_amount_row.dart';
@@ -21,22 +23,27 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   final _search = TextEditingController();
+  HistoryDates _dates = HistoryDates.period('Aaj');
+  Timer? _debounce;
+  int _generation = 0;
   late Future<List<Expense>> _future = ref
       .read(expensesRepositoryProvider)
-      .list('');
+      .list('', startDate: _dates.start, endDate: _dates.end);
   bool _busy = false;
   int _limit = 40;
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
 
   void _reload() {
+    _generation++;
     _limit = 40;
     final future = ref
         .read(expensesRepositoryProvider)
-        .list(_search.text.trim());
+        .list(_search.text.trim(), startDate: _dates.start, endDate: _dates.end);
     setState(() {
       _future = future;
     });
@@ -47,12 +54,13 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       return;
     }
     setState(() => _busy = true);
+    final generation = _generation;
     try {
       final current = await _future;
       final next = await ref
           .read(expensesRepositoryProvider)
-          .list(_search.text.trim(), offset: current.length);
-      if (mounted) {
+          .list(_search.text.trim(), offset: current.length, startDate: _dates.start, endDate: _dates.end);
+      if (mounted && generation == _generation) {
         setState(() {
           _limit = current.length + 40;
           _future = Future.value([...current, ...next]);
@@ -184,9 +192,14 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             label: 'Naam, category ya tareekh',
             controller: _search,
             prefixIcon: LucideIcons.search,
-            onChanged: (_) => _reload(),
+            onChanged: (_) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 250), () { if (mounted) _reload(); });
+            },
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.sm),
+          AppHistoryDates(value: _dates, onChanged: (value) { _dates = value; _reload(); }),
+          const SizedBox(height: AppSpacing.md),
           Expanded(
             child: FutureBuilder<List<Expense>>(
               future: _future,

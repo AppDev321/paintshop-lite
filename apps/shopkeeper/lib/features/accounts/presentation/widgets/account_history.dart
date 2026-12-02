@@ -3,27 +3,52 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_history_dates.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/account.dart';
 
 enum HistoryAction { edit, deactivate }
 
-class AccountHistory extends StatelessWidget {
+class AccountHistory extends StatefulWidget {
   const AccountHistory({
     super.key,
     required this.account,
-    required this.history,
+    required this.load,
     required this.canManage,
   });
 
   final Account account;
-  final Future<List<AccountTransaction>> history;
+  final Future<List<AccountTransaction>> Function(int offset, String start, String end) load;
   final bool canManage;
 
   @override
+  State<AccountHistory> createState() => _AccountHistoryState();
+}
+
+class _AccountHistoryState extends State<AccountHistory> {
+  HistoryDates _dates = HistoryDates.period('Aaj');
+  late Future<List<AccountTransaction>> _history = widget.load(0, _dates.start, _dates.end);
+  bool _more = true, _busy = false;
+  int _generation = 0;
+  Account get account => widget.account;
+  Future<void> _next() async {
+    if (_busy) return;
+    final generation = _generation;
+    setState(() => _busy = true);
+    try {
+      final current = await _history;
+      final next = await widget.load(current.length, _dates.start, _dates.end);
+      if (mounted && generation == _generation) setState(() { _more = next.length == 30; _history = Future.value([...current, ...next]); });
+    } catch (_) {
+      if (mounted && generation == _generation) showAppMessage(context, 'History load nahi hui.', isError: true);
+    } finally {
+      if (mounted && generation == _generation) setState(() => _busy = false);
+    }
+  }
+  @override
   Widget build(BuildContext context) => FutureBuilder<List<AccountTransaction>>(
-    future: history,
+    future: _history,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return const AppErrorState(message: 'Hisaab load nahi hua.');
@@ -57,7 +82,7 @@ class AccountHistory extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          if (canManage) ...[
+          if (widget.canManage) ...[
             Row(
               children: [
                 Expanded(
@@ -86,6 +111,8 @@ class AccountHistory extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
+          AppHistoryDates(value: _dates, onChanged: (value) => setState(() { _dates = value; _generation++; _busy = false; _more = true; _history = widget.load(0, value.start, value.end); })),
+          const SizedBox(height: AppSpacing.md),
           if (transactions.isEmpty)
             const AppEmptyState(
               message: 'Abhi koi entry nahi hai.',
@@ -165,6 +192,8 @@ class AccountHistory extends StatelessWidget {
                   ),
                 ),
               ),
+          if (_more && transactions.isNotEmpty && transactions.length % 30 == 0)
+            AppButton(label: 'Aur dekhein', onPressed: _busy ? null : _next, style: AppButtonStyle.text),
         ],
       );
     },

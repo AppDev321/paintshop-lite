@@ -51,7 +51,7 @@ class TransfersRepository {
     return rows.single.read<String>('id');
   }
 
-  Future<List<TransferRecord>> list({int offset = 0}) async {
+  Future<List<TransferRecord>> list({int offset = 0, String startDate = '', String endDate = ''}) async {
     final details = await _setup.details();
     await _actor(details);
     final rows = await _query(
@@ -59,9 +59,9 @@ class TransfersRepository {
          FROM account_transfers t
          JOIN accounts a ON a.shop_id = t.shop_id AND a.id = t.from_account_id
          JOIN accounts b ON b.shop_id = t.shop_id AND b.id = t.to_account_id
-         WHERE t.shop_id = ? ORDER BY t.created_at DESC, t.id DESC
+         WHERE t.shop_id = ? AND (?='' OR t.business_date>=?) AND (?='' OR t.business_date<=?) ORDER BY t.created_at DESC, t.id DESC
          LIMIT 30 OFFSET ?''',
-      [details.shopId, offset],
+      [details.shopId,startDate,startDate,endDate,endDate,offset],
     );
     return rows
         .map(

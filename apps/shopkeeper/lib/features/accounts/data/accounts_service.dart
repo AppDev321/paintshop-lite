@@ -79,11 +79,12 @@ class AccountsService {
         .toList();
   }
 
-  Future<List<AccountTransaction>> history(String id) async {
+  Future<List<AccountTransaction>> history(String id, {int offset = 0, String startDate = '', String endDate = ''}) async {
     final d = await setup.details();
     await _actor(d);
     final rows = await _query(
-      '''SELECT t.id,t.description,t.business_date,t.created_at,
+      '''SELECT * FROM (SELECT t.id,t.description,t.business_date,t.created_at,
+      l.id AS entry_id,
       l.debit_amount,l.credit_amount,
       coalesce(w.name,'') AS worker,
       coalesce((SELECT group_concat(a.name, ', ') FROM ledger_entries other JOIN accounts a ON a.shop_id=other.shop_id AND a.id=other.account_id WHERE other.shop_id=l.shop_id AND other.transaction_id=l.transaction_id AND other.account_id<>l.account_id AND a.account_category<>'system'),'') AS counterpart,
@@ -92,8 +93,10 @@ class AccountsService {
       FROM ledger_entries l
       JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
       LEFT JOIN workers w ON w.shop_id=t.shop_id AND w.id=t.worker_id
-      WHERE l.shop_id=? AND l.account_id=? ORDER BY t.created_at DESC,l.id DESC LIMIT 100''',
-      [d.shopId, id],
+      WHERE l.shop_id=? AND l.account_id=?) AS history
+      WHERE (?='' OR business_date>=?) AND (?='' OR business_date<=?)
+      ORDER BY created_at DESC,entry_id DESC LIMIT 30 OFFSET CAST(? AS INTEGER)''',
+      [d.shopId, id, startDate,startDate,endDate,endDate,offset.toString()],
     );
     return rows
         .map(

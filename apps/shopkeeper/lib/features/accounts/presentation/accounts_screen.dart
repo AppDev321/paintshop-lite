@@ -105,7 +105,7 @@ class _AccountsContent extends StatelessWidget {
       context,
       title: 'Transfer History',
       builder: (_) => TransferHistory(
-        load: (offset) => controller.transfers(offset: offset),
+        load: (offset, start, end) => controller.transfers(offset: offset, startDate: start, endDate: end),
       ),
     );
   }
@@ -168,13 +168,12 @@ class _AccountsContent extends StatelessWidget {
   }
 
   Future<void> _history(BuildContext context, Account account) async {
-    final history = controller.history(account.id);
     final action = await showAppBottomSheet<HistoryAction>(
       context,
       title: account.name,
       builder: (_) => AccountHistory(
         account: account,
-        history: history,
+        load: (offset, start, end) => controller.history(account.id, offset: offset, startDate: start, endDate: end),
         canManage: state.isOwner && (account.canManage || account.canRemove),
       ),
     );

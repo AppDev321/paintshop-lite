@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/app_history_dates.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/transfer_record.dart';
@@ -8,7 +9,7 @@ import '../../models/transfer_record.dart';
 class TransferHistory extends StatefulWidget {
   const TransferHistory({super.key, required this.load});
 
-  final Future<List<TransferRecord>> Function(int offset) load;
+  final Future<List<TransferRecord>> Function(int offset, String start, String end) load;
 
   @override
   State<TransferHistory> createState() => _TransferHistoryState();
@@ -16,6 +17,8 @@ class TransferHistory extends StatefulWidget {
 
 class _TransferHistoryState extends State<TransferHistory> {
   final _rows = <TransferRecord>[];
+  HistoryDates _dates = HistoryDates.period('Aaj');
+  int _generation = 0;
   bool _loading = false;
   bool _more = true;
   bool _error = false;
@@ -34,22 +37,23 @@ class _TransferHistoryState extends State<TransferHistory> {
       _loading = true;
       _error = false;
     });
+    final generation = _generation;
     try {
-      final rows = await widget.load(_rows.length);
-      if (mounted) {
+      final rows = await widget.load(_rows.length, _dates.start, _dates.end);
+      if (mounted && generation == _generation) {
         setState(() {
           _rows.addAll(rows);
           _more = rows.length == 30;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _generation) {
         setState(() {
           _error = true;
         });
       }
     } finally {
-      if (mounted) {
+      if (mounted && generation == _generation) {
         setState(() {
           _loading = false;
         });
@@ -62,6 +66,11 @@ class _TransferHistoryState extends State<TransferHistory> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      AppHistoryDates(value: _dates, onChanged: (value) {
+        setState(() { _dates = value; _generation++; _rows.clear(); _more = true; _loading = false; _error = false; });
+        _next();
+      }),
+      const SizedBox(height: AppSpacing.md),
       if (_rows.isEmpty && !_loading && !_error)
         const AppEmptyState(
           message: 'Abhi koi transfer nahi hai.',

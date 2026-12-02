@@ -160,6 +160,8 @@ class ReturnsRepository {
     String search, {
     int offset = 0,
     String? id,
+    String startDate = '',
+    String endDate = '',
   }) async {
     final d = await setup.details();
     await _actor(d);
@@ -170,6 +172,7 @@ class ReturnsRepository {
         FROM returns r LEFT JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
         WHERE r.shop_id=? AND r.status='confirmed' AND (?='' OR r.id=?)
         AND (instr(lower(coalesce(b.bill_number,'')),?)>0 OR instr(lower(coalesce(r.reason,'')),?)>0 OR instr(r.business_date,?)>0)
+        AND (?='' OR r.business_date>=?) AND (?='' OR r.business_date<=?)
         ORDER BY r.business_date DESC,r.created_at DESC,r.id DESC LIMIT 40 OFFSET CAST(? AS INTEGER)''',
       [
         d.shopId,
@@ -178,6 +181,7 @@ class ReturnsRepository {
         search.toLowerCase(),
         search.toLowerCase(),
         search,
+        startDate, startDate, endDate, endDate,
         offset.toString(),
       ],
     );
