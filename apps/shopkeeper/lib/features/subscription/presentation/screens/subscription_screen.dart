@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../activation/data/activation_provider.dart';
 import '../../data/subscription_access_provider.dart';
+import '../../data/online_renewal_service.dart';
 import '../../domain/shop_license.dart';
 
 class SubscriptionScreen extends ConsumerStatefulWidget {
@@ -15,6 +16,32 @@ class SubscriptionScreen extends ConsumerStatefulWidget {
 
 class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
   late Future<LicenseVerification> _license;
+  bool _renewing = false;
+  String? _message;
+
+  Future<void> _renew() async {
+    if (_renewing) return;
+    setState(() {
+      _renewing = true;
+      _message = null;
+    });
+    try {
+      final renewed = await ref.read(onlineRenewalProvider).refresh();
+      if (!mounted) return;
+      if (renewed) {
+        context.go('/startup');
+      }
+    } on RenewalFailure catch (error) {
+      if (mounted) setState(() => _message = error.message);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _renewing = false;
+          _license = _load();
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -27,8 +54,10 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     final access = ref.read(subscriptionAccessProvider);
     final details = await storage.read();
     if (details == null) {
-      return const LicenseVerification(LicenseStatus.invalid,
-        reason: 'Pehle device activate karein.');
+      return const LicenseVerification(
+        LicenseStatus.invalid,
+        reason: 'Pehle device activate karein.',
+      );
     }
     return access.check(shopId: details.shopId, deviceId: details.deviceId);
   }
@@ -83,8 +112,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                   children: [
                     Icon(Icons.verified_user_outlined, size: 48, color: color),
                     const SizedBox(height: 16),
-                    Text('Subscription', style: theme.textTheme.headlineSmall,
-                      textAlign: TextAlign.center),
+                    Text(
+                      'Subscription',
+                      style: theme.textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
                     const SizedBox(height: 24),
                     Card(
                       child: Padding(
@@ -92,54 +124,97 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(label, style: theme.textTheme.titleLarge?.copyWith(color: color)),
-                            if (license != null && (status == LicenseStatus.valid ||
-                                status == LicenseStatus.gracePeriod || status == LicenseStatus.expired)) ...[
+                            Text(
+                              label,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: color,
+                              ),
+                            ),
+                            if (license != null &&
+                                (status == LicenseStatus.valid ||
+                                    status == LicenseStatus.gracePeriod ||
+                                    status == LicenseStatus.expired)) ...[
                               const SizedBox(height: 16),
                               Text('Expiry: ${_date(license.expiresAt)}'),
                               const SizedBox(height: 8),
-                              Text('Baqi din: ${_remainingDays(license.expiresAt)}'),
+                              Text(
+                                'Baqi din: ${_remainingDays(license.expiresAt)}',
+                              ),
                               const SizedBox(height: 8),
-                              Text('Grace period khatam: ${_date(license.graceEndsAt)}'),
+                              Text(
+                                'Grace period khatam: ${_date(license.graceEndsAt)}',
+                              ),
                               if (status == LicenseStatus.gracePeriod) ...[
                                 const SizedBox(height: 8),
-                                Text('Grace period ke baqi din: ${_remainingDays(license.graceEndsAt)}'),
+                                Text(
+                                  'Grace period ke baqi din: ${_remainingDays(license.graceEndsAt)}',
+                                ),
                               ],
                               const SizedBox(height: 8),
-                              Text(license.connectivityMode == ConnectivityMode.offlineOnly
-                                ? 'Mode: Offline Only' : 'Mode: Online + Offline'),
+                              Text(
+                                license.connectivityMode ==
+                                        ConnectivityMode.offlineOnly
+                                    ? 'Mode: Offline Only'
+                                    : 'Mode: Online + Offline',
+                              ),
                               const SizedBox(height: 8),
                               Text('License revision: ${license.revision}'),
                             ],
                             if (status == LicenseStatus.gracePeriod) ...[
                               const SizedBox(height: 16),
-                              const Text('Subscription renew karwa lein. Grace period ke baad naye transactions band honge.'),
+                              const Text(
+                                'Subscription renew karwa lein. Grace period ke baad naye transactions band honge.',
+                              ),
                             ],
                             if (status == LicenseStatus.expired) ...[
                               const SizedBox(height: 16),
-                              const Text('Subscription expire ho gayi hai. Admin se renewal karwayein.'),
+                              const Text(
+                                'Subscription expire ho gayi hai. Admin se renewal karwayein.',
+                              ),
                             ],
-                            if (status == LicenseStatus.invalid || status == LicenseStatus.clockRollback) ...[
+                            if (status == LicenseStatus.invalid ||
+                                status == LicenseStatus.clockRollback) ...[
                               const SizedBox(height: 16),
-                              const Text('License ya device ki date aur time check karein.'),
+                              const Text(
+                                'License ya device ki date aur time check karein.',
+                              ),
                             ],
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 24),
-                    if (license?.connectivityMode != ConnectivityMode.onlineOffline ||
-                        status == LicenseStatus.invalid || status == LicenseStatus.clockRollback)
+                    if (license?.connectivityMode !=
+                            ConnectivityMode.onlineOffline ||
+                        status == LicenseStatus.invalid ||
+                        status == LicenseStatus.clockRollback)
                       FilledButton.icon(
                         onPressed: () => context.go('/license-renewal'),
                         icon: const Icon(Icons.upload_file),
                         label: const Text('Offline License Import'),
                       )
                     else
-                      const Text('Online renewal integration aglay marhalay mein add hogi.',
-                        textAlign: TextAlign.center),
+                      FilledButton.icon(
+                        onPressed: _renewing ? null : _renew,
+                        icon: const Icon(Icons.sync),
+                        label: Text(
+                          _renewing
+                              ? 'Check ho raha hai...'
+                              : 'Online License Renew Karein',
+                        ),
+                      ),
+                    if (_message != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _message!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ],
                     const SizedBox(height: 8),
-                    OutlinedButton(onPressed: _refresh, child: const Text('Dobara Check Karein')),
+                    OutlinedButton(
+                      onPressed: _refresh,
+                      child: const Text('Dobara Check Karein'),
+                    ),
                   ],
                 );
               },

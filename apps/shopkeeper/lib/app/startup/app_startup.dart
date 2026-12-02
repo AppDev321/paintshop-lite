@@ -4,6 +4,7 @@ import '../../main.dart';
 import '../../core/theme/app_theme.dart';
 import 'startup_screen.dart';
 import '../app.dart';
+import 'renewal_lifecycle.dart';
 
 class AppStartup extends StatefulWidget {
   const AppStartup({super.key});
@@ -34,7 +35,7 @@ class _AppStartupState extends State<AppStartup> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.done &&
             !snapshot.hasError) {
-          return const PaintShopApp();
+          return const RenewalLifecycle(child: PaintShopApp());
         }
 
         return MaterialApp(

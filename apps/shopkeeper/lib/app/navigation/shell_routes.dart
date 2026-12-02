@@ -5,6 +5,7 @@ import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
 import '../../features/subscription/presentation/screens/subscription_screen.dart';
+
 ShellRoute buildAppShellRoute(
   Widget Function(BuildContext, GoRouterState) homeBuilder,
 ) {
@@ -21,9 +22,7 @@ ShellRoute buildAppShellRoute(
               return const SubscriptionScreen();
             }
 
-            return ModulePlaceholder(
-              title: destination.label,
-            );
+            return ModulePlaceholder(title: destination.label);
           },
         ),
     ],

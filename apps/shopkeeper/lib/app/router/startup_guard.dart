@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/subscription/presentation/screens/subscription_screen.dart';
 import '../../features/activation/data/activation_provider.dart';
 import '../../features/activation/data/shop_setup_service.dart';
 import '../../features/activation/presentation/screens/activation_screen.dart';
@@ -126,6 +127,11 @@ class StartupGuard {
     GoRoute(
       path: renewalPath,
       builder: (context, state) => const OfflineLicenseImportScreen(),
+    ),
+
+    GoRoute(
+      path: restrictedPath,
+      builder: (context, state) => const Scaffold(body: SubscriptionScreen()),
     ),
   ];
 }
