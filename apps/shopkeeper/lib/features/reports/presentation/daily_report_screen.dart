@@ -14,6 +14,7 @@ import '../../../core/widgets/app_states.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../data/reports_repository.dart';
 import 'expense_report_screen.dart';
+import 'worker_settlement_screen.dart';
 import '../models/daily_report.dart';
 
 enum _ReportPeriod { today, yesterday, week, month, year, custom }
@@ -422,6 +423,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                   ),
                   Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
                     OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkerSettlementScreen(startDate: report.startDate, endDate: report.endDate))),
+                      icon: const Icon(LucideIcons.users),
+                      label: const Text('Worker Hisaab'),
+                    ),
+                    OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpenseReportScreen())),
                       icon: const Icon(LucideIcons.fileChartColumn),
                       label: const Text('Expense Report'),
@@ -520,7 +526,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       Text(worker.name, style: theme.textTheme.titleSmall),
                       _row('Shop ne worker ko diye', worker.incoming),
                       _row('Worker ne shop ko wapas diye', worker.outgoing),
-                      _row('Worker ke paas balance', worker.balance, strong: true),
+                      _row(worker.balance >= 0 ? 'Worker ke paas shop ki raqam' : 'Shop ne worker ko dene hain', worker.balance.abs(), strong: true),
                     ],
                     if (report.workers.isEmpty) const Text('Koi worker cash balance record nahi hai.'),
                   ]),
