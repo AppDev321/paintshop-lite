@@ -483,7 +483,71 @@ class ReportsRepository {
     });
   }
 
-    Future<List<WorkerLedgerEntry>> workerHistory(String workerId) async {
+      Future<void> recordOtherPayment({
+    required String accountId,
+    required int amount,
+    required String reason,
+  }) async {
+    final note = reason.trim();
+    if (amount <= 0 || amount > 99999999999 || note.isEmpty) {
+      throw const FormatException('Raqam aur wajah lazmi likhein.');
+    }
+    final (details, actor) = await _actor();
+    await guard.requireWrite(shopId: details.shopId);
+    await db.transaction(() async {
+      final now = DateTime.now().toUtc().toIso8601String();
+      final accounts = await _query(
+        '''SELECT a.id FROM accounts a
+           LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
+           WHERE a.shop_id=? AND a.id=? AND a.is_active=1
+             AND (a.account_category IN ('bank','wallet')
+               OR (a.account_category='cash' AND w.role='owner'))''',
+        [details.shopId, accountId],
+      );
+      if (accounts.length != 1) {
+        throw StateError('Shop ka payment account select karein.');
+      }
+      var system = await _query(
+        "SELECT id FROM accounts WHERE shop_id=? AND system_code='other_payment_expense'",
+        [details.shopId],
+      );
+      if (system.isEmpty) {
+        final id = _uuid.v4();
+        await db.customStatement(
+          '''INSERT INTO accounts
+             (id,shop_id,name,account_type,account_category,system_code,created_at,updated_at)
+             VALUES (?,?,?,'expense','system','other_payment_expense',?,?)''',
+          [id, details.shopId, 'Doosri Payment', now, now],
+        );
+        system = await _query(
+          "SELECT id FROM accounts WHERE shop_id=? AND system_code='other_payment_expense'",
+          [details.shopId],
+        );
+      }
+      final expenseAccount = system.single.read<String>('id');
+      final id = _uuid.v4();
+      final operation = _uuid.v4();
+      await db.customStatement(
+        '''INSERT INTO owner_transactions
+          (id,shop_id,worker_id,device_id,business_date,account_id,
+           transaction_type,amount,reason,created_at,updated_at)
+          VALUES (?,?,?,?,?,?,'other_payment',?,?,?,?)''',
+        [id, details.shopId, actor, details.deviceId, businessDate(now),
+         accountId, amount, note, now, now],
+      );
+      final ledger = await LedgerRepository(db).post(
+        details, actor, now, operation, id, 'other_payment',
+        note, expenseAccount, accountId, amount,
+      );
+      await OperationRecorder(db).record(
+        details, actor, now, operation, 'other_payment', id,
+        {'account_id': accountId, 'amount': amount, 'reason': note, 'ledger': ledger},
+        reason: note,
+      );
+    });
+  }
+
+  Future<List<WorkerLedgerEntry>> workerHistory(String workerId) async {
     final (details, _) = await _actor();
     final rows = await _query(
       '''SELECT t.business_date,t.description,

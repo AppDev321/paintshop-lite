@@ -140,6 +140,37 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     }
   }
 
+  Future<void> _otherPayment(DailyReport report) async {
+    if (_busy) return;
+    if (report.accounts.isEmpty) {
+      showAppMessage(context, 'Shop ka payment account available nahi.', isError: true);
+      return;
+    }
+    final input = await showAppBottomSheet<_OtherPaymentInput>(
+      context,
+      title: 'Doosri Payment',
+      heightFactor: .75,
+      builder: (_) => _OtherPaymentForm(accounts: report.accounts),
+    );
+    if (input == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(reportsRepositoryProvider).recordOtherPayment(
+        accountId: input.accountId,
+        amount: input.amount,
+        reason: input.reason,
+      );
+      if (mounted) {
+        _refresh();
+        showAppMessage(context, 'Doosri payment save ho gayi.');
+      }
+    } catch (error) {
+      if (mounted) showAppMessage(context, _error(error), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _closing(DailyReport report) async {
     if (_busy) return;
     if (report.accounts.any((a) => !a.hasOpening)) {
@@ -423,6 +454,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                   ),
                   Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
                     OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _otherPayment(report),
+                      icon: const Icon(LucideIcons.banknote),
+                      label: const Text('Doosri Payment'),
+                    ),
+                    OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkerSettlementScreen(startDate: report.startDate, endDate: report.endDate))),
                       icon: const Icon(LucideIcons.users),
                       label: const Text('Worker Hisaab'),
@@ -549,6 +585,87 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     label: Text(label),
     selected: _period == period,
     onSelected: (_) => _setPeriod(period),
+  );
+}
+
+class _OtherPaymentInput {
+  const _OtherPaymentInput(this.accountId, this.amount, this.reason);
+  final String accountId, reason;
+  final int amount;
+}
+
+class _OtherPaymentForm extends StatefulWidget {
+  const _OtherPaymentForm({required this.accounts});
+  final List<AccountDailyReport> accounts;
+
+  @override
+  State<_OtherPaymentForm> createState() => _OtherPaymentFormState();
+}
+
+class _OtherPaymentFormState extends State<_OtherPaymentForm> {
+  final _form = GlobalKey<FormState>();
+  final _amount = TextEditingController();
+  final _reason = TextEditingController();
+  late String? _account = widget.accounts.where((a) => a.category == 'cash').firstOrNull?.id
+      ?? widget.accounts.firstOrNull?.id;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Form(
+    key: _form,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSelectionField(
+          label: 'Payment kis account se hui?',
+          value: _account,
+          options: [
+            for (final account in widget.accounts)
+              AppSelectionOption(account.id, account.name),
+          ],
+          onChanged: (value) => setState(() => _account = value),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          controller: _amount,
+          label: 'Raqam',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          validator: (value) {
+            try {
+              if (Money.parse(value ?? '') > 0) return null;
+            } on FormatException {
+              return 'Sahi raqam likhein.';
+            }
+            return 'Raqam zero se zyada honi chahiye.';
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppTextField(
+          controller: _reason,
+          label: 'Payment ki wajah (lazmi)',
+          validator: (value) => (value ?? '').trim().isEmpty ? 'Wajah lazmi likhein.' : null,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AppButton(
+          label: 'Payment Save Karein',
+          icon: LucideIcons.check,
+          fullWidth: true,
+          onPressed: _account == null ? null : () {
+            if (!_form.currentState!.validate()) return;
+            Navigator.pop(context, _OtherPaymentInput(
+              _account!, Money.parse(_amount.text), _reason.text.trim(),
+            ));
+          },
+        ),
+      ],
+    ),
   );
 }
 
