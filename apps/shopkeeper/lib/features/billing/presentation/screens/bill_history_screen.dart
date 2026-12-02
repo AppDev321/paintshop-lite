@@ -1,4 +1,5 @@
 import '../../../../core/widgets/app_date_group.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -243,16 +244,20 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                                 );
                         }
                         final bill = _bills[index];
-                        return AppDateGroup(date: bill.date, previous: index == 0 ? null : _bills[index - 1].date, child: _HistoryCard(
-                          bill: bill,
-                          onTap: () async {
-                            FocusScope.of(context).unfocus();
-                            await openBillDetails(context, bill.id);
-                            if (mounted) {
-                              _reload(_query);
-                            }
-                          },
-                        ));
+                        return AppDateGroup(
+                          date: bill.date,
+                          previous: index == 0 ? null : _bills[index - 1].date,
+                          child: _HistoryCard(
+                            bill: bill,
+                            onTap: () async {
+                              FocusScope.of(context).unfocus();
+                              await openBillDetails(context, bill.id);
+                              if (mounted) {
+                                _reload(_query);
+                              }
+                            },
+                          ),
+                        );
                       },
                     ),
             ),

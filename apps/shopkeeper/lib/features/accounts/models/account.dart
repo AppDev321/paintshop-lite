@@ -30,8 +30,14 @@ class AccountTransaction {
     required this.counterpart,
     required this.reason,
     required this.runningBalance,
-    this.kind = '', this.sourceId, this.saleNumber = '', this.person = '',
-    this.expenseName = '', this.categoryName = '', this.sourceNote = '', this.sourceTotal,
+    this.kind = '',
+    this.sourceId,
+    this.saleNumber = '',
+    this.person = '',
+    this.expenseName = '',
+    this.categoryName = '',
+    this.sourceNote = '',
+    this.sourceTotal,
   });
 
   final String id;
@@ -42,11 +48,18 @@ class AccountTransaction {
   final String kind, saleNumber, person, expenseName, categoryName, sourceNote;
   final String? sourceId;
   final int? sourceTotal;
-  String get title => expenseName.isNotEmpty ? expenseName : description.replaceFirst('Bill ', 'Sale ');
+  String get title => expenseName.isNotEmpty
+      ? expenseName
+      : description.replaceFirst('Bill ', 'Sale ');
   String get typeLabel => switch (kind) {
     'bill_sale' || 'bill_payment' => 'Sale',
     'expense_payment' => 'Kharcha',
     'return_refund' || 'return_refund_payment' => 'Maal wapsi',
-    _ => kind.startsWith('painter_') ? 'Painter' : kind.startsWith('customer_') ? 'Customer' : 'Raqam',
+    _ =>
+      kind.startsWith('painter_')
+          ? 'Painter'
+          : kind.startsWith('customer_')
+          ? 'Customer'
+          : 'Raqam',
   };
 }

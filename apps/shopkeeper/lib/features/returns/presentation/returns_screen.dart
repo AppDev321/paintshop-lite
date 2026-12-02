@@ -1,4 +1,5 @@
 import '../../../core/widgets/app_date_group.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -375,145 +376,159 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                     }
                     final r = rows[i],
                         color = r.pending > 0 ? colors.error : colors.primary;
-                    return AppDateGroup(date: r.date, previous: i == 0 ? null : rows[i - 1].date, child: Card(
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(LucideIcons.undo2, color: colors.primary),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    r.number.isEmpty
-                                        ? 'Bina sale wapsi'
-                                        : r.number,
-                                    style: theme.textTheme.titleMedium,
+                    return AppDateGroup(
+                      date: r.date,
+                      previous: i == 0 ? null : rows[i - 1].date,
+                      child: Card(
+                        margin: EdgeInsets.zero,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.undo2,
+                                    color: colors.primary,
                                   ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.sm,
-                                    vertical: AppSpacing.xs,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: color.withValues(alpha: .12),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    r.pending > 0 ? 'Pending' : 'Clear',
-                                    style: TextStyle(color: color),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Row(
-                              children: [
-                                Icon(
-                                  LucideIcons.calendarDays,
-                                  size: 15,
-                                  color: colors.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: AppSpacing.xs),
-                                Expanded(
-                                  child: Text(
-                                    MaterialLocalizations.of(
-                                      context,
-                                    ).formatMediumDate(DateTime.parse(r.date)),
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (r.reason.isNotEmpty)
-                              Text(r.reason, style: theme.textTheme.bodySmall),
-                            const Divider(height: 24),
-                            AppAmountRow(
-                              label: 'Kul wapsi',
-                              amount: r.total,
-                              strong: true,
-                            ),
-                            if (r.offset > 0)
-                              AppAmountRow(
-                                label: 'Udhaar adjust',
-                                amount: r.offset,
-                              ),
-                            AppAmountRow(
-                              label: 'Refund paid',
-                              amount: r.refund,
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                                vertical: AppSpacing.xs,
-                              ),
-                              decoration: BoxDecoration(
-                                color: r.pending > 0
-                                    ? colors.errorContainer
-                                    : colors.primaryContainer,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: AppAmountRow(
-                                label: 'Baqi refund',
-                                amount: r.pending,
-                                strong: true,
-                                color: color,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            const Divider(height: 16),
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: AppSpacing.sm,
-                              runSpacing: AppSpacing.xs,
-                              children: [
-                                if (r.billId != null)
-                                  TextButton.icon(
-                                    onPressed: () async {
-                                      await openBillDetails(context, r.billId!);
-                                      if (mounted) {
-                                        _reload();
-                                      }
-                                    },
-                                    icon: const Icon(
-                                      LucideIcons.receiptText,
-                                      size: 18,
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      r.number.isEmpty
+                                          ? 'Bina sale wapsi'
+                                          : r.number,
+                                      style: theme.textTheme.titleMedium,
                                     ),
-                                    label: const Text('Original Sale'),
                                   ),
-                                TextButton.icon(
-                                  onPressed: _busy ? null : () => _print(r),
-                                  icon: const Icon(
-                                    LucideIcons.printer,
-                                    size: 18,
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm,
+                                      vertical: AppSpacing.xs,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: color.withValues(alpha: .12),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      r.pending > 0 ? 'Pending' : 'Clear',
+                                      style: TextStyle(color: color),
+                                    ),
                                   ),
-                                  label: const Text('Print Receipt'),
-                                ),
-                              ],
-                            ),
-                            if (r.pending > 0) ...[
-                              AppButton(
-                                label: 'Refund Payment',
-                                icon: LucideIcons.wallet,
-                                onPressed: _busy ? null : () => _refund(r),
+                                ],
                               ),
                               const SizedBox(height: AppSpacing.sm),
-                              AppButton(
-                                label: 'Exchange Adjust',
-                                style: AppButtonStyle.secondary,
-                                onPressed: _busy ? null : () => _exchange(r),
+                              Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.calendarDays,
+                                    size: 15,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Expanded(
+                                    child: Text(
+                                      MaterialLocalizations.of(context)
+                                          .formatMediumDate(
+                                            DateTime.parse(r.date),
+                                          ),
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ],
                               ),
+                              if (r.reason.isNotEmpty)
+                                Text(
+                                  r.reason,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              const Divider(height: 24),
+                              AppAmountRow(
+                                label: 'Kul wapsi',
+                                amount: r.total,
+                                strong: true,
+                              ),
+                              if (r.offset > 0)
+                                AppAmountRow(
+                                  label: 'Udhaar adjust',
+                                  amount: r.offset,
+                                ),
+                              AppAmountRow(
+                                label: 'Refund paid',
+                                amount: r.refund,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.xs,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: r.pending > 0
+                                      ? colors.errorContainer
+                                      : colors.primaryContainer,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: AppAmountRow(
+                                  label: 'Baqi refund',
+                                  amount: r.pending,
+                                  strong: true,
+                                  color: color,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              const Divider(height: 16),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: AppSpacing.sm,
+                                runSpacing: AppSpacing.xs,
+                                children: [
+                                  if (r.billId != null)
+                                    TextButton.icon(
+                                      onPressed: () async {
+                                        await openBillDetails(
+                                          context,
+                                          r.billId!,
+                                        );
+                                        if (mounted) {
+                                          _reload();
+                                        }
+                                      },
+                                      icon: const Icon(
+                                        LucideIcons.receiptText,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Original Sale'),
+                                    ),
+                                  TextButton.icon(
+                                    onPressed: _busy ? null : () => _print(r),
+                                    icon: const Icon(
+                                      LucideIcons.printer,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Print Receipt'),
+                                  ),
+                                ],
+                              ),
+                              if (r.pending > 0) ...[
+                                AppButton(
+                                  label: 'Refund Payment',
+                                  icon: LucideIcons.wallet,
+                                  onPressed: _busy ? null : () => _refund(r),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                AppButton(
+                                  label: 'Exchange Adjust',
+                                  style: AppButtonStyle.secondary,
+                                  onPressed: _busy ? null : () => _exchange(r),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ));
+                    );
                   },
                 );
               },

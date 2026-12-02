@@ -1,4 +1,5 @@
 import '../../../core/widgets/app_date_group.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -262,125 +263,132 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         : e.paid > 0
                         ? const Color(0xFF92400E)
                         : colors.error;
-                    return AppDateGroup(date: e.date, previous: i == 0 ? null : rows[i - 1].date, child: Card(
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(LucideIcons.wallet, color: colors.primary),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    e.name,
-                                    style: theme.textTheme.titleMedium,
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.sm,
-                                    vertical: AppSpacing.xs,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: color.withValues(alpha: .10),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    status,
-                                    style: TextStyle(color: color),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Text(
-                              e.category.isEmpty
-                                  ? e.date
-                                  : '${e.date} · ${e.category}',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                            const Divider(height: 24),
-                            AppAmountRow(
-                              label: 'Kul kharcha',
-                              amount: e.amount,
-                              strong: true,
-                            ),
-                            if (!e.cancelled) ...[
-                              AppAmountRow(label: 'Paid', amount: e.paid),
-                              const SizedBox(height: AppSpacing.sm),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: AppSpacing.xs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: e.due > 0
-                                      ? colors.errorContainer
-                                      : colors.primaryContainer,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: AppAmountRow(
-                                  label: 'Baqi kharcha',
-                                  amount: e.due,
-                                  strong: true,
-                                  color: e.due > 0
-                                      ? colors.error
-                                      : colors.primary,
-                                ),
-                              ),
-                            ],
-                            if (e.notes.isNotEmpty)
-                              Text(e.notes, style: theme.textTheme.bodySmall),
-                            if (!e.cancelled)
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton.icon(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _form(e, true),
-                                  icon: const Icon(
-                                    LucideIcons.pencil,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Edit'),
-                                ),
-                              ),
-                            if (!e.cancelled && e.due > 0) ...[
-                              const SizedBox(height: AppSpacing.md),
-                              Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                spacing: AppSpacing.md,
+                    return AppDateGroup(
+                      date: e.date,
+                      previous: i == 0 ? null : rows[i - 1].date,
+                      child: Card(
+                        margin: EdgeInsets.zero,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
                                 children: [
-                                  if (e.paid == 0)
-                                    TextButton.icon(
-                                      onPressed: _busy
-                                          ? null
-                                          : () => _cancel(e),
-                                      icon: Icon(
-                                        LucideIcons.x,
-                                        color: colors.error,
-                                      ),
-                                      label: Text(
-                                        'Cancel',
-                                        style: TextStyle(color: colors.error),
-                                      ),
+                                  Icon(
+                                    LucideIcons.wallet,
+                                    color: colors.primary,
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      e.name,
+                                      style: theme.textTheme.titleMedium,
                                     ),
-                                  FilledButton.icon(
-                                    onPressed: _busy ? null : () => _form(e),
-                                    icon: const Icon(LucideIcons.wallet),
-                                    label: const Text('Payment'),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm,
+                                      vertical: AppSpacing.xs,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: color.withValues(alpha: .10),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      status,
+                                      style: TextStyle(color: color),
+                                    ),
                                   ),
                                 ],
                               ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                e.category.isEmpty
+                                    ? e.date
+                                    : '${e.date} · ${e.category}',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              const Divider(height: 24),
+                              AppAmountRow(
+                                label: 'Kul kharcha',
+                                amount: e.amount,
+                                strong: true,
+                              ),
+                              if (!e.cancelled) ...[
+                                AppAmountRow(label: 'Paid', amount: e.paid),
+                                const SizedBox(height: AppSpacing.sm),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.xs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: e.due > 0
+                                        ? colors.errorContainer
+                                        : colors.primaryContainer,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: AppAmountRow(
+                                    label: 'Baqi kharcha',
+                                    amount: e.due,
+                                    strong: true,
+                                    color: e.due > 0
+                                        ? colors.error
+                                        : colors.primary,
+                                  ),
+                                ),
+                              ],
+                              if (e.notes.isNotEmpty)
+                                Text(e.notes, style: theme.textTheme.bodySmall),
+                              if (!e.cancelled)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _form(e, true),
+                                    icon: const Icon(
+                                      LucideIcons.pencil,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Edit'),
+                                  ),
+                                ),
+                              if (!e.cancelled && e.due > 0) ...[
+                                const SizedBox(height: AppSpacing.md),
+                                Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  spacing: AppSpacing.md,
+                                  children: [
+                                    if (e.paid == 0)
+                                      TextButton.icon(
+                                        onPressed: _busy
+                                            ? null
+                                            : () => _cancel(e),
+                                        icon: Icon(
+                                          LucideIcons.x,
+                                          color: colors.error,
+                                        ),
+                                        label: Text(
+                                          'Cancel',
+                                          style: TextStyle(color: colors.error),
+                                        ),
+                                      ),
+                                    FilledButton.icon(
+                                      onPressed: _busy ? null : () => _form(e),
+                                      icon: const Icon(LucideIcons.wallet),
+                                      label: const Text('Payment'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ));
+                    );
                   },
                 );
               },
