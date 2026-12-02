@@ -48,6 +48,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       _PaymentField(p.accountId, Money.format(p.amount)),
   ];
   bool _editedAmount = false;
+  String? _validationError;
   late final _commissions = <PainterCommissionInput>[
     ...?widget.initial?.commissions,
   ];
@@ -66,7 +67,16 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       ),
     );
     if (result != null && mounted) {
-      setState(() => _commissions.add(result));
+      final duplicate = _commissions.any((p) =>
+        (result.painterId != null && p.painterId == result.painterId) ||
+        (p.phone.trim().isNotEmpty && p.phone.trim() == result.phone.trim()) ||
+        (p.phone.trim().isEmpty && result.phone.trim().isEmpty &&
+          p.name.trim().toLowerCase() == result.name.trim().toLowerCase()));
+      if (duplicate) {
+        setState(() => _validationError = 'Yeh painter pehle se add hai.');
+      } else {
+        setState(() { _commissions.add(result); _validationError = null; });
+      }
     }
   }
 
@@ -165,19 +175,15 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
   }
 
   void _submit() {
-    if (!_form.currentState!.validate()) {
-      return;
-    }
-    if (_received == null || _received! > _total) {
-      showAppMessage(
-        context,
-        'Wasool raqam bill total se zyada nahi ho sakti.',
-        isError: true,
-      );
+    final valid = _form.currentState!.validate();
+    if (!valid || _received == null || _received! > _total || _total <= 0) {
+      setState(() => _validationError = _received != null && _received! > _total
+          ? 'Bill Rs. ${Money.format(_total)} ka hai. Rs. ${Money.format(_received! - _total)} extra hain. Purana udhaar filhal is bill mein wasool nahi ho sakta.'
+          : 'Payment, discount aur customer ki maloomat check karein.');
       return;
     }
     if ((_money(_paid.text) ?? 0) > 0 && _account == null) {
-      showAppMessage(context, 'Payment account select karein.', isError: true);
+      setState(() => _validationError = 'Payment account select karein.');
       return;
     }
     Navigator.pop(
@@ -232,7 +238,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             label: 'Wasool raqam',
             controller: _paid,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() => _editedAmount = true),
+            onChanged: (_) => setState(() { _editedAmount = true; _validationError = null; }),
             validator: (v) {
               final amount = _money(v ?? '');
               return amount == null ||
@@ -284,7 +290,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) => setState(() => _validationError = null),
                       validator: (value) {
                         final amount = _money(value ?? '');
                         return amount == null || amount <= 0 || amount > _total
@@ -427,6 +433,20 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                 label: const Text('Painter Commission'),
               ),
             ),
+          if (_validationError != null || (_received != null && _received! > _total)) ...[
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(color: colors.errorContainer, borderRadius: BorderRadius.circular(12)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(LucideIcons.circleAlert, color: colors.onErrorContainer, size: 20),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(_received != null && _received! > _total
+                  ? 'Rs. ${Money.format(_received! - _total)} extra received. Wasool raqam bill total se zyada hai.'
+                  : _validationError!, style: TextStyle(color: colors.onErrorContainer))),
+              ]),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           AppButton(
             label: 'Bill Save Karein',
