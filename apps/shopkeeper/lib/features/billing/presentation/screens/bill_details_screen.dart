@@ -8,6 +8,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../data/billing_repository.dart';
 import '../../models/bill.dart';
+import '../widgets/bill_status_chip.dart';
 
 final billReceiptProvider = FutureProvider.autoDispose
     .family<BillReceipt, String>(
@@ -74,6 +75,23 @@ class _ReceiptContent extends StatelessWidget {
     );
   }
 
+  Widget _highlight(BuildContext context, String label, int amount, {required bool warning}) {
+    final color = warning ? const Color(0xFF92400E) : const Color(0xFFB91C1C);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: warning ? const Color(0xFFFFF4E5) : const Color(0xFFFDECEC),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(children: [
+        Expanded(child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600))),
+        Text('Rs. ${Money.format(amount)}', style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          color: color, fontWeight: FontWeight.w700,
+        )),
+      ]),
+    );
+  }
+
   Widget _card(List<Widget> children) => Card(
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -89,7 +107,7 @@ class _ReceiptContent extends StatelessWidget {
     final text = StringBuffer()
       ..writeln(bill.shop)
       ..writeln('Bill: ${s.number}')
-      ..writeln(s.date);
+      ..writeln(billDateTime(s));
     if (s.customer.isNotEmpty) {
       text.writeln('Customer: ${s.customer}');
     }
@@ -120,11 +138,6 @@ class _ReceiptContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = bill.summary;
-    final status = s.due == 0
-        ? 'Paid'
-        : s.paid == 0
-        ? 'Udhaar'
-        : 'Partial';
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
@@ -134,18 +147,11 @@ class _ReceiptContent extends StatelessWidget {
               Expanded(
                 child: Text(s.number, style: theme.textTheme.titleLarge),
               ),
-              Text(
-                status,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: s.due > 0
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.primary,
-                ),
-              ),
+              BillStatusChip(bill: s),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(s.date, style: theme.textTheme.bodySmall),
+          Text(billDateTime(s), style: theme.textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
           Text(
             s.customer.isEmpty ? 'Cash customer' : s.customer,
@@ -153,6 +159,10 @@ class _ReceiptContent extends StatelessWidget {
           ),
           if (bill.phone.isNotEmpty) Text(bill.phone),
           Text('Worker: ${bill.worker}', style: theme.textTheme.bodySmall),
+          if (s.due > 0) ...[
+            const SizedBox(height: AppSpacing.md),
+            _highlight(context, 'Baqi udhaar', s.due, warning: false),
+          ],
         ]),
         const SizedBox(height: AppSpacing.md),
         _card([
@@ -189,7 +199,7 @@ class _ReceiptContent extends StatelessWidget {
           const Divider(),
           const SizedBox(height: AppSpacing.sm),
           _amount(context, 'Subtotal', bill.subtotal),
-          if (bill.discount > 0) _amount(context, 'Discount', bill.discount),
+          if (bill.discount > 0) _highlight(context, 'Discount', bill.discount, warning: true),
           _amount(context, 'Kul raqam', s.total, strong: true),
         ]),
         const SizedBox(height: AppSpacing.md),
@@ -206,7 +216,10 @@ class _ReceiptContent extends StatelessWidget {
             ),
           const Divider(),
           _amount(context, 'Wasool', s.paid),
-          _amount(context, 'Baqi udhaar', s.due, strong: true),
+          if (s.due > 0)
+            _highlight(context, 'Baqi udhaar', s.due, warning: false)
+          else
+            _amount(context, 'Baqi udhaar', 0),
         ]),
         const SizedBox(height: AppSpacing.lg),
         AppButton(

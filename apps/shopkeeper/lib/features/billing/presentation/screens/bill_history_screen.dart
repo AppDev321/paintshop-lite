@@ -1,0 +1,206 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/app_widgets.dart';
+import '../../data/billing_repository.dart';
+import '../../models/bill.dart';
+import '../widgets/bill_status_chip.dart';
+import 'bill_details_screen.dart';
+
+class BillHistoryScreen extends ConsumerStatefulWidget {
+  const BillHistoryScreen({super.key});
+
+  @override
+  ConsumerState<BillHistoryScreen> createState() => _BillHistoryScreenState();
+}
+
+class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
+  final _scroll = ScrollController();
+  final _search = TextEditingController();
+  Timer? _debounce;
+  final _bills = <BillSummary>[];
+  String _query = '';
+  int _generation = 0;
+  bool _loading = true;
+  bool _more = true;
+  bool _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+    _reload('');
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _scroll.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scroll.position.extentAfter < 200 && !_loading && _more && !_error) {
+      _load();
+    }
+  }
+
+  void _reload(String query) {
+    _generation++;
+    setState(() {
+      _query = query;
+      _bills.clear();
+      _more = true;
+      _loading = false;
+      _error = false;
+    });
+    _load();
+  }
+
+  void _changed(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) {
+        _reload(value.trim());
+      }
+    });
+  }
+
+  Future<void> _load() async {
+    if (_loading || !_more) {
+      return;
+    }
+    final generation = _generation;
+    setState(() { _loading = true; _error = false; });
+    try {
+      final rows = await ref.read(billingRepositoryProvider).recent(
+        search: _query, offset: _bills.length,
+      );
+      if (!mounted || generation != _generation) {
+        return;
+      }
+      setState(() {
+        _bills.addAll(rows);
+        _more = rows.length == 30;
+      });
+    } catch (_) {
+      if (mounted && generation == _generation) {
+        setState(() => _error = true);
+      }
+    } finally {
+      if (mounted && generation == _generation) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Purane Bills')),
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          children: [
+            AppTextField(
+              label: 'Bill no., naam ya mobile',
+              controller: _search,
+              prefixIcon: LucideIcons.search,
+              onChanged: _changed,
+              suffix: IconButton(
+                tooltip: 'Search clear karein',
+                icon: const Icon(LucideIcons.x),
+                onPressed: () {
+                  _debounce?.cancel();
+                  _search.clear();
+                  _reload('');
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Expanded(
+              child: _bills.isEmpty && _loading
+                  ? const AppLoading()
+                  : _bills.isEmpty && _error
+                      ? AppErrorState(message: 'Bills load nahi huay.', onRetry: _load)
+                      : _bills.isEmpty
+                          ? const AppEmptyState(message: 'Koi bill nahi mila.')
+                          : ListView.separated(
+                              controller: _scroll,
+                              itemCount: _bills.length + (_more ? 1 : 0),
+                              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+                              itemBuilder: (context, index) {
+                                if (index == _bills.length) {
+                                  return _loading
+                                      ? const Center(child: CircularProgressIndicator())
+                                      : TextButton(
+                                          onPressed: _load,
+                                          child: Text(_error ? 'Dobara koshish karein' : 'Aur bills'),
+                                        );
+                                }
+                                final bill = _bills[index];
+                                return _HistoryCard(
+                                  bill: bill,
+                                  onTap: () => openBillDetails(context, bill.id),
+                                );
+                              },
+                            ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({required this.bill, required this.onTap});
+  final BillSummary bill;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(child: Text(bill.number, style: theme.textTheme.titleSmall)),
+                BillStatusChip(bill: bill),
+              ]),
+              const SizedBox(height: AppSpacing.xs),
+              Text(billDateTime(bill), style: theme.textTheme.bodySmall),
+              const SizedBox(height: AppSpacing.md),
+              Row(children: [
+                Expanded(child: Text(bill.customer.isEmpty ? 'Cash customer' : bill.customer,
+                  style: theme.textTheme.titleMedium)),
+                Text('Rs. ${Money.format(bill.total)}', style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                )),
+                const SizedBox(width: AppSpacing.xs),
+                const Icon(LucideIcons.chevronRight, size: 18),
+              ]),
+              if (bill.due > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text('Baqi udhaar: Rs. ${Money.format(bill.due)}',
+                  style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.error)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

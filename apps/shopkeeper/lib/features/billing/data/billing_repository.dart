@@ -506,22 +506,29 @@ class BillingRepository {
         customer: input.customerName.trim(),
         total: total,
         paid: input.paid,
+        confirmedAt: DateTime.parse(now),
       );
     });
   }
 
-  Future<List<BillSummary>> recent() async {
+  Future<List<BillSummary>> recent({String search = '', int offset = 0}) async {
     final d = await _setup.details();
     await _actor(d);
+    final term = search.trim().toLowerCase();
     final rows = await _query(
-      '''SELECT b.id,b.bill_number,b.business_date,b.customer_name,
+      '''SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.confirmed_at,b.created_at,
          coalesce((SELECT sum(p.total_amount) FROM bill_purchases p
            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id),0) AS total,
          coalesce((SELECT sum(p.amount) FROM bill_payments p
            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid
          FROM bills b WHERE b.shop_id=? AND b.status='confirmed'
-         ORDER BY b.created_at DESC,b.id DESC LIMIT 50''',
-      [d.shopId],
+         AND (? = '' OR instr(lower(b.bill_number), ?) > 0
+           OR instr(lower(coalesce(b.customer_name,'')), ?) > 0
+           OR instr(coalesce(b.customer_phone,''), ?) > 0
+           OR instr(b.business_date, ?) > 0)
+         ORDER BY coalesce(b.confirmed_at,b.created_at) DESC,b.id DESC
+         LIMIT 30 OFFSET CAST(? AS INTEGER)''',
+      [d.shopId, term, term, term, term, term, offset.toString()],
     );
     return rows
         .map(
@@ -532,6 +539,7 @@ class BillingRepository {
             customer: r.readNullable<String>('customer_name') ?? '',
             total: r.read<int>('total'),
             paid: r.read<int>('paid'),
+            confirmedAt: DateTime.tryParse(r.readNullable<String>('confirmed_at') ?? r.read<String>('created_at')),
           ),
         )
         .toList();
@@ -584,6 +592,7 @@ class BillingRepository {
           customer: bill.readNullable<String>('customer_name') ?? '',
           total: purchases.single.read<int>('total'),
           paid: paid,
+          confirmedAt: DateTime.tryParse(bill.readNullable<String>('confirmed_at') ?? bill.read<String>('created_at')),
         ),
         shop: bill.read<String>('shop_name'),
         worker: bill.read<String>('worker_name'),

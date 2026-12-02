@@ -10,6 +10,8 @@ import '../../controllers/billing_controller.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_line_form.dart';
 import 'bill_details_screen.dart';
+import 'bill_history_screen.dart';
+import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_payment_form.dart';
 import '../widgets/bill_product_picker.dart';
 import '../widgets/held_bill_card.dart';
@@ -233,40 +235,8 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   }
 
   Future<void> _history() async {
-    final bills = ref.read(recentBillsProvider.future);
-    await showAppBottomSheet<void>(
-      context,
-      title: 'Purane Bills',
-      builder: (_) => FutureBuilder<List<BillSummary>>(
-        future: bills,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const AppErrorState(message: 'Bills load nahi huay.');
-          }
-          if (!snapshot.hasData) {
-            return const AppLoading();
-          }
-          if (snapshot.data!.isEmpty) {
-            return const AppEmptyState(message: 'Abhi koi bill nahi hai.');
-          }
-          return Column(
-            children: [
-              for (final bill in snapshot.data!)
-                ListTile(
-                  title: Text(bill.number),
-                  subtitle: Text(
-                    [
-                      bill.date,
-                      bill.customer,
-                    ].where((v) => v.isNotEmpty).join(' · '),
-                  ),
-                  trailing: Text('Rs. ${Money.format(bill.total)}'),
-                  onTap: () => openBillDetails(context, bill.id),
-                ),
-            ],
-          );
-        },
-      ),
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(builder: (_) => const BillHistoryScreen()),
     );
   }
 
@@ -472,7 +442,7 @@ class _BillSummaryView extends StatelessWidget {
           style: theme.textTheme.titleLarge,
         ),
         Text(
-          bill.date,
+          billDateTime(bill),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall,
         ),
