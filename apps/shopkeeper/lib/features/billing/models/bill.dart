@@ -125,3 +125,19 @@ class HeldBill {
   final int total;
   final List<BillLine> lines;
 }
+
+class HeldBillSummary {
+  const HeldBillSummary({
+    required this.id,
+    required this.updatedAt,
+    required this.total,
+    required this.itemCount,
+    required this.firstItem,
+  });
+
+  final String id;
+  final DateTime updatedAt;
+  final int total;
+  final int itemCount;
+  final String firstItem;
+}

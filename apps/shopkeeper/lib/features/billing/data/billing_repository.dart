@@ -759,29 +759,31 @@ class BillingRepository {
     });
   }
 
-  Future<List<BillSummary>> heldBills() async {
+  Future<List<HeldBillSummary>> heldBills() async {
     final d = await _setup.details();
     await _actor(d);
     final rows = await _query(
-      '''SELECT b.id,b.business_date,
+      '''SELECT b.id,b.updated_at,
          coalesce((SELECT sum(p.total_amount) FROM bill_purchases p
-           WHERE p.shop_id=b.shop_id AND p.bill_id=b.id),0) AS total
+           WHERE p.shop_id=b.shop_id AND p.bill_id=b.id),0) AS total,
+         (SELECT count(*) FROM bill_items i JOIN bill_purchases p
+           ON p.shop_id=i.shop_id AND p.id=i.purchase_id
+           WHERE p.shop_id=b.shop_id AND p.bill_id=b.id) AS item_count,
+         coalesce((SELECT i.product_name FROM bill_items i JOIN bill_purchases p
+           ON p.shop_id=i.shop_id AND p.id=i.purchase_id
+           WHERE p.shop_id=b.shop_id AND p.bill_id=b.id
+           ORDER BY p.created_at,p.id,i.sort_order,i.id LIMIT 1),'') AS first_item
          FROM bills b WHERE b.shop_id=? AND b.status='held'
          ORDER BY b.updated_at DESC,b.id DESC LIMIT 100''',
       [d.shopId],
     );
-    return rows
-        .map(
-          (r) => BillSummary(
-            id: r.read<String>('id'),
-            number: 'Hold Bill',
-            date: r.read<String>('business_date'),
-            customer: '',
-            total: r.read<int>('total'),
-            paid: 0,
-          ),
-        )
-        .toList();
+    return rows.map((r) => HeldBillSummary(
+      id: r.read<String>('id'),
+      updatedAt: DateTime.parse(r.read<String>('updated_at')),
+      total: r.read<int>('total'),
+      itemCount: r.read<int>('item_count'),
+      firstItem: r.read<String>('first_item'),
+    )).toList();
   }
 
   Future<HeldBill> loadHeld(String id) async {

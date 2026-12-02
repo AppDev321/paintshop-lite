@@ -37,7 +37,7 @@ class BillingController extends Notifier<List<BillLine>> {
     }
   }
 
-  Future<List<BillSummary>> heldBills() =>
+  Future<List<HeldBillSummary>> heldBills() =>
       ref.read(billingRepositoryProvider).heldBills();
 
   Future<void> deleteHeld(String id) =>
