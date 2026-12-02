@@ -668,7 +668,8 @@ class BillingRepository {
             creditCustomerId: customer,
           ),
         );
-        final allocations = await KhataAllocations(_db).customer(d.shopId,customer!,recoveryId,payment.amount,now);
+        final allocations = await KhataAllocations(_db)
+            .customer(d.shopId, customer!, recoveryId, payment.amount, now);
         recoveryRecords.add({
           'allocations': allocations,
           'id': recoveryId,

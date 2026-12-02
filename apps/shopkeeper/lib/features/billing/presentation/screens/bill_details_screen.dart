@@ -36,24 +36,54 @@ class BillDetailsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final receipt = ref.watch(billReceiptProvider(billId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Bill Details'), actions: [
-        if(receipt.asData != null)
-          IconButton(tooltip:'Bill correction',icon:const Icon(LucideIcons.pencil),onPressed:()async{
-            final bill=receipt.asData!.value;
-            final input=await showAppBottomSheet<BillCorrection>(context,title:'Bill Correction',
-              builder:(_)=>BillCorrectionForm(bill:bill));
-            if(input==null||!context.mounted){return;}
-            try{
-              await runAppProgress<bool>(context,message:'Bill update ho raha hai...',action:()async{
-                await ref.read(billingRepositoryProvider).correctBill(billId,input);
-                return true;
-              });
-              if(context.mounted){ref.invalidate(billReceiptProvider(billId));}
-            }catch(error){
-              if(context.mounted){showAppMessage(context,error is StateError?error.message.toString():error is FormatException?error.message:'Bill update nahi hua.',isError:true);}
-            }
-          }),
-      ]),
+      appBar: AppBar(
+        title: const Text('Bill Details'),
+        actions: [
+          if (receipt.asData != null)
+            IconButton(
+              tooltip: 'Bill correction',
+              icon: const Icon(LucideIcons.pencil),
+              onPressed: () async {
+                final bill = receipt.asData!.value;
+                final input = await showAppBottomSheet<BillCorrection>(
+                  context,
+                  title: 'Bill Correction',
+                  builder: (_) => BillCorrectionForm(bill: bill),
+                );
+                if (input == null || !context.mounted) {
+                  return;
+                }
+                try {
+                  await runAppProgress<bool>(
+                    context,
+                    message: 'Bill update ho raha hai...',
+                    action: () async {
+                      await ref
+                          .read(billingRepositoryProvider)
+                          .correctBill(billId, input);
+                      return true;
+                    },
+                  );
+                  if (context.mounted) {
+                    ref.invalidate(billReceiptProvider(billId));
+                  }
+                } catch (error) {
+                  if (context.mounted) {
+                    showAppMessage(
+                      context,
+                      error is StateError
+                          ? error.message.toString()
+                          : error is FormatException
+                          ? error.message
+                          : 'Bill update nahi hua.',
+                      isError: true,
+                    );
+                  }
+                }
+              },
+            ),
+        ],
+      ),
       body: SafeArea(
         child: receipt.when(
           loading: () => const AppLoading(),
