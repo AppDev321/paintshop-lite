@@ -153,10 +153,10 @@ class ReportsRepository {
              SELECT sum(a.amount) FROM return_commission_adjustments a
              JOIN painter_commissions pc ON pc.shop_id = a.shop_id
                AND pc.id = a.commission_id
-             JOIN bill_painters pb ON pb.shop_id = pc.shop_id
-               AND pb.id = pc.bill_painter_id
-             WHERE a.shop_id = p.shop_id AND pb.painter_id = p.id
-               AND a.created_at <= ?
+             WHERE a.shop_id = p.shop_id AND pc.bill_painter_id IN (
+               SELECT bill_painter_id FROM painter_commissions
+               WHERE shop_id=p.shop_id AND business_date BETWEEN ? AND ?
+             ) AND a.created_at <= ?
            ), 0) AS commission,
            coalesce((SELECT sum(pp.amount) FROM painter_payments pp
              WHERE pp.shop_id = p.shop_id AND pp.painter_id = p.id
@@ -167,12 +167,21 @@ class ReportsRepository {
                AND pp.payment_type = 'recovery' AND pp.status = 'confirmed'
                AND pp.business_date BETWEEN ? AND ?), 0) AS recovery
          FROM painters p
-         JOIN bill_painters bp ON bp.shop_id = p.shop_id AND bp.painter_id = p.id
-         JOIN painter_commissions c ON c.shop_id = bp.shop_id
+         LEFT JOIN bill_painters bp ON bp.shop_id = p.shop_id AND bp.painter_id = p.id
+         LEFT JOIN painter_commissions c ON c.shop_id = bp.shop_id
            AND c.bill_painter_id = bp.id AND c.status = 'confirmed'
-         WHERE p.shop_id = ? AND c.business_date BETWEEN ? AND ?
+           AND c.business_date BETWEEN ? AND ?
+         WHERE p.shop_id = ? AND (
+           c.id IS NOT NULL OR EXISTS (
+             SELECT 1 FROM painter_payments pp
+             WHERE pp.shop_id=p.shop_id AND pp.painter_id=p.id
+               AND pp.status='confirmed' AND pp.business_date BETWEEN ? AND ?
+           )
+         )
          GROUP BY p.id ORDER BY commission DESC, p.name COLLATE NOCASE''',
-      [DateTime.parse(endDate).add(const Duration(days: 1)).toUtc().toIso8601String(), startDate, endDate,
+      [startDate, endDate,
+       DateTime.parse(endDate).add(const Duration(days: 1)).toUtc().toIso8601String(),
+       startDate, endDate, startDate, endDate,
        startDate, endDate, shopId, startDate, endDate],
     );
 
