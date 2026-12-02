@@ -62,7 +62,7 @@ class ReportsRepository {
          JOIN bill_purchases p
            ON p.shop_id = b.shop_id AND p.bill_id = b.id
          WHERE b.shop_id = ? AND b.status = 'confirmed'
-           AND b.business_date BETWEEN ? AND ?''',
+           AND p.business_date BETWEEN ? AND ?''',
       dates,
     )).single;
 
@@ -78,7 +78,7 @@ class ReportsRepository {
       '''SELECT
            coalesce(sum(CASE WHEN payment_type = 'recovery' THEN amount ELSE 0 END), 0) AS recovery,
            coalesce(sum(CASE WHEN payment_type = 'advance' THEN amount ELSE 0 END), 0) AS advance,
-           coalesce(sum(CASE WHEN payment_type IN ('advance_refund','return_refund') THEN amount ELSE 0 END), 0) AS refund
+           coalesce(sum(CASE WHEN payment_type = 'advance_refund' THEN amount ELSE 0 END), 0) AS refund
          FROM customer_payments
          WHERE shop_id = ? AND status = 'confirmed'
            AND business_date BETWEEN ? AND ?''',
@@ -115,9 +115,10 @@ class ReportsRepository {
          FROM expense_payments p
          JOIN expenses e ON e.shop_id = p.shop_id AND e.id = p.expense_id
          WHERE p.shop_id = ? AND p.status = 'confirmed'
-           AND p.business_date BETWEEN ? AND ?
+           AND p.business_date <= ?
+           AND e.business_date BETWEEN ? AND ?
            AND e.status = 'confirmed' ''',
-      dates,
+      [shopId, endDate, startDate, endDate],
     );
 
     final painterCommission = await _sum(

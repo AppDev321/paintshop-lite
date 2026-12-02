@@ -2,9 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/finance/ledger_repository.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_amount_row.dart';
 import '../../../core/widgets/app_states.dart';
 import '../data/reports_repository.dart';
@@ -44,18 +42,23 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         case _ReportPeriod.today:
           _start = today;
           _end = today;
+          break;
         case _ReportPeriod.yesterday:
           _start = today.subtract(const Duration(days: 1));
           _end = _start;
+          break;
         case _ReportPeriod.week:
           _start = today.subtract(Duration(days: today.weekday - 1));
           _end = today;
+          break;
         case _ReportPeriod.month:
           _start = DateTime(today.year, today.month);
           _end = today;
+          break;
         case _ReportPeriod.year:
           _start = DateTime(today.year);
           _end = today;
+          break;
         case _ReportPeriod.custom:
           break;
       }
@@ -82,8 +85,10 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   }
 
   String get _rangeLabel {
-    if (_start == _end) return _start.toIso8601String().substring(0, 10);
-    return '${_start.toIso8601String().substring(0, 10)} se ${_end.toIso8601String().substring(0, 10)}';
+    final localizations = MaterialLocalizations.of(context);
+    final start = localizations.formatMediumDate(_start);
+    if (_start == _end) return start;
+    return '$start se ${localizations.formatMediumDate(_end)}';
   }
 
   Widget _amountCard(
@@ -121,6 +126,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
   Widget _row(String label, int amount, {Color? color, bool strong = false}) =>
       AppAmountRow(label: label, amount: amount, color: color, strong: strong);
+
+  Widget _countRow(String label, int count) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+    child: Row(children: [Expanded(child: Text(label)), Text('$count', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))]),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +197,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       title: 'Sales aur Bills',
                       icon: LucideIcons.receiptText,
                       rows: [
-                        _row('Total bills', report.billCount, strong: true),
+                        _countRow('Total bills', report.billCount),
                         _row('Kul sale', report.sales, strong: true),
                         _row('Bills se wasool raqam', report.billReceived),
                       ],
