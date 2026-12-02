@@ -9,20 +9,37 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'paint_shop'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+      await _ensureAuditAction();
       for (final statement in _indexes) {
         await customStatement(statement);
+      }
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await transaction(_ensureAuditAction);
       }
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  Future<void> _ensureAuditAction() async {
+    final columns = await customSelect('PRAGMA table_info(audit_history)').get();
+    if (columns.any((column) => column.read<String>('name') == 'action')) {
+      return;
+    }
+    await customStatement(
+      "ALTER TABLE audit_history ADD COLUMN action TEXT NOT NULL "
+      "DEFAULT 'legacy' CHECK (trim(action) <> '')",
+    );
+  }
 }
 
 const _indexes = <String>[
