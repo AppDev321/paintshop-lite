@@ -1,11 +1,10 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../../core/database/database_provider.dart';
+import '../../../core/database/operation_recorder.dart';
 import '../../../core/finance/ledger_repository.dart';
 import '../models/account.dart';
 import '../../activation/data/activation_storage.dart';
@@ -22,9 +21,11 @@ final accountsServiceProvider = Provider<AccountsService>((ref) {
 
 class AccountsService {
   AccountsService(this.db, this.setup, this.guard)
-    : _ledger = LedgerRepository(db);
+    : _ledger = LedgerRepository(db),
+      _recorder = OperationRecorder(db);
 
   final LedgerRepository _ledger;
+  final OperationRecorder _recorder;
   final AppDatabase db;
   final ShopSetupService setup;
   final LicenseWriteGuard guard;
@@ -111,50 +112,6 @@ class AccountsService {
     });
   }
 
-  Future<void> _record(
-    ActivationDetails d,
-    QueryRow actor,
-    String now,
-    String op,
-    String type,
-    String entity,
-    Map<String, Object?> payload, {
-    Map<String, Object?>? before,
-    String? reason,
-  }) async {
-    final encoded = jsonEncode(payload);
-    await db.customStatement(
-      '''INSERT INTO audit_history
-      (id,shop_id,worker_id,device_id,entity_type,entity_id,action,before_data,after_data,reason,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
-      [
-        uuid.v4(),
-        d.shopId,
-        actor.read<String>('id'),
-        d.deviceId,
-        type,
-        entity,
-        type,
-        before == null ? null : jsonEncode(before),
-        encoded,
-        reason,
-        now,
-        now,
-      ],
-    );
-    final shop = (await _query(
-      'SELECT connectivity_mode FROM shops WHERE id=?',
-      [d.shopId],
-    )).single;
-    if (shop.read<String>('connectivity_mode') == 'online_offline') {
-      await db.customStatement(
-        '''INSERT INTO sync_outbox
-        (id,shop_id,operation_type,entity_id,payload,created_at) VALUES (?,?,?,?,?,?)''',
-        [op, d.shopId, type, entity, encoded, now],
-      );
-    }
-  }
-
   Future<void> _insert(
     ActivationDetails d,
     String id,
@@ -218,7 +175,7 @@ class AccountsService {
       });
     }
     if (created.isNotEmpty) {
-      await _record(d, actor, now, op, 'initialize_accounts', d.shopId, {
+      await _recorder.record(d, actor.read<String>('id'), now, op, 'initialize_accounts', d.shopId, {
         'accounts': created,
       });
     }
@@ -270,7 +227,7 @@ class AccountsService {
         opening,
       );
     }
-    await _record(d, actor, now, op, 'create_account', id, payload);
+    await _recorder.record(d, actor.read<String>('id'), now, op, 'create_account', id, payload);
   });
 
   Future<QueryRow> _account(ActivationDetails d, String id) async {
@@ -337,7 +294,7 @@ class AccountsService {
       from,
       amount,
     );
-    await _record(d, actor, now, op, 'account_transfer', id, {
+    await _recorder.record(d, actor.read<String>('id'), now, op, 'account_transfer', id, {
       'from': from,
       'to': to,
       'amount': amount,
@@ -364,7 +321,7 @@ class AccountsService {
       'UPDATE accounts SET is_active=0,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
       [now, d.shopId, id],
     );
-    await _record(d, actor, now, op, 'deactivate_account', id, {
+    await _recorder.record(d, actor.read<String>('id'), now, op, 'deactivate_account', id, {
       'id': id,
       'is_active': false,
     });
@@ -413,9 +370,9 @@ class AccountsService {
              WHERE shop_id = ? AND id = ?''',
       [newName, now, details.shopId, id],
     );
-    await _record(
+    await _recorder.record(
       details,
-      actor,
+      actor.read<String>('id'),
       now,
       operation,
       'rename_account',
@@ -471,9 +428,9 @@ class AccountsService {
       amount > 0 ? adjustment : accountId,
       amount.abs(),
     );
-    await _record(
+    await _recorder.record(
       details,
-      actor,
+      actor.read<String>('id'),
       now,
       operation,
       'account_adjustment',
@@ -552,7 +509,7 @@ class AccountsService {
       contribution ? personalId : accountId,
       amount,
     );
-    await _record(details, actor, now, operation, 'owner_transaction', id, {
+    await _recorder.record(details, actor.read<String>('id'), now, operation, 'owner_transaction', id, {
       'account_id': accountId,
       'personal_account_id': personalId,
       'transaction_type': type,
