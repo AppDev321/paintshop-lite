@@ -7,6 +7,7 @@ Future<T?> showAppBottomSheet<T>(
   BuildContext context, {
   required String title,
   required WidgetBuilder builder,
+  double heightFactor = .75,
 }) => showModalBottomSheet<T>(
   context: context,
   useRootNavigator: true,
@@ -23,7 +24,7 @@ Future<T?> showAppBottomSheet<T>(
         padding: EdgeInsets.only(bottom: keyboard),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: (height * .75).clamp(0.0, available).toDouble(),
+            maxHeight: (height * heightFactor).clamp(0.0, available).toDouble(),
           ),
           child: SafeArea(
             top: false,
@@ -55,7 +56,11 @@ Future<T?> showAppBottomSheet<T>(
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Flexible(
-                    child: SingleChildScrollView(child: builder(sheetContext)),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.md),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      child: builder(sheetContext),
+                    ),
                   ),
                 ],
               ),

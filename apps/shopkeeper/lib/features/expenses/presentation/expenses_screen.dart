@@ -6,6 +6,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/app_amount_row.dart';
+import '../../../core/widgets/app_financial_summary.dart';
 import '../../../core/finance/ledger_repository.dart';
 import '../../billing/data/billing_repository.dart';
 import '../../billing/models/bill.dart';
@@ -77,6 +78,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       }
       final input = await showAppBottomSheet<ExpenseInput>(
         context,
+        heightFactor: .90,
         title: editing
             ? 'Kharcha Edit Karein'
             : expense == null
@@ -272,12 +274,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                             ),
                             if (!e.cancelled) ...[
                               AppAmountRow(label: 'Paid', amount: e.paid),
-                              AppAmountRow(
-                                label: 'Baqi',
-                                amount: e.due,
-                                color: e.due > 0
-                                    ? colors.error
-                                    : colors.primary,
+                              const SizedBox(height: AppSpacing.sm),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                                decoration: BoxDecoration(color: e.due > 0 ? colors.errorContainer : colors.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                                child: AppAmountRow(label: 'Baqi kharcha', amount: e.due, strong: true, color: e.due > 0 ? colors.error : colors.primary),
                               ),
                             ],
                             if (e.notes.isNotEmpty)
@@ -403,6 +404,8 @@ class _ExpenseFormState extends State<_ExpenseForm> {
         : existing == null && _full
         ? amount
         : _money(_paid.text) ?? 0;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Form(
       key: _key,
       child: Column(
@@ -410,17 +413,21 @@ class _ExpenseFormState extends State<_ExpenseForm> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (existing == null || widget.editing) ...[
+            Text('Kharcha ki details', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.md),
             AppTextField(
               label: 'Kharcha ka naam',
+              prefixIcon: LucideIcons.wallet,
+              hint: 'Misal: Shop rent',
               controller: _name,
               validator: (v) =>
                   (v ?? '').trim().isEmpty ? 'Naam likhein.' : null,
             ),
             const SizedBox(height: AppSpacing.md),
-            AppTextField(label: 'Category (optional)', controller: _category),
+            AppTextField(label: 'Category (optional)', controller: _category, prefixIcon: LucideIcons.tag),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Kul raqam',
+              label: 'Kul raqam (Rs.)',
               controller: _amount,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -448,15 +455,24 @@ class _ExpenseFormState extends State<_ExpenseForm> {
                 }
               },
               icon: const Icon(LucideIcons.calendarDays),
-              label: Text(_date),
+              label: Text('Tareekh: ${MaterialLocalizations.of(context).formatMediumDate(DateTime.parse(_date))}'),
             ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Payment details', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
             if (!widget.editing)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Pura paid'),
-                value: _full,
-                onChanged: (v) => setState(() => _full = v),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Pura paid'),
+                  subtitle: const Text('Off karein agar kuch raqam baqi hai.'),
+                  value: _full,
+                  onChanged: (v) => setState(() => _full = v),
+                ),
               ),
+            const SizedBox(height: AppSpacing.md),
           ] else
             AppAmountRow(
               label: 'Baqi kharcha',
@@ -492,11 +508,15 @@ class _ExpenseFormState extends State<_ExpenseForm> {
           if (existing == null || widget.editing) ...[
             const SizedBox(height: AppSpacing.md),
             AppTextField(label: 'Note (optional)', controller: _notes),
-            AppAmountRow(label: 'Baqi', amount: amount - paid),
+            const SizedBox(height: AppSpacing.lg),
+            AppFinancialSummary(title: 'Kharcha ka hisaab', balanceLabel: 'Baqi kharcha', balance: amount - paid, children: [
+              AppAmountRow(label: 'Kul kharcha', amount: amount, strong: true),
+              AppAmountRow(label: 'Paid', amount: paid),
+            ]),
           ],
           const SizedBox(height: AppSpacing.lg),
           AppButton(
-            label: 'Save Karein',
+            label: widget.editing ? 'Correction Save Karein' : existing == null ? 'Kharcha Save Karein' : 'Payment Save Karein',
             icon: LucideIcons.check,
             fullWidth: true,
             onPressed:

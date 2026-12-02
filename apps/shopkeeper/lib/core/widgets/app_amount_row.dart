@@ -34,7 +34,7 @@ class AppAmountRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          Flexible(
+          Expanded(
             child: Text(
               'Rs. ${Money.format(amount)}',
               textAlign: TextAlign.end,
