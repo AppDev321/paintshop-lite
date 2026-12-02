@@ -17,6 +17,7 @@ import '../../data/bill_pdf.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_correction_form.dart';
+import '../../../../core/widgets/app_amount_row.dart';
 
 final billReceiptProvider = FutureProvider.autoDispose
     .family<BillReceipt, String>(
@@ -167,33 +168,8 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     }
   }
 
-  Widget _amount(
-    BuildContext context,
-    String label,
-    int amount, {
-    bool strong = false,
-  }) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: strong ? theme.textTheme.titleMedium : null,
-            ),
-          ),
-          Text(
-            'Rs. ${Money.format(amount)}',
-            style: strong
-                ? theme.textTheme.titleLarge
-                : theme.textTheme.titleSmall,
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _amount(BuildContext context, String label, int amount, {bool strong = false}) =>
+      AppAmountRow(label: label, amount: amount, strong: strong);
 
   Widget _highlight(
     BuildContext context,
@@ -224,17 +200,20 @@ class _ReceiptContentState extends State<_ReceiptContent> {
               style: TextStyle(color: color, fontWeight: FontWeight.w600),
             ),
           ),
-          Text(
+          const SizedBox(width: AppSpacing.md),
+          Flexible(child: Text(
             'Rs. ${Money.format(amount)}',
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(color: color, fontWeight: FontWeight.w700),
-          ),
+            textAlign: TextAlign.end,
+          )),
         ],
       ),
     );
   }
 
   Widget _card(List<Widget> children) => Card(
+    margin: EdgeInsets.zero,
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
@@ -301,14 +280,11 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           ),
           if (bill.phone.isNotEmpty) Text(bill.phone),
           Text('Worker: ${bill.worker}', style: theme.textTheme.bodySmall),
-          if (s.due > 0) ...[
-            const SizedBox(height: AppSpacing.md),
-            _highlight(context, 'Is bill ka baqi', s.due, warning: false),
-          ],
+
         ]),
         const SizedBox(height: AppSpacing.md),
         _card([
-          Text('Maal ki details', style: theme.textTheme.titleMedium),
+          Row(children: [Icon(LucideIcons.package, color: theme.colorScheme.primary, size: 20), const SizedBox(width: AppSpacing.sm), Expanded(child: Text('Maal ki details', style: theme.textTheme.titleMedium))]),
           const SizedBox(height: AppSpacing.md),
           for (final line in bill.lines) ...[
             Row(
@@ -347,7 +323,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
         ]),
         const SizedBox(height: AppSpacing.md),
         _card([
-          Text('Payment details', style: theme.textTheme.titleMedium),
+          Row(children: [Icon(LucideIcons.wallet, color: theme.colorScheme.primary, size: 20), const SizedBox(width: AppSpacing.sm), Expanded(child: Text('Payment details', style: theme.textTheme.titleMedium))]),
           const SizedBox(height: AppSpacing.sm),
           for (final payment in bill.payments)
             _amount(
@@ -358,11 +334,12 @@ class _ReceiptContentState extends State<_ReceiptContent> {
               payment.amount,
             ),
           const Divider(),
-          _amount(context, 'Wasool', s.paid),
+          _amount(context, 'Is bill ki payment', s.paid),
+          const SizedBox(height: AppSpacing.sm),
           if (s.due > 0)
-            _highlight(context, 'Baqi udhaar', s.due, warning: false)
+            _highlight(context, 'Is bill ka baqi', s.due, warning: false)
           else
-            _amount(context, 'Is bill ka baqi', 0),
+            _highlight(context, 'Is bill ka baqi', 0, warning: false),
         ]),
         if (bill.customerCurrentDue != null) ...[
           const SizedBox(height: AppSpacing.md),
@@ -379,6 +356,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
                 ),
               ],
             ),
+            const SizedBox(height: AppSpacing.md),
             if (s.previousDue != null)
               _amount(context, 'Bill se pehle udhaar', s.previousDue!),
             if (s.oldRecovery > 0)
@@ -386,6 +364,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             if (s.advanceApplied > 0)
               _amount(context, 'Advance adjustment', s.advanceApplied),
 
+            const SizedBox(height: AppSpacing.sm),
             _highlight(
               context,
               'Abhi kul baqi udhaar',
@@ -420,7 +399,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             const Divider(),
             _amount(
               context,
-              'Kul  Commission',
+              'Kul commission',
               bill.commissions.fold<int>(0, (sum, c) => sum + c.amount),
               strong: true,
             ),
