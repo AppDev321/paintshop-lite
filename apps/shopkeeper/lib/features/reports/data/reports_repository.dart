@@ -404,36 +404,6 @@ class ReportsRepository {
     }).toList();
   }
 
-  Future<void> saveOpenings(Map<String, int> amounts) async {
-    final (details, actor) = await _actor();
-    await guard.requireWrite(shopId: details.shopId);
-    final now = DateTime.now().toUtc().toIso8601String();
-    final date = businessDate(now);
-    if (amounts.values.any((v) => v < 0 || v > 99999999999)) {
-      throw const FormatException('Opening balance sahi likhein.');
-    }
-    await db.transaction(() async {
-      final missing = await openingAccounts();
-      if (missing.any((a) => !amounts.containsKey(a['id']))) {
-        throw StateError('Tamam accounts ka opening balance likhein.');
-      }
-      for (final account in missing) {
-        final id = _uuid.v4();
-        await db.customStatement(
-          '''INSERT INTO daily_openings
-             (id,shop_id,worker_id,device_id,business_date,account_id,
-              actual_amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)''',
-          [id, details.shopId, actor, details.deviceId, date,
-           account['id'], amounts[account['id']], now, now],
-        );
-        await OperationRecorder(db).record(
-          details, actor, now, _uuid.v4(), 'daily_opening', id,
-          {'account_id': account['id'], 'amount': amounts[account['id']], 'date': date},
-        );
-      }
-    });
-  }
-
   Future<void> saveClosings(Map<String, int> amounts) async {
     final (details, actor) = await _actor();
     await guard.requireWrite(shopId: details.shopId);

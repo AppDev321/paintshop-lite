@@ -85,7 +85,13 @@ class SyncReportStatus {
 
   final int pending, failed, conflicts;
   final String? lastSyncedAt;
-  bool get incomplete => pending > 0 || failed > 0 || conflicts > 0;
+  bool get stale {
+    if (lastSyncedAt == null) return false;
+    final last = DateTime.tryParse(lastSyncedAt!);
+    return last != null && DateTime.now().toUtc().difference(last.toUtc()) > const Duration(hours: 24);
+  }
+
+  bool get incomplete => pending > 0 || failed > 0 || conflicts > 0 || stale;
 }
 
 class DailyReport {

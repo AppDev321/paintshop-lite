@@ -12,6 +12,7 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_amount_row.dart';
 import '../../../core/widgets/app_states.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../billing/data/billing_repository.dart';
 import '../data/reports_repository.dart';
 import 'expense_report_screen.dart';
 import 'worker_settlement_screen.dart';
@@ -128,7 +129,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         ),
       );
       if (amounts == null || !mounted) return;
-      await ref.read(reportsRepositoryProvider).saveOpenings(amounts);
+      await ref.read(billingRepositoryProvider).openDay(amounts);
       if (mounted) {
         _refresh();
         showAppMessage(context, 'Opening balance save ho gaya.');
