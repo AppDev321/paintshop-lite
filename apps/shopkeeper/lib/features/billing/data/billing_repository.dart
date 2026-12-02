@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/operation_recorder.dart';
 import '../../../core/finance/ledger_repository.dart';
+import '../../../core/finance/khata_allocations.dart';
 import '../../accounts/data/accounts_service.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
@@ -667,7 +668,9 @@ class BillingRepository {
             creditCustomerId: customer,
           ),
         );
+        final allocations = await KhataAllocations(_db).customer(d.shopId,customer!,recoveryId,payment.amount,now);
         recoveryRecords.add({
+          'allocations': allocations,
           'id': recoveryId,
           'customer_id': customer,
           'account_id': payment.accountId,

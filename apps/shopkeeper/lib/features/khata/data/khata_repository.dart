@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/operation_recorder.dart';
 import '../../../core/finance/ledger_repository.dart';
+import '../../../core/finance/khata_allocations.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../subscription/data/license_write_guard.dart';
@@ -300,13 +301,75 @@ class KhataRepository {
         debitPainterId: painter ? id : null,
         creditCustomerId: painter ? null : id,
       );
+      final allocations = input.advance ? <Map<String,Object?>>[] : painter
+          ? await KhataAllocations(db).painter(d.shopId,id,payment,input.amount,now)
+          : await KhataAllocations(db).customer(d.shopId,id,payment,input.amount,now);
       await OperationRecorder(db).record(d, actor, now, op, table, payment, {
+        'allocations': allocations,
         key: id,
         'account_id': input.account,
         'payment_type': type,
         'amount': input.amount,
         'ledger': ledger,
       });
+    });
+  }
+
+  Future<void> opening(bool painter,String id,int amount,{required bool advance}) async {
+    if(amount<=0||amount>99999999999){throw const FormatException('Sahi raqam likhein.');}
+    final d=await setup.details();
+    await guard.requireWrite(shopId:d.shopId);
+    await db.transaction(()async{
+      final actor=await _actor(d);
+      await _people(d,painter,'',id:id).then((rows)=>rows.single);
+      final table=painter?'painter_payments':'customer_payments';
+      final key=painter?'painter_id':'customer_id';
+      final existing=await _query("SELECT id FROM $table WHERE shop_id=? AND $key=? AND payment_type LIKE 'opening_%'",[d.shopId,id]);
+      if(existing.isNotEmpty){throw StateError('Opening pehle se darj hai.');}
+      final now=DateTime.now().toUtc().toIso8601String();
+      final payment=_uuid.v4();
+      final op=_uuid.v4();
+      final type=advance?'opening_advance':painter?'opening_payable':'opening_due';
+      final code=painter?(advance?'painter_advance':'painter_payable'):(advance?'customer_advance':'customer_receivable');
+      final debitPerson=painter?advance:!advance;
+      final system=await _system(d,code,debitPerson?'asset':'liability',now);
+      final equity=await _system(d,'opening_equity','equity',now);
+      await db.customStatement(
+        'INSERT INTO $table (id,shop_id,worker_id,device_id,business_date,$key,payment_type,amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [payment,d.shopId,actor,d.deviceId,businessDate(now),id,type,amount,now,now]);
+      final ledger=await LedgerRepository(db).post(d,actor,now,op,payment,type,'Purana hisaab',
+        debitPerson?system:equity,debitPerson?equity:system,amount,
+        debitCustomerId:!painter&&debitPerson?id:null,creditCustomerId:!painter&&!debitPerson?id:null,
+        debitPainterId:painter&&debitPerson?id:null,creditPainterId:painter&&!debitPerson?id:null);
+      await OperationRecorder(db).record(d,actor,now,op,type,payment,{key:id,'amount':amount,'ledger':ledger});
+    });
+  }
+
+  Future<void> offset(bool painter,String id,int amount) async {
+    if(amount<=0){throw const FormatException('Sahi raqam likhein.');}
+    final d=await setup.details();
+    await guard.requireWrite(shopId:d.shopId);
+    await db.transaction(()async{
+      final actor=await _actor(d);
+      final person=(await _people(d,painter,'',id:id)).single;
+      if(amount>person.balance||amount>person.advance){throw StateError('Available advance ya baqi hisaab kam hai.');}
+      final now=DateTime.now().toUtc().toIso8601String();
+      final op=_uuid.v4();
+      final payment=_uuid.v4();
+      final table=painter?'painter_payments':'customer_payments';
+      final key=painter?'painter_id':'customer_id';
+      final type=painter?'offset':'advance_offset';
+      final debit=await _system(d,painter?'painter_payable':'customer_advance','liability',now);
+      final credit=await _system(d,painter?'painter_advance':'customer_receivable','asset',now);
+      await db.customStatement(
+        'INSERT INTO $table (id,shop_id,worker_id,device_id,business_date,$key,payment_type,amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [payment,d.shopId,actor,d.deviceId,businessDate(now),id,type,amount,now,now]);
+      final ledger=await LedgerRepository(db).post(d,actor,now,op,payment,type,'Advance adjustment',debit,credit,amount,
+        debitCustomerId:painter?null:id,creditCustomerId:painter?null:id,
+        debitPainterId:painter?id:null,creditPainterId:painter?id:null);
+      final allocations=painter?await KhataAllocations(db).painter(d.shopId,id,payment,amount,now):
+        await KhataAllocations(db).customer(d.shopId,id,payment,amount,now);
+      await OperationRecorder(db).record(d,actor,now,op,type,payment,{key:id,'amount':amount,'allocations':allocations,'ledger':ledger});
     });
   }
 }

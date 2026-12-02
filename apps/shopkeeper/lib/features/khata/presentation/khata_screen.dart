@@ -362,6 +362,28 @@ class _KhataDetailsState extends ConsumerState<_KhataDetails> {
     }
   }
 
+  Future<void> _nonCash({required bool opening}) async {
+    if(_busy){return;}
+    setState(()=>_busy=true);
+    try {
+      final result=await showAppBottomSheet<({int amount,bool advance})>(context,
+        title:opening?'Purana Hisaab':'Advance Adjust Karein',
+        builder:(_)=>_NonCashForm(opening:opening,
+          maximum:_person.balance<_person.advance?_person.balance:_person.advance));
+      if(result==null||!mounted){return;}
+      if(opening){
+        await _repo.opening(widget.painter,_person.id,result.amount,advance:result.advance);
+      }else{
+        await _repo.offset(widget.painter,_person.id,result.amount);
+      }
+      await _refresh();
+    }catch(error){
+      if(mounted){showAppMessage(context,_message(error),isError:true);}
+    }finally{
+      if(mounted){setState(()=>_busy=false);}
+    }
+  }
+
   Future<void> _move(bool advance) async {
     if (_busy) {
       return;
@@ -462,6 +484,11 @@ class _KhataDetailsState extends ConsumerState<_KhataDetails> {
                       ),
                     ),
                   ),
+                  if (_person.balance>0 && _person.advance>0)
+                    TextButton.icon(onPressed:_busy?null:()=>_nonCash(opening:false),
+                      icon:const Icon(LucideIcons.check),label:const Text('Advance adjust karein')),
+                  Align(alignment:Alignment.centerLeft,child:TextButton(
+                    onPressed:_busy?null:()=>_nonCash(opening:true),child:const Text('Purana hisaab darj karein'))),
                   const SizedBox(height: AppSpacing.md),
                   Row(
                     children: [
@@ -673,4 +700,36 @@ class _MovementFormState extends State<_MovementForm> {
       ],
     ),
   );
+}
+
+class _NonCashForm extends StatefulWidget {
+  const _NonCashForm({required this.opening,required this.maximum});
+  final bool opening;
+  final int maximum;
+  @override
+  State<_NonCashForm> createState()=>_NonCashFormState();
+}
+class _NonCashFormState extends State<_NonCashForm>{
+  final _form=GlobalKey<FormState>();
+  late final _amount=TextEditingController(text:widget.opening?'':Money.format(widget.maximum));
+  bool _advance=false;
+  @override
+  void dispose(){_amount.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>Form(key:_form,child:Column(
+    mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      if(widget.opening)...[
+        SegmentedButton<bool>(segments:const [
+          ButtonSegment(value:false,label:Text('Baqi hisaab')),
+          ButtonSegment(value:true,label:Text('Advance')),
+        ],selected:{_advance},onSelectionChanged:(v)=>setState(()=>_advance=v.first)),
+        const SizedBox(height:AppSpacing.md),
+      ],
+      AppTextField(label:'Raqam',controller:_amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),
+        validator:(v){try{final amount=Money.parse(v??'');return amount<=0||(!widget.opening&&amount>widget.maximum)?'Sahi raqam likhein.':null;}on FormatException{return 'Sahi raqam likhein.';}}),
+      const SizedBox(height:AppSpacing.md),
+      AppButton(label:'Save Karein',icon:LucideIcons.check,fullWidth:true,onPressed:(){
+        if(_form.currentState!.validate()){Navigator.pop(context,(amount:Money.parse(_amount.text),advance:_advance));}
+      }),
+    ]));
 }
