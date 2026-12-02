@@ -197,8 +197,10 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('${bills.length} hold bills',
-                style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                '${bills.length} hold bills',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               const SizedBox(height: AppSpacing.md),
               for (final bill in bills) ...[
                 HeldBillCard(
@@ -235,9 +237,10 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   }
 
   Future<void> _history() async {
-    await Navigator.of(context, rootNavigator: true).push<void>(
-      MaterialPageRoute(builder: (_) => const BillHistoryScreen()),
-    );
+    await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<void>(MaterialPageRoute(builder: (_) => const BillHistoryScreen()));
   }
 
   @override

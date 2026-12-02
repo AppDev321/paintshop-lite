@@ -77,11 +77,14 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
       return;
     }
     final generation = _generation;
-    setState(() { _loading = true; _error = false; });
+    setState(() {
+      _loading = true;
+      _error = false;
+    });
     try {
-      final rows = await ref.read(billingRepositoryProvider).recent(
-        search: _query, offset: _bills.length,
-      );
+      final rows = await ref
+          .read(billingRepositoryProvider)
+          .recent(search: _query, offset: _bills.length);
       if (!mounted || generation != _generation) {
         return;
       }
@@ -128,32 +131,40 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
               child: _bills.isEmpty && _loading
                   ? const AppLoading()
                   : _bills.isEmpty && _error
-                      ? AppErrorState(message: 'Bills load nahi huay.', onRetry: _load)
-                      : _bills.isEmpty
-                          ? const AppEmptyState(message: 'Koi bill nahi mila.')
-                          : ListView.separated(
-                              controller: _scroll,
-                              itemCount: _bills.length + (_more ? 1 : 0),
-                              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-                              itemBuilder: (context, index) {
-                                if (index == _bills.length) {
-                                  return _loading
-                                      ? const Center(child: CircularProgressIndicator())
-                                      : TextButton(
-                                          onPressed: _load,
-                                          child: Text(_error ? 'Dobara koshish karein' : 'Aur bills'),
-                                        );
-                                }
-                                final bill = _bills[index];
-                                return _HistoryCard(
-                                  bill: bill,
-                                  onTap: () {
-                                    FocusScope.of(context).unfocus();
-                                    openBillDetails(context, bill.id);
-                                  },
+                  ? AppErrorState(
+                      message: 'Bills load nahi huay.',
+                      onRetry: _load,
+                    )
+                  : _bills.isEmpty
+                  ? const AppEmptyState(message: 'Koi bill nahi mila.')
+                  : ListView.separated(
+                      controller: _scroll,
+                      itemCount: _bills.length + (_more ? 1 : 0),
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.sm),
+                      itemBuilder: (context, index) {
+                        if (index == _bills.length) {
+                          return _loading
+                              ? const Center(child: CircularProgressIndicator())
+                              : TextButton(
+                                  onPressed: _load,
+                                  child: Text(
+                                    _error
+                                        ? 'Dobara koshish karein'
+                                        : 'Aur bills',
+                                  ),
                                 );
-                              },
-                            ),
+                        }
+                        final bill = _bills[index];
+                        return _HistoryCard(
+                          bill: bill,
+                          onTap: () {
+                            FocusScope.of(context).unfocus();
+                            openBillDetails(context, bill.id);
+                          },
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -201,7 +212,11 @@ class _HistoryCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(LucideIcons.receiptText, size: 18, color: colors.primary),
+                  Icon(
+                    LucideIcons.receiptText,
+                    size: 18,
+                    color: colors.primary,
+                  ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(bill.number, style: theme.textTheme.titleSmall),
@@ -220,12 +235,17 @@ class _HistoryCard extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Icon(LucideIcons.userRound, size: 17,
-                              color: colors.onSurfaceVariant),
+                            Icon(
+                              LucideIcons.userRound,
+                              size: 17,
+                              color: colors.onSurfaceVariant,
+                            ),
                             const SizedBox(width: AppSpacing.xs),
                             Expanded(
                               child: Text(
-                                bill.customer.isEmpty ? 'Cash customer' : bill.customer,
+                                bill.customer.isEmpty
+                                    ? 'Cash customer'
+                                    : bill.customer,
                                 style: theme.textTheme.titleMedium,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -234,7 +254,11 @@ class _HistoryCard extends StatelessWidget {
                         ),
                         if (bill.customerPhone.trim().isNotEmpty) ...[
                           const SizedBox(height: AppSpacing.xs),
-                          _metadata(context, LucideIcons.phone, bill.customerPhone),
+                          _metadata(
+                            context,
+                            LucideIcons.phone,
+                            bill.customerPhone,
+                          ),
                         ],
                       ],
                     ),
@@ -247,15 +271,19 @@ class _HistoryCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  Icon(LucideIcons.chevronRight, size: 18,
-                    color: colors.onSurfaceVariant),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ],
               ),
               if (bill.due > 0) ...[
                 const SizedBox(height: AppSpacing.md),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm, vertical: AppSpacing.sm,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.sm,
                   ),
                   decoration: BoxDecoration(
                     color: colors.error.withValues(alpha: .07),
@@ -266,13 +294,20 @@ class _HistoryCard extends StatelessWidget {
                       Icon(LucideIcons.wallet, size: 16, color: colors.error),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: Text('Baqi udhaar', style: theme.textTheme.labelLarge
-                          ?.copyWith(color: colors.error)),
+                        child: Text(
+                          'Baqi udhaar',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.error,
+                          ),
+                        ),
                       ),
-                      Text('Rs. ${Money.format(bill.due)}',
+                      Text(
+                        'Rs. ${Money.format(bill.due)}',
                         style: theme.textTheme.titleSmall?.copyWith(
-                          color: colors.error, fontWeight: FontWeight.w700,
-                        )),
+                          color: colors.error,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
                 ),

@@ -74,19 +74,29 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
     return total;
   }
 
-  bool get _canAddPayment => _extra.length < 19 &&
-      widget.accounts.any((a) => a.id != _account &&
-        !_extra.any((p) => p.accountId == a.id));
+  bool get _canAddPayment =>
+      _extra.length < 19 &&
+      widget.accounts.any(
+        (a) => a.id != _account && !_extra.any((p) => p.accountId == a.id),
+      );
 
   void _addPayment() {
-    final available = widget.accounts.where((a) => a.id != _account &&
-        !_extra.any((p) => p.accountId == a.id)).firstOrNull;
+    final available = widget.accounts
+        .where(
+          (a) => a.id != _account && !_extra.any((p) => p.accountId == a.id),
+        )
+        .firstOrNull;
     if (available == null) {
       return;
     }
     setState(() {
       final remaining = _due > 0 ? _due : 0;
-      _extra.add(_PaymentField(available.id, remaining == 0 ? '' : Money.format(remaining)));
+      _extra.add(
+        _PaymentField(
+          available.id,
+          remaining == 0 ? '' : Money.format(remaining),
+        ),
+      );
       _editedAmount = true;
     });
   }
@@ -98,9 +108,15 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
   }
 
   List<AppSelectionOption> _options(String? selected, {_PaymentField? field}) =>
-      widget.accounts.where((a) => a.id == selected ||
-        (a.id != _account && !_extra.any((p) => p != field && p.accountId == a.id)))
-        .map((a) => AppSelectionOption(a.id, a.name)).toList();
+      widget.accounts
+          .where(
+            (a) =>
+                a.id == selected ||
+                (a.id != _account &&
+                    !_extra.any((p) => p != field && p.accountId == a.id)),
+          )
+          .map((a) => AppSelectionOption(a.id, a.name))
+          .toList();
 
   int get _due => _total - (_received ?? 0);
   bool get _needsCustomer => _due > 0;
@@ -129,7 +145,11 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       return;
     }
     if (_received == null || _received! > _total) {
-      showAppMessage(context, 'Wasool raqam bill total se zyada nahi ho sakti.', isError: true);
+      showAppMessage(
+        context,
+        'Wasool raqam bill total se zyada nahi ho sakti.',
+        isError: true,
+      );
       return;
     }
     if ((_money(_paid.text) ?? 0) > 0 && _account == null) {
@@ -214,29 +234,37 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                 padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   children: [
-                    Row(children: [
-                      Expanded(child: AppSelectionField(
-                        label: 'Payment account',
-                        value: field.accountId,
-                        options: _options(field.accountId, field: field),
-                        onChanged: (value) => setState(() => field.accountId = value),
-                      )),
-                      IconButton(
-                        tooltip: 'Payment hatayein',
-                        icon: const Icon(LucideIcons.trash2, size: 20),
-                        onPressed: () => _removePayment(field),
-                      ),
-                    ]),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppSelectionField(
+                            label: 'Payment account',
+                            value: field.accountId,
+                            options: _options(field.accountId, field: field),
+                            onChanged: (value) =>
+                                setState(() => field.accountId = value),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Payment hatayein',
+                          icon: const Icon(LucideIcons.trash2, size: 20),
+                          onPressed: () => _removePayment(field),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: AppSpacing.md),
                     AppTextField(
                       label: 'Wasool raqam',
                       controller: field.amount,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       onChanged: (_) => setState(() {}),
                       validator: (value) {
                         final amount = _money(value ?? '');
                         return amount == null || amount <= 0 || amount > _total
-                            ? 'Sahi raqam likhein.' : null;
+                            ? 'Sahi raqam likhein.'
+                            : null;
                       },
                     ),
                   ],
@@ -255,12 +283,16 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             ),
           if (_extra.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            Row(children: [
-              const Text('Total Wasool'),
-              const Spacer(),
-              Text('Rs. ${Money.format(_received ?? 0)}',
-                style: theme.textTheme.titleMedium),
-            ]),
+            Row(
+              children: [
+                const Text('Total Wasool'),
+                const Spacer(),
+                Text(
+                  'Rs. ${Money.format(_received ?? 0)}',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
           ],
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -359,7 +391,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
 
 class _PaymentField {
   _PaymentField(this.accountId, String text)
-      : amount = TextEditingController(text: text);
+    : amount = TextEditingController(text: text);
 
   String accountId;
   final TextEditingController amount;

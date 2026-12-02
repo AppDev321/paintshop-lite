@@ -65,10 +65,12 @@ class BillPaymentInput {
   final int paid;
   final List<BillPaymentPart> extraPayments;
 
-  int get primaryAmount => paid - extraPayments.fold<int>(0, (sum, p) => sum + p.amount);
+  int get primaryAmount =>
+      paid - extraPayments.fold<int>(0, (sum, p) => sum + p.amount);
 
   List<BillPaymentPart> get payments => [
-    if (primaryAmount > 0 && accountId != null) BillPaymentPart(accountId!, primaryAmount),
+    if (primaryAmount > 0 && accountId != null)
+      BillPaymentPart(accountId!, primaryAmount),
     ...extraPayments,
   ];
   final int discount;

@@ -75,7 +75,12 @@ class _ReceiptContent extends StatelessWidget {
     );
   }
 
-  Widget _highlight(BuildContext context, String label, int amount, {required bool warning}) {
+  Widget _highlight(
+    BuildContext context,
+    String label,
+    int amount, {
+    required bool warning,
+  }) {
     final color = warning ? const Color(0xFF92400E) : const Color(0xFFB91C1C);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -83,12 +88,21 @@ class _ReceiptContent extends StatelessWidget {
         color: warning ? const Color(0xFFFFF4E5) : const Color(0xFFFDECEC),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(children: [
-        Expanded(child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600))),
-        Text('Rs. ${Money.format(amount)}', style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: color, fontWeight: FontWeight.w700,
-        )),
-      ]),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Text(
+            'Rs. ${Money.format(amount)}',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: color, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
     );
   }
 
@@ -199,7 +213,8 @@ class _ReceiptContent extends StatelessWidget {
           const Divider(),
           const SizedBox(height: AppSpacing.sm),
           _amount(context, 'Subtotal', bill.subtotal),
-          if (bill.discount > 0) _highlight(context, 'Discount', bill.discount, warning: true),
+          if (bill.discount > 0)
+            _highlight(context, 'Discount', bill.discount, warning: true),
           _amount(context, 'Kul raqam', s.total, strong: true),
         ]),
         const SizedBox(height: AppSpacing.md),

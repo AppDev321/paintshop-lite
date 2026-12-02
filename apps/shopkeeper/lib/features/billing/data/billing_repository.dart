@@ -437,18 +437,38 @@ class BillingRepository {
           ),
         );
         for (final payment in payments) {
-          postings.add(await _ledger.post(
-            d, actor, now, op, id, 'bill_payment',
-            'Bill $number payment', payment.accountId, receivable,
-            payment.amount, creditCustomerId: customer,
-          ));
+          postings.add(
+            await _ledger.post(
+              d,
+              actor,
+              now,
+              op,
+              id,
+              'bill_payment',
+              'Bill $number payment',
+              payment.accountId,
+              receivable,
+              payment.amount,
+              creditCustomerId: customer,
+            ),
+          );
         }
       } else {
         for (final payment in payments) {
-          postings.add(await _ledger.post(
-            d, actor, now, op, id, 'bill_sale',
-            'Bill $number', payment.accountId, sales, payment.amount,
-          ));
+          postings.add(
+            await _ledger.post(
+              d,
+              actor,
+              now,
+              op,
+              id,
+              'bill_sale',
+              'Bill $number',
+              payment.accountId,
+              sales,
+              payment.amount,
+            ),
+          );
         }
       }
       final paymentRecords = <Map<String, Object?>>[];
@@ -458,12 +478,25 @@ class BillingRepository {
           '''INSERT INTO bill_payments
              (id,shop_id,worker_id,device_id,business_date,bill_id,account_id,
               amount,verified_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-          [paymentId,d.shopId,actor,d.deviceId,date,id,payment.accountId,
-           payment.amount,now,now,now],
+          [
+            paymentId,
+            d.shopId,
+            actor,
+            d.deviceId,
+            date,
+            id,
+            payment.accountId,
+            payment.amount,
+            now,
+            now,
+            now,
+          ],
         );
         paymentRecords.add({
-          'id':paymentId, 'account_id':payment.accountId, 'amount':payment.amount,
-          'status':'confirmed',
+          'id': paymentId,
+          'account_id': payment.accountId,
+          'amount': payment.amount,
+          'status': 'confirmed',
         });
       }
       await _db.customStatement(
@@ -527,7 +560,10 @@ class BillingRepository {
             customerPhone: r.readNullable<String>('customer_phone') ?? '',
             total: r.read<int>('total'),
             paid: r.read<int>('paid'),
-            confirmedAt: DateTime.tryParse(r.readNullable<String>('confirmed_at') ?? r.read<String>('created_at')),
+            confirmedAt: DateTime.tryParse(
+              r.readNullable<String>('confirmed_at') ??
+                  r.read<String>('created_at'),
+            ),
           ),
         )
         .toList();
@@ -581,7 +617,10 @@ class BillingRepository {
           customerPhone: bill.readNullable<String>('customer_phone') ?? '',
           total: purchases.single.read<int>('total'),
           paid: paid,
-          confirmedAt: DateTime.tryParse(bill.readNullable<String>('confirmed_at') ?? bill.read<String>('created_at')),
+          confirmedAt: DateTime.tryParse(
+            bill.readNullable<String>('confirmed_at') ??
+                bill.read<String>('created_at'),
+          ),
         ),
         shop: bill.read<String>('shop_name'),
         worker: bill.read<String>('worker_name'),
@@ -775,13 +814,17 @@ class BillingRepository {
          ORDER BY b.updated_at DESC,b.id DESC LIMIT 100''',
       [d.shopId],
     );
-    return rows.map((r) => HeldBillSummary(
-      id: r.read<String>('id'),
-      updatedAt: DateTime.parse(r.read<String>('updated_at')),
-      total: r.read<int>('total'),
-      itemCount: r.read<int>('item_count'),
-      firstItem: r.read<String>('first_item'),
-    )).toList();
+    return rows
+        .map(
+          (r) => HeldBillSummary(
+            id: r.read<String>('id'),
+            updatedAt: DateTime.parse(r.read<String>('updated_at')),
+            total: r.read<int>('total'),
+            itemCount: r.read<int>('item_count'),
+            firstItem: r.read<String>('first_item'),
+          ),
+        )
+        .toList();
   }
 
   Future<HeldBill> loadHeld(String id) async {

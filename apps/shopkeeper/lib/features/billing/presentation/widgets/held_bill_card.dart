@@ -6,11 +6,7 @@ import '../../../../core/utils/money.dart';
 import '../../models/bill.dart';
 
 class HeldBillCard extends StatelessWidget {
-  const HeldBillCard({
-    super.key,
-    required this.bill,
-    required this.onTap,
-  });
+  const HeldBillCard({super.key, required this.bill, required this.onTap});
 
   final HeldBillSummary bill;
   final VoidCallback onTap;
@@ -53,23 +49,29 @@ class HeldBillCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall),
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           bill.itemCount > 1
-                            ? '${bill.itemCount} items'
-                            : '${bill.itemCount} item',
+                              ? '${bill.itemCount} items'
+                              : '${bill.itemCount} item',
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text('Rs. ${Money.format(bill.total)}',
+                  Text(
+                    'Rs. ${Money.format(bill.total)}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
-                    )),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
@@ -77,13 +79,24 @@ class HeldBillCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
-                  Expanded(child: Text(_time(context),
-                    style: theme.textTheme.bodySmall)),
-                  Text('Resume', style: theme.textTheme.labelLarge?.copyWith(
-                    color: colors.primary,
-                  )),
+                  Expanded(
+                    child: Text(
+                      _time(context),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  Text(
+                    'Resume',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.primary,
+                    ),
+                  ),
                   const SizedBox(width: AppSpacing.xs),
-                  Icon(LucideIcons.chevronRight, size: 18, color: colors.primary),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: colors.primary,
+                  ),
                 ],
               ),
             ],
