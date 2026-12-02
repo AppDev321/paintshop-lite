@@ -129,6 +129,55 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
     }
   }
 
+  Future<void> _hold() async {
+    if (_busy) {return;}
+    setState(() => _busy = true);
+    try {
+      await runAppProgress<bool>(context,message:'Bill hold ho raha hai...',
+        action:() async {await _controller.hold();return true;});
+      _lastPayment = null;
+      if(mounted){showAppMessage(context,'Bill hold ho gaya.');}
+    } catch(error) {
+      if(mounted){showAppMessage(context,BillingController.errorMessage(error),isError:true);}
+    } finally {
+      if(mounted){setState(()=>_busy=false);}
+    }
+  }
+
+  Future<void> _held() async {
+    if (_busy) {return;}
+    if (ref.read(billingControllerProvider).isNotEmpty) {
+      showAppMessage(context,'Pehle current bill save ya hold karein.');
+      return;
+    }
+    final future = _controller.heldBills();
+    final id = await showAppBottomSheet<String>(context,title:'Hold Bills',
+      builder:(_)=>FutureBuilder<List<BillSummary>>(future:future,
+        builder:(context,snapshot){
+          if(snapshot.hasError){return const AppErrorState(message:'Hold bills load nahi huay.');}
+          if(!snapshot.hasData){return const AppLoading();}
+          if(snapshot.data!.isEmpty){return const AppEmptyState(message:'Koi hold bill nahi hai.');}
+          return Column(children:[
+            for(final bill in snapshot.data!)ListTile(
+              title:Text('Rs. ${Money.format(bill.total)}'),
+              subtitle:Text(bill.date),
+              trailing:const Icon(Icons.chevron_right),
+              onTap:()=>Navigator.pop(context,bill.id),
+            ),
+          ]);
+        }));
+    if(id==null||!mounted){return;}
+    setState(()=>_busy=true);
+    try{
+      await _controller.resume(id);
+      _lastPayment=null;
+    }catch(error){
+      if(mounted){showAppMessage(context,BillingController.errorMessage(error),isError:true);}
+    }finally{
+      if(mounted){setState(()=>_busy=false);}
+    }
+  }
+
   Future<void> _history() async {
     final bills = ref.read(recentBillsProvider.future);
     await showAppBottomSheet<void>(
@@ -195,7 +244,14 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
+          Align(alignment:Alignment.centerLeft,
+            child:TextButton.icon(
+              onPressed:_busy?null:_held,
+              icon:const Icon(Icons.pause_circle_outline),
+              label:const Text('Hold Bills'),
+            )),
+          const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: lines.isEmpty
                 ? const AppEmptyState(
@@ -250,12 +306,17 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: 'Payment',
-            icon: Icons.payments_outlined,
-            fullWidth: true,
-            onPressed: _busy || lines.isEmpty ? null : () => _pay(subtotal),
-          ),
+          Row(children:[
+            if(lines.isNotEmpty)...[
+              AppButton(label:'Hold',icon:Icons.pause,
+                style:AppButtonStyle.secondary,onPressed:_busy?null:_hold),
+              const SizedBox(width:AppSpacing.sm),
+            ],
+            Expanded(child:AppButton(
+              label:'Payment',icon:Icons.payments_outlined,fullWidth:true,
+              onPressed:_busy||lines.isEmpty?null:()=>_pay(subtotal),
+            )),
+          ]),
         ],
       ),
     );

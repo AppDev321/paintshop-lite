@@ -217,7 +217,7 @@ class BillingRepository {
     return id;
   }
 
-  Future<BillSummary> save(List<BillLine> lines, BillPaymentInput input) async {
+  Future<BillSummary> save(List<BillLine> lines, BillPaymentInput input, {String? heldId}) async {
     if (lines.isEmpty ||
         lines.length > 500 ||
         lines.any(
@@ -270,29 +270,43 @@ class BillingRepository {
       }
       final sequence = actorRow.read<int>('next_bill_sequence');
       final number = '${d.deviceCode}-${sequence.toString().padLeft(6, '0')}';
-      final id = _uuid.v4();
+      final id = heldId ?? _uuid.v4();
       final purchase = _uuid.v4();
       final op = _uuid.v4();
-      await _db.customStatement(
-        '''INSERT INTO bills
-           (id,shop_id,worker_id,device_id,business_date,bill_number,
-            customer_id,customer_name,customer_phone,status,confirmed_at,created_at,updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,'confirmed',?,?,?)''',
-        [
-          id,
-          d.shopId,
-          actor,
-          d.deviceId,
-          date,
-          number,
-          customer,
-          input.customerName.trim(),
-          input.customerPhone.trim(),
-          now,
-          now,
-          now,
-        ],
-      );
+      if (heldId != null) {
+        await _clearHeld(d, heldId);
+      }
+      if (heldId == null) {
+        await _db.customStatement(
+          '''INSERT INTO bills
+             (id,shop_id,worker_id,device_id,business_date,bill_number,
+              customer_id,customer_name,customer_phone,status,confirmed_at,created_at,updated_at)
+             VALUES (?,?,?,?,?,?,?,?,?,'confirmed',?,?,?)''',
+          [
+            id,
+            d.shopId,
+            actor,
+            d.deviceId,
+            date,
+            number,
+            customer,
+            input.customerName.trim(),
+            input.customerPhone.trim(),
+            now,
+            now,
+            now,
+          ],
+        );
+      } else {
+        await _db.customStatement(
+          '''UPDATE bills SET worker_id=?,device_id=?,business_date=?,bill_number=?,
+             customer_id=?,customer_name=?,customer_phone=?,status='confirmed',
+             confirmed_at=?,updated_at=?,version=version+1
+             WHERE shop_id=? AND id=? AND status='held' ''',
+          [actor,d.deviceId,date,number,customer,input.customerName.trim(),
+           input.customerPhone.trim(),now,now,d.shopId,id],
+        );
+      }
       await _db.customStatement(
         '''INSERT INTO bill_purchases
            (id,shop_id,bill_id,worker_id,device_id,business_date,subtotal,
@@ -574,6 +588,163 @@ class BillingRepository {
           p.read<String>('name'),p.read<int>('amount'),p.read<String>('status'),
         )).toList(),
       );
+    });
+  }
+
+  Future<void> _clearHeld(ActivationDetails d, String id) async {
+    final held = await _query(
+      "SELECT id FROM bills WHERE shop_id=? AND id=? AND status='held'",
+      [d.shopId,id],
+    );
+    if (held.length != 1) {
+      throw StateError('Hold bill dobara load karein.');
+    }
+    await _db.customStatement(
+      '''DELETE FROM bill_items WHERE shop_id=? AND purchase_id IN
+         (SELECT id FROM bill_purchases WHERE shop_id=? AND bill_id=?)''',
+      [d.shopId,d.shopId,id],
+    );
+    await _db.customStatement(
+      'DELETE FROM bill_purchases WHERE shop_id=? AND bill_id=?',
+      [d.shopId,id],
+    );
+  }
+
+  Future<String> hold(List<BillLine> lines, {String? heldId}) async {
+    if (lines.isEmpty || lines.length > 500 || lines.any((line) =>
+      line.quantity <= 0 || line.quantity > 999999999 ||
+      line.rate <= 0 || line.rate > 99999999999 ||
+      line.quantity > 9223372036854775307 ~/ line.rate ||
+      line.product.name.trim().isEmpty || line.product.unit.trim().isEmpty)) {
+      throw const FormatException('Maal ki quantity aur rate sahi likhein.');
+    }
+    var total = 0;
+    for (final line in lines) {
+      total += line.total;
+      if (total > 99999999999) {
+        throw const FormatException('Bill ki raqam zyada hai.');
+      }
+    }
+    final d=await _setup.details();
+    await _guard.requireWrite(shopId:d.shopId);
+    return _db.transaction(() async {
+      final actor=(await _actor(d)).read<String>('id');
+      final now=DateTime.now().toUtc().toIso8601String();
+      final date=businessDate(now);
+      final id=heldId??_uuid.v4();
+      if(heldId==null){
+        await _db.customStatement(
+          '''INSERT INTO bills
+             (id,shop_id,worker_id,device_id,business_date,status,created_at,updated_at)
+             VALUES (?,?,?,?,?,'held',?,?)''',
+          [id,d.shopId,actor,d.deviceId,date,now,now],
+        );
+      }else{
+        await _clearHeld(d,id);
+        await _db.customStatement(
+          '''UPDATE bills SET updated_at=?,version=version+1
+             WHERE shop_id=? AND id=? AND status='held' ''',
+          [now,d.shopId,id],
+        );
+      }
+      final purchase=_uuid.v4();
+      await _db.customStatement(
+        '''INSERT INTO bill_purchases
+           (id,shop_id,bill_id,worker_id,device_id,business_date,subtotal,total_amount,created_at,updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?)''',
+        [purchase,d.shopId,id,actor,d.deviceId,date,total,total,now,now],
+      );
+      final items=<Map<String,Object?>>[];
+      for(var i=0;i<lines.length;i++){
+        final line=lines[i];
+        final p=line.product;
+        final item=_uuid.v4();
+        final variant=p.id.isEmpty?null:p.id;
+        await _db.customStatement(
+          '''INSERT INTO bill_items
+             (id,shop_id,purchase_id,product_variant_id,product_name,brand_name,
+              size,color,grade,unit_name,quantity_milli,sale_rate,total_amount,
+              sort_order,created_at,updated_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+          [item,d.shopId,purchase,variant,p.name,p.brand,p.size,p.color,p.grade,
+           p.unit,line.quantity,line.rate,line.total,i,now,now],
+        );
+        items.add({'id':item,'product_variant_id':variant,'product_name':p.name,
+          'unit_name':p.unit,'brand_name':p.brand,'size':p.size,'color':p.color,
+          'grade':p.grade,'quantity_milli':line.quantity,'sale_rate':line.rate,
+          'total_amount':line.total,'sort_order':i});
+      }
+      await _recorder.record(d,actor,now,_uuid.v4(),'hold_bill',id,{
+        'purchase_id':purchase,'business_date':date,'total':total,'items':items,
+      });
+      return id;
+    });
+  }
+
+  Future<List<BillSummary>> heldBills() async {
+    final d=await _setup.details();
+    await _actor(d);
+    final rows=await _query(
+      '''SELECT b.id,b.business_date,
+         coalesce((SELECT sum(p.total_amount) FROM bill_purchases p
+           WHERE p.shop_id=b.shop_id AND p.bill_id=b.id),0) AS total
+         FROM bills b WHERE b.shop_id=? AND b.status='held'
+         ORDER BY b.updated_at DESC,b.id DESC LIMIT 100''',
+      [d.shopId],
+    );
+    return rows.map((r)=>BillSummary(id:r.read<String>('id'),
+      number:'Hold Bill',date:r.read<String>('business_date'),
+      customer:'',total:r.read<int>('total'),paid:0)).toList();
+  }
+
+  Future<HeldBill> loadHeld(String id) async {
+    final d=await _setup.details();
+    await _actor(d);
+    return _db.transaction(() async {
+      final bills=await _query(
+        "SELECT business_date FROM bills WHERE shop_id=? AND id=? AND status='held'",
+        [d.shopId,id],
+      );
+      if(bills.length!=1){throw StateError('Hold bill nahi mila.');}
+      final rows=await _query(
+        '''SELECT i.* FROM bill_items i JOIN bill_purchases p
+           ON p.shop_id=i.shop_id AND p.id=i.purchase_id
+           WHERE p.shop_id=? AND p.bill_id=? ORDER BY i.sort_order,i.id''',
+        [d.shopId,id],
+      );
+      final lines=rows.map((i)=>BillLine(
+        product:ProductItem(
+          id:i.readNullable<String>('product_variant_id')??'',
+          name:i.read<String>('product_name'),unit:i.read<String>('unit_name'),
+          rate:i.read<int>('sale_rate'),active:true,
+          brand:i.readNullable<String>('brand_name')??'',
+          size:i.readNullable<String>('size')??'',
+          color:i.readNullable<String>('color')??'',
+          grade:i.readNullable<String>('grade')??'',
+        ),
+        quantity:i.read<int>('quantity_milli'),rate:i.read<int>('sale_rate'),
+      )).toList();
+      return HeldBill(id,bills.single.read<String>('business_date'),
+        lines.fold<int>(0,(sum,line)=>sum+line.total),lines);
+    });
+  }
+
+  Future<void> deleteHeld(String id) async {
+    final d=await _setup.details();
+    await _guard.requireWrite(shopId:d.shopId);
+    await _db.transaction(() async {
+      final actor=(await _actor(d)).read<String>('id');
+      final rows=await _query(
+        "SELECT id FROM bills WHERE shop_id=? AND id=? AND status='held'",
+        [d.shopId,id],
+      );
+      if(rows.length!=1){throw StateError('Hold bill nahi mila.');}
+      final now=DateTime.now().toUtc().toIso8601String();
+      await _db.customStatement(
+        "UPDATE bills SET status='deleted',updated_at=?,version=version+1 WHERE shop_id=? AND id=? AND status='held'",
+        [now,d.shopId,id],
+      );
+      await _recorder.record(d,actor,now,_uuid.v4(),'delete_held_bill',id,{'status':'deleted'});
     });
   }
 }

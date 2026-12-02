@@ -16,8 +16,30 @@ final recentBillsProvider = FutureProvider.autoDispose<List<BillSummary>>(
 );
 
 class BillingController extends Notifier<List<BillLine>> {
+  String? heldId;
+
   @override
   List<BillLine> build() => [];
+
+  Future<void> hold() async {
+    await ref.read(billingRepositoryProvider).hold(state, heldId: heldId);
+    if (ref.mounted) {
+      heldId = null;
+      state = [];
+    }
+  }
+
+  Future<void> resume(String id) async {
+    final bill = await ref.read(billingRepositoryProvider).loadHeld(id);
+    if (ref.mounted) {
+      heldId = id;
+      state = bill.lines;
+    }
+  }
+
+  Future<List<BillSummary>> heldBills() => ref.read(billingRepositoryProvider).heldBills();
+
+  Future<void> deleteHeld(String id) => ref.read(billingRepositoryProvider).deleteHeld(id);
 
   void add(BillLine line) => state = [...state, line];
 
@@ -39,8 +61,9 @@ class BillingController extends Notifier<List<BillLine>> {
       ref.read(billingRepositoryProvider).openDay(amounts);
 
   Future<BillSummary> save(BillPaymentInput input) async {
-    final result = await ref.read(billingRepositoryProvider).save(state, input);
+    final result = await ref.read(billingRepositoryProvider).save(state, input, heldId: heldId);
     if (ref.mounted) {
+      heldId = null;
       state = [];
       ref.invalidate(recentBillsProvider);
     }

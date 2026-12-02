@@ -116,3 +116,12 @@ class ReceiptPayment {
   final int amount;
   final String status;
 }
+
+class HeldBill {
+  const HeldBill(this.id, this.date, this.total, this.lines);
+
+  final String id;
+  final String date;
+  final int total;
+  final List<BillLine> lines;
+}
