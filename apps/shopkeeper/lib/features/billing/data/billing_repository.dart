@@ -37,6 +37,7 @@ class BillingRepository {
   final LedgerRepository _ledger;
   final OperationRecorder _recorder;
   static const _uuid = Uuid();
+  static const int _maxSafeInteger = 9007199254740991;
 
   Future<List<QueryRow>> _query(String sql, List<String> args) => _db
       .customSelect(
@@ -312,7 +313,7 @@ class BillingRepository {
               line.rate > 99999999999 ||
               line.product.name.trim().isEmpty ||
               line.product.unit.trim().isEmpty ||
-              line.quantity > 9223372036854775307 ~/ line.rate,
+              line.quantity > _maxSafeInteger ~/ line.rate,
         )) {
       throw const FormatException('Maal ki quantity aur rate sahi likhein.');
     }
@@ -1051,7 +1052,7 @@ class BillingRepository {
               line.quantity > 999999999 ||
               line.rate <= 0 ||
               line.rate > 99999999999 ||
-              line.quantity > 9223372036854775307 ~/ line.rate ||
+              line.quantity > _maxSafeInteger ~/ line.rate ||
               line.product.name.trim().isEmpty ||
               line.product.unit.trim().isEmpty,
         )) {
@@ -1282,7 +1283,7 @@ class BillingRepository {
               l.rate <= 0 ||
               l.quantity > 999999999 ||
               l.rate > 99999999999 ||
-              l.quantity > 9223372036854775307 ~/ l.rate,
+              l.quantity > _maxSafeInteger ~/ l.rate,
         )) {
       throw const FormatException('Quantity aur rate check karein.');
     }
