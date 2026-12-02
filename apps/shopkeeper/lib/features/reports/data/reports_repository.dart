@@ -1,24 +1,31 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../../core/database/database_provider.dart';
+import '../../../core/database/operation_recorder.dart';
+import '../../../core/finance/ledger_repository.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
+import '../../subscription/data/license_write_guard.dart';
 import '../models/daily_report.dart';
 
 final reportsRepositoryProvider = Provider<ReportsRepository>(
   (ref) => ReportsRepository(
     ref.watch(databaseProvider),
     ref.watch(shopSetupProvider),
+    ref.watch(licenseWriteGuardProvider),
   ),
 );
 
 class ReportsRepository {
-  const ReportsRepository(this.db, this.setup);
+  ReportsRepository(this.db, this.setup, this.guard);
 
   final AppDatabase db;
   final ShopSetupService setup;
+  final LicenseWriteGuard guard;
+  static const _uuid = Uuid();
 
   Future<List<QueryRow>> _query(String sql, List<String> args) => db
       .customSelect(
@@ -27,7 +34,8 @@ class ReportsRepository {
       )
       .get();
 
-  Future<void> _verifyWorker(ActivationDetails details) async {
+  Future<(ActivationDetails, String)> _actor() async {
+    final details = await setup.details();
     final rows = await _query(
       '''SELECT w.id
          FROM local_device_state s
@@ -41,6 +49,7 @@ class ReportsRepository {
     if (rows.length != 1) {
       throw StateError('Worker dobara select karein.');
     }
+    return (details, rows.single.read<String>('id'));
   }
 
   Future<DailyReport> summary(String startDate, String endDate) async {
@@ -50,8 +59,7 @@ class ReportsRepository {
       throw const FormatException('Report ki tareekh check karein.');
     }
 
-    final details = await setup.details();
-    await _verifyWorker(details);
+    final (details, _) = await _actor();
     final shopId = details.shopId;
     final dates = [shopId, startDate, endDate];
 
@@ -78,20 +86,20 @@ class ReportsRepository {
       '''SELECT
            coalesce(sum(CASE WHEN payment_type = 'recovery' THEN amount ELSE 0 END), 0) AS recovery,
            coalesce(sum(CASE WHEN payment_type = 'advance' THEN amount ELSE 0 END), 0) AS advance,
-           coalesce(sum(CASE WHEN payment_type = 'advance_refund' THEN amount ELSE 0 END), 0) AS refund
+           coalesce(sum(CASE WHEN payment_type IN ('advance_refund','return_refund') THEN amount ELSE 0 END), 0) AS refund
          FROM customer_payments
          WHERE shop_id = ? AND status = 'confirmed'
            AND business_date BETWEEN ? AND ?''',
       dates,
     )).single;
 
-    final returns = (await _query(
+    final returns = await _sum(
       '''SELECT coalesce(sum(total_amount), 0) AS amount
          FROM returns
          WHERE shop_id = ? AND status = 'confirmed'
            AND business_date BETWEEN ? AND ?''',
       dates,
-    )).single;
+    );
 
     final refundPaid = await _sum(
       '''SELECT coalesce(sum(amount), 0) AS amount
@@ -102,13 +110,13 @@ class ReportsRepository {
       dates,
     );
 
-    final expenses = (await _query(
+    final expenses = await _sum(
       '''SELECT coalesce(sum(amount), 0) AS amount
          FROM expenses
          WHERE shop_id = ? AND status = 'confirmed'
            AND business_date BETWEEN ? AND ?''',
       dates,
-    )).single;
+    );
 
     final expensesPaid = await _sum(
       '''SELECT coalesce(sum(p.amount), 0) AS amount
@@ -121,23 +129,75 @@ class ReportsRepository {
       [shopId, endDate, startDate, endDate],
     );
 
-    final painterCommission = await _sum(
-      '''SELECT coalesce(sum(amount), 0) AS amount
-         FROM painter_commissions
+    final painterTotals = (await _query(
+      '''SELECT
+           coalesce(sum(c.amount), 0) AS commission,
+           coalesce(sum(pp.amount), 0) AS paid,
+           coalesce(sum(CASE WHEN pp.payment_type = 'recovery' THEN pp.amount ELSE 0 END), 0) AS recovery
+         FROM painter_commissions c
+         LEFT JOIN painter_payments pp ON pp.shop_id = c.shop_id
+           AND pp.painter_id = (
+             SELECT bp.painter_id FROM bill_painters bp
+             WHERE bp.shop_id = c.shop_id AND bp.id = c.bill_painter_id
+           )
+           AND pp.status = 'confirmed'
+           AND pp.business_date BETWEEN ? AND ?
+         WHERE c.shop_id = ? AND c.status = 'confirmed'
+           AND c.business_date BETWEEN ? AND ?''',
+      [startDate, endDate, shopId, startDate, endDate],
+    )).single;
+
+    final painterRows = await _query(
+      '''SELECT p.id, p.name,
+           count(DISTINCT bp.bill_id) AS bill_count,
+           coalesce(sum(c.amount), 0) - coalesce((
+             SELECT sum(a.amount) FROM return_commission_adjustments a
+             JOIN painter_commissions pc ON pc.shop_id = a.shop_id
+               AND pc.id = a.commission_id
+             JOIN bill_painters pb ON pb.shop_id = pc.shop_id
+               AND pb.id = pc.bill_painter_id
+             WHERE a.shop_id = p.shop_id AND pb.painter_id = p.id
+               AND a.created_at <= ?
+           ), 0) AS commission,
+           coalesce((SELECT sum(pp.amount) FROM painter_payments pp
+             WHERE pp.shop_id = p.shop_id AND pp.painter_id = p.id
+               AND pp.payment_type IN ('payment','advance')
+               AND pp.status = 'confirmed' AND pp.business_date BETWEEN ? AND ?), 0) AS paid,
+           coalesce((SELECT sum(pp.amount) FROM painter_payments pp
+             WHERE pp.shop_id = p.shop_id AND pp.painter_id = p.id
+               AND pp.payment_type = 'recovery' AND pp.status = 'confirmed'
+               AND pp.business_date BETWEEN ? AND ?), 0) AS recovery
+         FROM painters p
+         JOIN bill_painters bp ON bp.shop_id = p.shop_id AND bp.painter_id = p.id
+         JOIN painter_commissions c ON c.shop_id = bp.shop_id
+           AND c.bill_painter_id = bp.id AND c.status = 'confirmed'
+         WHERE p.shop_id = ? AND c.business_date BETWEEN ? AND ?
+         GROUP BY p.id ORDER BY commission DESC, p.name COLLATE NOCASE''',
+      [DateTime.now().toUtc().toIso8601String(), startDate, endDate,
+       startDate, endDate, shopId, startDate, endDate],
+    );
+
+    final owner = (await _query(
+      '''SELECT
+           coalesce(sum(CASE WHEN transaction_type = 'contribution' THEN amount ELSE 0 END), 0) AS contribution,
+           coalesce(sum(CASE WHEN transaction_type = 'withdrawal' THEN amount ELSE 0 END), 0) AS withdrawal,
+           coalesce(sum(CASE WHEN transaction_type = 'other_payment' THEN amount ELSE 0 END), 0) AS other_payment
+         FROM owner_transactions
+         WHERE shop_id = ? AND status = 'confirmed'
+           AND business_date BETWEEN ? AND ?''',
+      dates,
+    )).single;
+
+    final transfers = await _sum(
+      '''SELECT coalesce(sum(amount), 0) AS amount FROM account_transfers
          WHERE shop_id = ? AND status = 'confirmed'
            AND business_date BETWEEN ? AND ?''',
       dates,
     );
 
-    final painterPayments = (await _query(
-      '''SELECT
-           coalesce(sum(CASE WHEN payment_type IN ('payment','advance') THEN amount ELSE 0 END), 0) AS paid,
-           coalesce(sum(CASE WHEN payment_type = 'recovery' THEN amount ELSE 0 END), 0) AS recovery
-         FROM painter_payments
-         WHERE shop_id = ? AND status = 'confirmed'
-           AND business_date BETWEEN ? AND ?''',
-      dates,
-    )).single;
+    final accounts = await _accountReports(shopId, startDate, endDate);
+    final workers = await _workerReports(shopId, startDate, endDate);
+    final sync = await _syncStatus(shopId);
 
     return DailyReport(
       startDate: startDate,
@@ -148,14 +208,229 @@ class ReportsRepository {
       customerRecovery: customerPayments.read<int>('recovery'),
       customerAdvance: customerPayments.read<int>('advance'),
       customerRefund: customerPayments.read<int>('refund'),
-      returnTotal: returns.read<int>('amount'),
+      returnTotal: returns,
       refundPaid: refundPaid,
-      expenses: expenses.read<int>('amount'),
+      expenses: expenses,
       expensesPaid: expensesPaid,
-      painterCommission: painterCommission,
-      painterPaid: painterPayments.read<int>('paid'),
-      painterRecovery: painterPayments.read<int>('recovery'),
+      painterCommission: painterTotals.read<int>('commission'),
+      painterPaid: painterTotals.read<int>('paid'),
+      painterRecovery: painterTotals.read<int>('recovery'),
+      ownerContribution: owner.read<int>('contribution'),
+      ownerWithdrawal: owner.read<int>('withdrawal'),
+      otherPayments: owner.read<int>('other_payment'),
+      transfers: transfers,
+      accounts: accounts,
+      painters: painterRows.map((r) => PainterDailyReport(
+        id: r.read<String>('id'),
+        name: r.read<String>('name'),
+        billCount: r.read<int>('bill_count'),
+        commission: r.read<int>('commission'),
+        paid: r.read<int>('paid'),
+        recovery: r.read<int>('recovery'),
+      )).toList(),
+      workers: workers,
+      sync: sync,
     );
+  }
+
+  Future<List<AccountDailyReport>> _accountReports(
+    String shopId, String startDate, String endDate,
+  ) async {
+    final rows = await _query(
+      '''SELECT a.id,a.name,a.account_category,
+           coalesce(o.actual_amount,0) AS opening,
+           coalesce(m.incoming,0) AS incoming,
+           coalesce(m.outgoing,0) AS outgoing,
+           coalesce(c.actual_amount,0) AS actual_closing,
+           CASE WHEN o.id IS NULL THEN 0 ELSE 1 END AS has_opening,
+           CASE WHEN c.id IS NULL THEN 0 ELSE 1 END AS has_closing
+         FROM accounts a
+         LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
+         LEFT JOIN daily_openings o ON o.shop_id=a.shop_id AND o.account_id=a.id
+           AND o.business_date=?
+         LEFT JOIN daily_closings c ON c.shop_id=a.shop_id AND c.account_id=a.id
+           AND c.business_date=?
+         LEFT JOIN (
+           SELECT l.account_id,
+             sum(l.debit_amount) AS incoming,
+             sum(l.credit_amount) AS outgoing
+           FROM ledger_entries l
+           JOIN financial_transactions t ON t.shop_id=l.shop_id
+             AND t.id=l.transaction_id
+           WHERE l.shop_id=? AND t.business_date BETWEEN ? AND ?
+           GROUP BY l.account_id
+         ) m ON m.account_id=a.id
+         WHERE a.shop_id=? AND a.is_active=1
+           AND (a.account_category IN ('bank','wallet')
+             OR (a.account_category='cash' AND w.role='owner'))
+         ORDER BY a.account_category,a.name COLLATE NOCASE''',
+      [startDate, endDate, shopId, startDate, endDate, shopId],
+    );
+    return rows.map((r) {
+      final opening = r.read<int>('opening');
+      final incoming = r.read<int>('incoming');
+      final outgoing = r.read<int>('outgoing');
+      return AccountDailyReport(
+        id: r.read<String>('id'),
+        name: r.read<String>('name'),
+        category: r.read<String>('account_category'),
+        opening: opening,
+        incoming: incoming,
+        outgoing: outgoing,
+        expected: opening + incoming - outgoing,
+        actualClosing: r.read<int>('actual_closing'),
+        hasOpening: r.read<int>('has_opening') == 1,
+        hasClosing: r.read<int>('has_closing') == 1,
+      );
+    }).toList();
+  }
+
+  Future<List<WorkerFundsReport>> _workerReports(
+    String shopId, String startDate, String endDate,
+  ) async {
+    final rows = await _query(
+      '''SELECT w.id,w.name,
+           coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance,
+           coalesce(sum(CASE WHEN t.business_date BETWEEN ? AND ?
+             THEN l.debit_amount ELSE 0 END),0) AS incoming,
+           coalesce(sum(CASE WHEN t.business_date BETWEEN ? AND ?
+             THEN l.credit_amount ELSE 0 END),0) AS outgoing
+         FROM workers w
+         JOIN accounts a ON a.shop_id=w.shop_id AND a.worker_id=w.id
+           AND a.account_category='cash'
+         LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
+         LEFT JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
+         WHERE w.shop_id=? AND w.role<>'owner'
+         GROUP BY w.id ORDER BY w.status='active' DESC,w.name COLLATE NOCASE''',
+      [startDate, endDate, startDate, endDate, shopId],
+    );
+    return rows.map((r) => WorkerFundsReport(
+      id: r.read<String>('id'),
+      name: r.read<String>('name'),
+      balance: r.read<int>('balance'),
+      incoming: r.read<int>('incoming'),
+      outgoing: r.read<int>('outgoing'),
+    )).toList();
+  }
+
+  Future<SyncReportStatus> _syncStatus(String shopId) async {
+    final rows = await _query(
+      '''SELECT
+           coalesce(sum(CASE WHEN status IN ('pending','processing') THEN 1 ELSE 0 END),0) AS pending,
+           coalesce(sum(CASE WHEN status='failed' THEN 1 ELSE 0 END),0) AS failed,
+           coalesce(sum(CASE WHEN status='conflict' THEN 1 ELSE 0 END),0) AS conflicts
+         FROM sync_outbox WHERE shop_id=?''',
+      [shopId],
+    );
+    final state = await _query(
+      'SELECT last_synced_at FROM sync_state WHERE shop_id=?',
+      [shopId],
+    );
+    final row = rows.single;
+    return SyncReportStatus(
+      pending: row.read<int>('pending'),
+      failed: row.read<int>('failed'),
+      conflicts: row.read<int>('conflicts'),
+      lastSyncedAt: state.isEmpty ? null : state.single.readNullable<String>('last_synced_at'),
+    );
+  }
+
+  Future<List<Map<String, Object?>>> openingAccounts() async {
+    final (details, _) = await _actor();
+    final date = businessDate(DateTime.now().toUtc().toIso8601String());
+    final rows = await _query(
+      '''SELECT a.id,a.name FROM accounts a
+         LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
+         WHERE a.shop_id=? AND a.is_active=1
+           AND (a.account_category IN ('bank','wallet')
+             OR (a.account_category='cash' AND w.role='owner'))
+           AND NOT EXISTS (SELECT 1 FROM daily_openings o
+             WHERE o.shop_id=a.shop_id AND o.account_id=a.id
+               AND o.business_date=?)
+         ORDER BY a.name COLLATE NOCASE''',
+      [details.shopId, date],
+    );
+    return rows.map((r) => {
+      'id': r.read<String>('id'),
+      'name': r.read<String>('name'),
+    }).toList();
+  }
+
+  Future<void> saveOpenings(Map<String, int> amounts) async {
+    final (details, actor) = await _actor();
+    await guard.requireWrite(shopId: details.shopId);
+    final now = DateTime.now().toUtc().toIso8601String();
+    final date = businessDate(now);
+    if (amounts.values.any((v) => v < 0 || v > 99999999999)) {
+      throw const FormatException('Opening balance sahi likhein.');
+    }
+    await db.transaction(() async {
+      final missing = await openingAccounts();
+      if (missing.any((a) => !amounts.containsKey(a['id']))) {
+        throw StateError('Tamam accounts ka opening balance likhein.');
+      }
+      for (final account in missing) {
+        final id = _uuid.v4();
+        await db.customStatement(
+          '''INSERT INTO daily_openings
+             (id,shop_id,worker_id,device_id,business_date,account_id,
+              actual_amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)''',
+          [id, details.shopId, actor, details.deviceId, date,
+           account['id'], amounts[account['id']], now, now],
+        );
+        await OperationRecorder(db).record(
+          details, actor, now, _uuid.v4(), 'daily_opening', id,
+          {'account_id': account['id'], 'amount': amounts[account['id']], 'date': date},
+        );
+      }
+    });
+  }
+
+  Future<void> saveClosings(Map<String, int> amounts) async {
+    final (details, actor) = await _actor();
+    await guard.requireWrite(shopId: details.shopId);
+    final now = DateTime.now().toUtc().toIso8601String();
+    final date = businessDate(now);
+    if (amounts.values.any((v) => v < 0 || v > 99999999999)) {
+      throw const FormatException('Closing balance sahi likhein.');
+    }
+    await db.transaction(() async {
+      final report = await summary(date, date);
+      final missing = report.accounts.where((a) => !a.hasOpening).toList();
+      if (missing.isNotEmpty) {
+        throw StateError('Pehle tamam accounts ka opening balance likhein.');
+      }
+      for (final account in report.accounts) {
+        final actual = amounts[account.id];
+        if (actual == null) continue;
+        final id = _uuid.v4();
+        final existing = await _query(
+          'SELECT id FROM daily_closings WHERE shop_id=? AND account_id=? AND business_date=?',
+          [details.shopId, account.id, date],
+        );
+        if (existing.isEmpty) {
+          await db.customStatement(
+            '''INSERT INTO daily_closings
+              (id,shop_id,worker_id,device_id,business_date,account_id,
+               expected_amount,actual_amount,created_at,updated_at)
+              VALUES (?,?,?,?,?,?,?,?,?,?)''',
+            [id, details.shopId, actor, details.deviceId, date, account.id,
+             account.expected, actual, now, now],
+          );
+        } else {
+          await db.customStatement(
+            '''UPDATE daily_closings SET expected_amount=?,actual_amount=?,
+               updated_at=?,version=version+1 WHERE shop_id=? AND id=?''',
+            [account.expected, actual, now, details.shopId, existing.single.read<String>('id')],
+          );
+        }
+        await OperationRecorder(db).record(
+          details, actor, now, _uuid.v4(), 'daily_closing', id,
+          {'account_id': account.id, 'expected': account.expected, 'actual': actual,
+           'difference': actual - account.expected, 'date': date},
+        );
+      }
+    });
   }
 
   Future<int> _sum(String sql, List<String> args) async {

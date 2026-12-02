@@ -1,3 +1,64 @@
+class AccountDailyReport {
+  const AccountDailyReport({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.opening,
+    required this.incoming,
+    required this.outgoing,
+    required this.expected,
+    required this.actualClosing,
+    required this.hasOpening,
+    required this.hasClosing,
+  });
+
+  final String id, name, category;
+  final int opening, incoming, outgoing, expected, actualClosing;
+  final bool hasOpening, hasClosing;
+  int get difference => hasClosing ? actualClosing - expected : 0;
+}
+
+class PainterDailyReport {
+  const PainterDailyReport({
+    required this.id,
+    required this.name,
+    required this.billCount,
+    required this.commission,
+    required this.paid,
+    required this.recovery,
+  });
+
+  final String id, name;
+  final int billCount, commission, paid, recovery;
+  int get balance => commission - paid + recovery;
+}
+
+class WorkerFundsReport {
+  const WorkerFundsReport({
+    required this.id,
+    required this.name,
+    required this.balance,
+    required this.incoming,
+    required this.outgoing,
+  });
+
+  final String id, name;
+  final int balance, incoming, outgoing;
+}
+
+class SyncReportStatus {
+  const SyncReportStatus({
+    required this.pending,
+    required this.failed,
+    required this.conflicts,
+    required this.lastSyncedAt,
+  });
+
+  final int pending, failed, conflicts;
+  final String? lastSyncedAt;
+  bool get incomplete => pending > 0 || failed > 0 || conflicts > 0;
+}
+
 class DailyReport {
   const DailyReport({
     required this.startDate,
@@ -15,13 +76,26 @@ class DailyReport {
     required this.painterCommission,
     required this.painterPaid,
     required this.painterRecovery,
+    required this.ownerContribution,
+    required this.ownerWithdrawal,
+    required this.otherPayments,
+    required this.transfers,
+    required this.accounts,
+    required this.painters,
+    required this.workers,
+    required this.sync,
   });
 
   final String startDate, endDate;
   final int billCount, sales, billReceived, customerRecovery;
   final int customerAdvance, customerRefund, returnTotal, refundPaid;
   final int expenses, expensesPaid, painterCommission, painterPaid;
-  final int painterRecovery;
+  final int painterRecovery, ownerContribution, ownerWithdrawal;
+  final int otherPayments, transfers;
+  final List<AccountDailyReport> accounts;
+  final List<PainterDailyReport> painters;
+  final List<WorkerFundsReport> workers;
+  final SyncReportStatus sync;
 
   int get expensesPending => (expenses - expensesPaid).clamp(0, expenses);
 }
