@@ -25,24 +25,7 @@ class _HeldBillsListState extends State<HeldBillsList> {
     }
     setState(() => _busy = true);
     try {
-      final confirmed = await showAppConfirmation(
-        context,
-        title: 'Hold bill delete karein?',
-        message: 'Yeh incomplete bill list se hat jayega.',
-        confirmLabel: 'Delete',
-        destructive: true,
-      );
-      if (!confirmed || !mounted) {
-        return;
-      }
-      await runAppProgress<bool>(
-        context,
-        message: 'Bill delete ho raha hai...',
-        action: () async {
-          await widget.delete(bill.id);
-          return true;
-        },
-      );
+      await widget.delete(bill.id);
       if (mounted) {
         setState(() => _future = widget.load());
       }
@@ -89,12 +72,8 @@ class _HeldBillsListState extends State<HeldBillsList> {
           for (final bill in bills) ...[
             HeldBillCard(
               bill: bill,
-              onTap: () {
-                if (!_busy) {
-                  Navigator.pop(context, bill.id);
-                }
-              },
-              onDelete: () => _delete(bill),
+              onTap: _busy ? null : () => Navigator.pop(context, bill.id),
+              onDelete: _busy ? null : () => _delete(bill),
             ),
             const SizedBox(height: AppSpacing.sm),
           ],

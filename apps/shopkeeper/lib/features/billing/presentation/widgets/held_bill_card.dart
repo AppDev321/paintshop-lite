@@ -14,8 +14,8 @@ class HeldBillCard extends StatelessWidget {
   });
 
   final HeldBillSummary bill;
-  final VoidCallback onTap;
-  final VoidCallback onDelete;
+  final VoidCallback? onTap;
+  final VoidCallback? onDelete;
 
   String _time(BuildContext context) {
     final date = bill.updatedAt.toUtc().add(const Duration(hours: 5));
@@ -30,10 +30,7 @@ class HeldBillCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final title = bill.firstItem.isEmpty ? 'Hold Bill' : bill.firstItem;
     return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
+      child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -83,41 +80,28 @@ class HeldBillCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               const Divider(),
               const SizedBox(height: AppSpacing.sm),
+              Text(_time(context), style: theme.textTheme.bodySmall),
+              const SizedBox(height: AppSpacing.sm),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Text(
-                      _time(context),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Hold bill delete karein',
-                    icon: Icon(
-                      LucideIcons.trash2,
-                      size: 20,
-                      color: colors.error,
-                    ),
+                  TextButton.icon(
                     onPressed: onDelete,
+                    style: TextButton.styleFrom(foregroundColor: colors.error),
+                    icon: const Icon(LucideIcons.trash2, size: 18),
+                    label: const Text('Delete'),
                   ),
-                  Text(
-                    'Resume',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: 18,
-                    color: colors.primary,
+                  const SizedBox(width: AppSpacing.xl),
+                  FilledButton.icon(
+                    onPressed: onTap,
+                    icon: const Icon(LucideIcons.chevronRight, size: 18),
+                    label: const Text('Resume'),
                   ),
                 ],
               ),
             ],
           ),
         ),
-      ),
     );
   }
 }
