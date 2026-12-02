@@ -248,8 +248,13 @@ class BillingRepository {
     String now,
   ) async {
     if (input.customerId != null) {
-      final rows = await _query('SELECT id FROM customers WHERE shop_id=? AND id=? AND is_active=1', [d.shopId,input.customerId!]);
-      if (rows.length != 1) {throw StateError('Customer dobara select karein.');}
+      final rows = await _query(
+        'SELECT id FROM customers WHERE shop_id=? AND id=? AND is_active=1',
+        [d.shopId, input.customerId!],
+      );
+      if (rows.length != 1) {
+        throw StateError('Customer dobara select karein.');
+      }
       return rows.single.read<String>('id');
     }
     final name = input.customerName.trim();
@@ -325,13 +330,17 @@ class BillingRepository {
         input.discount < 0 ||
         total <= 0 ||
         input.paid < 0 ||
-        input.previousDue < 0 || input.previousDue > 99999999999 ||
-        input.advanceUsed < 0 || input.advanceUsed > total ||
+        input.previousDue < 0 ||
+        input.previousDue > 99999999999 ||
+        input.advanceUsed < 0 ||
+        input.advanceUsed > total ||
         input.paid > total - input.advanceUsed + input.previousDue ||
         input.primaryAmount < 0 ||
         (input.primaryAmount > 0 && input.accountId == null) ||
         payments.length > 20 ||
-        payments.any((p) => p.amount <= 0 || p.amount > total + input.previousDue) ||
+        payments.any(
+          (p) => p.amount <= 0 || p.amount > total + input.previousDue,
+        ) ||
         payments.map((p) => p.accountId).toSet().length != payments.length ||
         payments.fold<int>(0, (sum, p) => sum + p.amount) != input.paid) {
       throw const FormatException('Bill aur payment ki raqam sahi likhein.');
@@ -357,9 +366,12 @@ class BillingRepository {
         }
       }
       final customer = await _customer(d, input, now);
-      final billPaid = input.paid < total - input.advanceUsed ? input.paid : total - input.advanceUsed;
+      final billPaid = input.paid < total - input.advanceUsed
+          ? input.paid
+          : total - input.advanceUsed;
       final recovery = input.paid - billPaid;
-      if ((billPaid < total || recovery > 0 || input.advanceUsed > 0) && customer == null) {
+      if ((billPaid < total || recovery > 0 || input.advanceUsed > 0) &&
+          customer == null) {
         throw const FormatException(
           'Udhaar ke liye customer naam aur mobile zaroori hain.',
         );
@@ -371,9 +383,14 @@ class BillingRepository {
              coalesce(sum(CASE WHEN a.system_code='customer_advance'
              THEN e.credit_amount-e.debit_amount ELSE 0 END),0) AS advance
              FROM ledger_entries e JOIN accounts a ON a.shop_id=e.shop_id AND a.id=e.account_id
-             WHERE e.shop_id=? AND e.customer_id=?''',[d.shopId,customer])).single;
-        if (recovery > balances.read<int>('due') || input.advanceUsed > balances.read<int>('advance')) {
-          throw StateError('Customer ka balance badal gaya hai. Payment dobara check karein.');
+             WHERE e.shop_id=? AND e.customer_id=?''',
+          [d.shopId, customer],
+        )).single;
+        if (recovery > balances.read<int>('due') ||
+            input.advanceUsed > balances.read<int>('advance')) {
+          throw StateError(
+            'Customer ka balance badal gaya hai. Payment dobara check karein.',
+          );
         }
       }
       final salePayments = <BillPaymentPart>[];
@@ -381,8 +398,14 @@ class BillingRepository {
       var remaining = billPaid;
       for (final payment in payments) {
         final applied = payment.amount < remaining ? payment.amount : remaining;
-        if (applied > 0) {salePayments.add(BillPaymentPart(payment.accountId,applied));}
-        if (payment.amount > applied) {recoveries.add(BillPaymentPart(payment.accountId,payment.amount-applied));}
+        if (applied > 0) {
+          salePayments.add(BillPaymentPart(payment.accountId, applied));
+        }
+        if (payment.amount > applied) {
+          recoveries.add(
+            BillPaymentPart(payment.accountId, payment.amount - applied),
+          );
+        }
         remaining -= applied;
       }
       final sequence = actorRow.read<int>('next_bill_sequence');
@@ -600,35 +623,118 @@ class BillingRepository {
           'status': 'confirmed',
         });
       }
-      final recoveryRecords = <Map<String,Object?>>[];
+      final recoveryRecords = <Map<String, Object?>>[];
       for (final payment in recoveries) {
-        final receivable = await _system(d,'customer_receivable','asset',now);
+        final receivable = await _system(
+          d,
+          'customer_receivable',
+          'asset',
+          now,
+        );
         final recoveryId = _uuid.v4();
         await _db.customStatement(
           '''INSERT INTO customer_payments
              (id,shop_id,worker_id,device_id,business_date,customer_id,account_id,payment_type,
               amount,notes,verified_at,created_at,updated_at)
              VALUES (?,?,?,?,?,?,?,'recovery',?,?,?,?,?)''',
-          [recoveryId,d.shopId,actor,d.deviceId,date,customer,payment.accountId,
-           payment.amount,'Purana udhaar with bill $number',now,now,now]);
-        postings.add(await _ledger.post(d,actor,now,op,recoveryId,'customer_recovery',
-          'Purana udhaar — $number',payment.accountId,receivable,payment.amount,creditCustomerId:customer));
-        recoveryRecords.add({'id':recoveryId,'customer_id':customer,'account_id':payment.accountId,'amount':payment.amount});
+          [
+            recoveryId,
+            d.shopId,
+            actor,
+            d.deviceId,
+            date,
+            customer,
+            payment.accountId,
+            payment.amount,
+            'Purana udhaar with bill $number',
+            now,
+            now,
+            now,
+          ],
+        );
+        postings.add(
+          await _ledger.post(
+            d,
+            actor,
+            now,
+            op,
+            recoveryId,
+            'customer_recovery',
+            'Purana udhaar — $number',
+            payment.accountId,
+            receivable,
+            payment.amount,
+            creditCustomerId: customer,
+          ),
+        );
+        recoveryRecords.add({
+          'id': recoveryId,
+          'customer_id': customer,
+          'account_id': payment.accountId,
+          'amount': payment.amount,
+        });
       }
       if (input.advanceUsed > 0) {
-        final advance = await _system(d,'customer_advance','liability',now);
-        final receivable = await _system(d,'customer_receivable','asset',now);
+        final advance = await _system(d, 'customer_advance', 'liability', now);
+        final receivable = await _system(
+          d,
+          'customer_receivable',
+          'asset',
+          now,
+        );
         final offsetId = _uuid.v4();
         await _db.customStatement(
           '''INSERT INTO customer_payments (id,shop_id,worker_id,device_id,business_date,customer_id,payment_type,amount,notes,created_at,updated_at)
              VALUES (?,?,?,?,?,?,'advance_offset',?,?,?,?)''',
-          [offsetId,d.shopId,actor,d.deviceId,date,customer,input.advanceUsed,'Advance used on $number',now,now]);
+          [
+            offsetId,
+            d.shopId,
+            actor,
+            d.deviceId,
+            date,
+            customer,
+            input.advanceUsed,
+            'Advance used on $number',
+            now,
+            now,
+          ],
+        );
         await _db.customStatement(
           '''INSERT INTO customer_payment_allocations (id,shop_id,payment_id,purchase_id,amount,created_at,updated_at)
-             VALUES (?,?,?,?,?,?,?)''',[_uuid.v4(),d.shopId,offsetId,purchase,input.advanceUsed,now,now]);
-        postings.add(await _ledger.post(d,actor,now,op,offsetId,'customer_advance_offset',
-          'Advance — $number',advance,receivable,input.advanceUsed,debitCustomerId:customer,creditCustomerId:customer));
-        recoveryRecords.add({'id':offsetId,'customer_id':customer,'purchase_id':purchase,'amount':input.advanceUsed,'payment_type':'advance_offset'});
+             VALUES (?,?,?,?,?,?,?)''',
+          [
+            _uuid.v4(),
+            d.shopId,
+            offsetId,
+            purchase,
+            input.advanceUsed,
+            now,
+            now,
+          ],
+        );
+        postings.add(
+          await _ledger.post(
+            d,
+            actor,
+            now,
+            op,
+            offsetId,
+            'customer_advance_offset',
+            'Advance — $number',
+            advance,
+            receivable,
+            input.advanceUsed,
+            debitCustomerId: customer,
+            creditCustomerId: customer,
+          ),
+        );
+        recoveryRecords.add({
+          'id': offsetId,
+          'customer_id': customer,
+          'purchase_id': purchase,
+          'amount': input.advanceUsed,
+          'payment_type': 'advance_offset',
+        });
       }
       final commissionRecords = <Map<String, Object?>>[];
       final painterIds = <String>{};
@@ -811,10 +917,15 @@ class BillingRepository {
            ORDER BY c.created_at,c.id''',
         [d.shopId, id],
       );
-      final allocated = await _query('''SELECT coalesce(sum(a.amount),0) AS amount FROM customer_payment_allocations a JOIN bill_purchases p ON p.shop_id=a.shop_id AND p.id=a.purchase_id JOIN customer_payments cp ON cp.shop_id=a.shop_id AND cp.id=a.payment_id WHERE p.shop_id=? AND p.bill_id=? AND cp.status='confirmed' ''',[d.shopId,id]);
-      final paid = payments
-          .where((p) => p.read<String>('status') == 'confirmed')
-          .fold<int>(0, (sum, p) => sum + p.read<int>('amount')) + allocated.single.read<int>('amount');
+      final allocated = await _query(
+        '''SELECT coalesce(sum(a.amount),0) AS amount FROM customer_payment_allocations a JOIN bill_purchases p ON p.shop_id=a.shop_id AND p.id=a.purchase_id JOIN customer_payments cp ON cp.shop_id=a.shop_id AND cp.id=a.payment_id WHERE p.shop_id=? AND p.bill_id=? AND cp.status='confirmed' ''',
+        [d.shopId, id],
+      );
+      final paid =
+          payments
+              .where((p) => p.read<String>('status') == 'confirmed')
+              .fold<int>(0, (sum, p) => sum + p.read<int>('amount')) +
+          allocated.single.read<int>('amount');
       return BillReceipt(
         summary: BillSummary(
           id: id,

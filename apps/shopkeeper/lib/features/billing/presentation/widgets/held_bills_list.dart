@@ -47,7 +47,11 @@ class _HeldBillsListState extends State<HeldBillsList> {
       final future = Future.value(bills);
       setState(() {
         _future = future;
-        _error = stillHeld ? (deleteError == null ? 'Hold bill delete nahi hua.' : BillingController.errorMessage(deleteError)) : null;
+        _error = stillHeld
+            ? (deleteError == null
+                  ? 'Hold bill delete nahi hua.'
+                  : BillingController.errorMessage(deleteError))
+            : null;
         _busy = false;
       });
     } catch (error, stack) {
@@ -88,11 +92,25 @@ class _HeldBillsListState extends State<HeldBillsList> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_error != null) ...[Text(_error!, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error)), const SizedBox(height: AppSpacing.sm)],
-          Text('${bills.length} hold bills', style: Theme.of(context).textTheme.bodySmall),
+          if (_error != null) ...[
+            Text(
+              _error!,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          Text(
+            '${bills.length} hold bills',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(height: AppSpacing.md),
           for (final bill in bills) ...[
-            HeldBillCard(bill: bill, onTap: _busy ? null : () => Navigator.pop(context, bill.id), onDelete: _busy ? null : () => _delete(bill)),
+            HeldBillCard(
+              bill: bill,
+              onTap: _busy ? null : () => Navigator.pop(context, bill.id),
+              onDelete: _busy ? null : () => _delete(bill),
+            ),
             const SizedBox(height: AppSpacing.sm),
           ],
         ],

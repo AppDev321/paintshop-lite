@@ -11,7 +11,11 @@ import '../../../products/presentation/widgets/product_form.dart';
 import '../../controllers/billing_controller.dart';
 
 class BillProductPicker extends StatefulWidget {
-  const BillProductPicker({super.key, required this.search, required this.create});
+  const BillProductPicker({
+    super.key,
+    required this.search,
+    required this.create,
+  });
 
   final Future<List<ProductItem>> Function(String) search;
   final Future<void> Function(ProductInput) create;
@@ -115,8 +119,13 @@ class _BillProductPickerState extends State<BillProductPicker> {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        AppButton(label: 'Naya Maal Add Karein', icon: LucideIcons.plus,
-          fullWidth: true, loading: _busy, onPressed: _busy ? null : _create),
+        AppButton(
+          label: 'Naya Maal Add Karein',
+          icon: LucideIcons.plus,
+          fullWidth: true,
+          loading: _busy,
+          onPressed: _busy ? null : _create,
+        ),
         if (_error != null) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(_error!, style: TextStyle(color: colors.error)),
@@ -129,39 +138,63 @@ class _BillProductPickerState extends State<BillProductPicker> {
               return const AppLoading();
             }
             if (snapshot.hasError) {
-              return AppErrorState(message: 'Maal load nahi hua.',
-                onRetry: () => _refresh(_searchController.text));
+              return AppErrorState(
+                message: 'Maal load nahi hua.',
+                onRetry: () => _refresh(_searchController.text),
+              );
             }
             final rows = snapshot.data ?? [];
             if (rows.isEmpty) {
-              return const AppEmptyState(message: 'Maal nahi mila. Naya maal add karein.',
-                icon: LucideIcons.package);
+              return const AppEmptyState(
+                message: 'Maal nahi mila. Naya maal add karein.',
+                icon: LucideIcons.package,
+              );
             }
-            return Column(children: [
-              for (final product in rows)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: Card(
-                    child: ListTile(
-                      leading: Container(
-                        width: 40, height: 40,
-                        decoration: BoxDecoration(color: colors.primaryContainer,
-                          borderRadius: BorderRadius.circular(10)),
-                        child: Icon(LucideIcons.package, color: colors.primary),
+            return Column(
+              children: [
+                for (final product in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Card(
+                      child: ListTile(
+                        leading: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: colors.primaryContainer,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            LucideIcons.package,
+                            color: colors.primary,
+                          ),
+                        ),
+                        title: Text(
+                          product.name,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        subtitle: Text(product.details),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              product.rate == null
+                                  ? 'Rate nahi'
+                                  : 'Rs. ${Money.format(product.rate!)}',
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            const Icon(LucideIcons.chevronRight, size: 18),
+                          ],
+                        ),
+                        onTap: _busy
+                            ? null
+                            : () => Navigator.pop(context, product),
                       ),
-                      title: Text(product.name, style: theme.textTheme.titleSmall),
-                      subtitle: Text(product.details),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(product.rate == null ? 'Rate nahi' : 'Rs. ${Money.format(product.rate!)}',
-                          style: theme.textTheme.titleSmall),
-                        const SizedBox(width: AppSpacing.xs),
-                        const Icon(LucideIcons.chevronRight, size: 18),
-                      ]),
-                      onTap: _busy ? null : () => Navigator.pop(context, product),
                     ),
                   ),
-                ),
-            ]);
+              ],
+            );
           },
         ),
       ],

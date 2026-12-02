@@ -11,9 +11,13 @@ import '../../activation/data/shop_setup_service.dart';
 import '../../subscription/data/license_write_guard.dart';
 import '../models/khata.dart';
 
-final khataRepositoryProvider = Provider<KhataRepository>((ref) =>
-    KhataRepository(ref.watch(databaseProvider), ref.watch(shopSetupProvider),
-      ref.watch(licenseWriteGuardProvider)));
+final khataRepositoryProvider = Provider<KhataRepository>(
+  (ref) => KhataRepository(
+    ref.watch(databaseProvider),
+    ref.watch(shopSetupProvider),
+    ref.watch(licenseWriteGuardProvider),
+  ),
+);
 
 class KhataRepository {
   KhataRepository(this.db, this.setup, this.guard);
@@ -22,8 +26,12 @@ class KhataRepository {
   final LicenseWriteGuard guard;
   static const _uuid = Uuid();
 
-  Future<List<QueryRow>> _query(String sql, List<String> args) =>
-    db.customSelect(sql, variables: args.map((v) => Variable<String>(v)).toList()).get();
+  Future<List<QueryRow>> _query(String sql, List<String> args) => db
+      .customSelect(
+        sql,
+        variables: args.map((v) => Variable<String>(v)).toList(),
+      )
+      .get();
 
   Future<String> _actor(ActivationDetails d) async {
     final rows = await _query(
@@ -32,27 +40,41 @@ class KhataRepository {
          JOIN workers w ON w.shop_id=d.shop_id AND w.id=s.last_selected_worker_id
          WHERE d.shop_id=? AND d.id=? AND d.auth_user_id=?
            AND d.status='active' AND w.status='active' ''',
-      [d.shopId,d.deviceId,d.authUserId]);
+      [d.shopId, d.deviceId, d.authUserId],
+    );
     if (rows.length != 1) {
       throw StateError('Worker dobara select karein.');
     }
     return rows.single.read<String>('id');
   }
 
-  Future<List<KhataPerson>> people(bool painter, String search, {String? id, int offset=0}) async {
-    final d=await setup.details();
+  Future<List<KhataPerson>> people(
+    bool painter,
+    String search, {
+    String? id,
+    int offset = 0,
+  }) async {
+    final d = await setup.details();
     await _actor(d);
-    return _people(d,painter,search,id:id,offset:offset);
+    return _people(d, painter, search, id: id, offset: offset);
   }
 
-  Future<List<KhataPerson>> _people(ActivationDetails d,bool painter,String search,{String? id,int offset=0}) async {
-    final table=painter?'painters':'customers';
-    final key=painter?'painter_id':'customer_id';
-    final due=painter?'painter_payable':'customer_receivable';
-    final advance=painter?'painter_advance':'customer_advance';
-    final sign=painter?'credit_amount-debit_amount':'debit_amount-credit_amount';
-    final term=search.trim().toLowerCase();
-    final rows=await _query(
+  Future<List<KhataPerson>> _people(
+    ActivationDetails d,
+    bool painter,
+    String search, {
+    String? id,
+    int offset = 0,
+  }) async {
+    final table = painter ? 'painters' : 'customers';
+    final key = painter ? 'painter_id' : 'customer_id';
+    final due = painter ? 'painter_payable' : 'customer_receivable';
+    final advance = painter ? 'painter_advance' : 'customer_advance';
+    final sign = painter
+        ? 'credit_amount-debit_amount'
+        : 'debit_amount-credit_amount';
+    final term = search.trim().toLowerCase();
+    final rows = await _query(
       '''SELECT p.id,p.name,p.phone,
          coalesce(sum(CASE WHEN a.system_code='$due' THEN $sign ELSE 0 END),0) AS balance,
          coalesce(sum(CASE WHEN a.system_code='$advance' THEN -($sign) ELSE 0 END),0) AS advance
@@ -62,16 +84,30 @@ class KhataRepository {
            AND (?='' OR p.id=?) AND (instr(lower(p.name),?)>0 OR instr(coalesce(p.phone,''),?)>0)
          GROUP BY p.id,p.name,p.phone ORDER BY p.name COLLATE NOCASE,p.id
          LIMIT 40 OFFSET CAST(? AS INTEGER)''',
-      [d.shopId,id??'',id??'',term,term,offset.toString()]);
-    return rows.map((r)=>KhataPerson(r.read<String>('id'),r.read<String>('name'),
-      r.readNullable<String>('phone')??'',r.read<int>('balance'),r.read<int>('advance'))).toList();
+      [d.shopId, id ?? '', id ?? '', term, term, offset.toString()],
+    );
+    return rows
+        .map(
+          (r) => KhataPerson(
+            r.read<String>('id'),
+            r.read<String>('name'),
+            r.readNullable<String>('phone') ?? '',
+            r.read<int>('balance'),
+            r.read<int>('advance'),
+          ),
+        )
+        .toList();
   }
 
-  Future<List<KhataEntry>> history(bool painter,String id,{int offset=0}) async {
-    final d=await setup.details();
+  Future<List<KhataEntry>> history(
+    bool painter,
+    String id, {
+    int offset = 0,
+  }) async {
+    final d = await setup.details();
     await _actor(d);
-    final key=painter?'painter_id':'customer_id';
-    final rows=await _query(
+    final key = painter ? 'painter_id' : 'customer_id';
+    final rows = await _query(
       '''SELECT t.description,t.created_at,t.transaction_type,b.id AS bill_id,
          sum(e.debit_amount-e.credit_amount) AS amount
          FROM ledger_entries e JOIN financial_transactions t
@@ -80,91 +116,197 @@ class KhataRepository {
          WHERE e.shop_id=? AND e.$key=?
          GROUP BY t.id,t.description,t.created_at,t.transaction_type,b.id
          ORDER BY t.created_at DESC,t.id DESC LIMIT 50 OFFSET CAST(? AS INTEGER)''',
-      [d.shopId,id,offset.toString()]);
-    return rows.map((r)=>KhataEntry(r.read<String>('description'),
-      r.read<String>('created_at'),r.read<int>('amount')*(painter?-1:1),
-      r.readNullable<String>('bill_id'))).toList();
+      [d.shopId, id, offset.toString()],
+    );
+    return rows
+        .map(
+          (r) => KhataEntry(
+            r.read<String>('description'),
+            r.read<String>('created_at'),
+            r.read<int>('amount') * (painter ? -1 : 1),
+            r.readNullable<String>('bill_id'),
+          ),
+        )
+        .toList();
   }
 
-  Future<void> savePerson(bool painter,String name,String phone,{String? id}) async {
-    name=name.trim();
-    phone=phone.trim().replaceAll(RegExp(r'[\s-]'),'');
-    if(phone.startsWith('+92')) {phone='0'+phone.substring(3);}
-    if(name.isEmpty || (!painter || phone.isNotEmpty) && !RegExp(r'^03\d{9}$').hasMatch(phone)) {
+  Future<void> savePerson(
+    bool painter,
+    String name,
+    String phone, {
+    String? id,
+  }) async {
+    name = name.trim();
+    phone = phone.trim().replaceAll(RegExp(r'[\s-]'), '');
+    if (phone.startsWith('+92')) {
+      phone = '0${phone.substring(3)}';
+    }
+    if (name.isEmpty ||
+        (!painter || phone.isNotEmpty) &&
+            !RegExp(r'^03\d{9}$').hasMatch(phone)) {
       throw const FormatException('Naam aur mobile check karein.');
     }
-    final d=await setup.details();
-    await guard.requireWrite(shopId:d.shopId);
-    final table=painter?'painters':'customers';
+    final d = await setup.details();
+    await guard.requireWrite(shopId: d.shopId);
+    final table = painter ? 'painters' : 'customers';
     await db.transaction(() async {
-      final actor=await _actor(d);
-      final now=DateTime.now().toUtc().toIso8601String();
-      final key=id??_uuid.v4();
-      final duplicate=await _query(
+      final actor = await _actor(d);
+      final now = DateTime.now().toUtc().toIso8601String();
+      final key = id ?? _uuid.v4();
+      final duplicate = await _query(
         '''SELECT id FROM $table WHERE shop_id=? AND id<>? AND
            ((?<>'' AND phone IN (?,?)) OR (?='' AND lower(trim(name))=lower(?) AND coalesce(phone,'')=''))''',
-        [d.shopId,key,phone,phone,phone.isEmpty?'':'+92'+phone.substring(1),phone,name]);
-      if(duplicate.isNotEmpty) {throw StateError('Yeh record pehle se hai.');}
-      if(id==null){
-        await db.customStatement('INSERT INTO $table (id,shop_id,name,phone,created_at,updated_at) VALUES (?,?,?,?,?,?)',
-          [key,d.shopId,name,phone.isEmpty?null:phone,now,now]);
-      }else{
-        final existing=await _people(d,painter,'',id:id);
-        if(existing.length!=1){throw StateError('Record nahi mila.');}
-        await db.customStatement('UPDATE $table SET name=?,phone=?,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
-          [name,phone.isEmpty?null:phone,now,d.shopId,id]);
+        [
+          d.shopId,
+          key,
+          phone,
+          phone,
+          phone.isEmpty ? '' : '+92${phone.substring(1)}',
+          phone,
+          name,
+        ],
+      );
+      if (duplicate.isNotEmpty) {
+        throw StateError('Yeh record pehle se hai.');
       }
-      await OperationRecorder(db).record(d,actor,now,_uuid.v4(),id==null?'create_$table':'edit_$table',key,
-        {'name':name,'phone':phone});
+      if (id == null) {
+        await db.customStatement(
+          'INSERT INTO $table (id,shop_id,name,phone,created_at,updated_at) VALUES (?,?,?,?,?,?)',
+          [key, d.shopId, name, phone.isEmpty ? null : phone, now, now],
+        );
+      } else {
+        final existing = await _people(d, painter, '', id: id);
+        if (existing.length != 1) {
+          throw StateError('Record nahi mila.');
+        }
+        await db.customStatement(
+          'UPDATE $table SET name=?,phone=?,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
+          [name, phone.isEmpty ? null : phone, now, d.shopId, id],
+        );
+      }
+      await OperationRecorder(db).record(
+        d,
+        actor,
+        now,
+        _uuid.v4(),
+        id == null ? 'create_$table' : 'edit_$table',
+        key,
+        {'name': name, 'phone': phone},
+      );
     });
   }
 
-  Future<String> _system(ActivationDetails d,String code,String type,String now) async {
-    final rows=await _query('SELECT id FROM accounts WHERE shop_id=? AND system_code=?',[d.shopId,code]);
-    if(rows.isNotEmpty){return rows.single.read<String>('id');}
-    final id=_uuid.v4();
+  Future<String> _system(
+    ActivationDetails d,
+    String code,
+    String type,
+    String now,
+  ) async {
+    final rows = await _query(
+      'SELECT id FROM accounts WHERE shop_id=? AND system_code=?',
+      [d.shopId, code],
+    );
+    if (rows.isNotEmpty) {
+      return rows.single.read<String>('id');
+    }
+    final id = _uuid.v4();
     await db.customStatement(
       "INSERT INTO accounts (id,shop_id,name,account_type,account_category,system_code,created_at,updated_at) VALUES (?,?,?,?,'system',?,?,?)",
-      [id,d.shopId,code,type,code,now,now]);
+      [id, d.shopId, code, type, code, now, now],
+    );
     return id;
   }
 
-  Future<void> move(bool painter,String id,KhataMovement input) async {
-    if(input.amount<=0 || input.amount>99999999999){throw const FormatException('Sahi raqam likhein.');}
-    final d=await setup.details();
-    await guard.requireWrite(shopId:d.shopId);
+  Future<void> move(bool painter, String id, KhataMovement input) async {
+    if (input.amount <= 0 || input.amount > 99999999999) {
+      throw const FormatException('Sahi raqam likhein.');
+    }
+    final d = await setup.details();
+    await guard.requireWrite(shopId: d.shopId);
     await db.transaction(() async {
-      final actor=await _actor(d);
-      final person=(await _people(d,painter,'',id:id)).single;
-      if(!input.advance && input.amount>person.balance){throw StateError('Raqam baqi hisaab se zyada hai.');}
-      final accounts=await _query(
+      final actor = await _actor(d);
+      final person = (await _people(d, painter, '', id: id)).single;
+      if (!input.advance && input.amount > person.balance) {
+        throw StateError('Raqam baqi hisaab se zyada hai.');
+      }
+      final accounts = await _query(
         '''SELECT a.id,coalesce(sum(e.debit_amount-e.credit_amount),0) AS balance
            FROM accounts a LEFT JOIN ledger_entries e ON e.shop_id=a.shop_id AND e.account_id=a.id
            WHERE a.shop_id=? AND a.id=? AND a.is_active=1 AND a.account_category IN ('cash','bank','wallet')
-           GROUP BY a.id''',[d.shopId,input.account]);
-      if(accounts.length!=1){throw StateError('Payment account select karein.');}
-      if(painter && accounts.single.read<int>('balance')<input.amount){throw StateError('Account mein raqam kam hai.');}
-      final now=DateTime.now().toUtc().toIso8601String();
-      final date=businessDate(now);
-      final table=painter?'painter_payments':'customer_payments';
-      final key=painter?'painter_id':'customer_id';
-      final type=input.advance?'advance':painter?'payment':'recovery';
-      final code=painter?(input.advance?'painter_advance':'painter_payable'):
-        (input.advance?'customer_advance':'customer_receivable');
-      final system=await _system(d,code,painter?(input.advance?'asset':'liability'):
-        (input.advance?'liability':'asset'),now);
-      final payment=_uuid.v4();
-      final op=_uuid.v4();
+           GROUP BY a.id''',
+        [d.shopId, input.account],
+      );
+      if (accounts.length != 1) {
+        throw StateError('Payment account select karein.');
+      }
+      if (painter && accounts.single.read<int>('balance') < input.amount) {
+        throw StateError('Account mein raqam kam hai.');
+      }
+      final now = DateTime.now().toUtc().toIso8601String();
+      final date = businessDate(now);
+      final table = painter ? 'painter_payments' : 'customer_payments';
+      final key = painter ? 'painter_id' : 'customer_id';
+      final type = input.advance
+          ? 'advance'
+          : painter
+          ? 'payment'
+          : 'recovery';
+      final code = painter
+          ? (input.advance ? 'painter_advance' : 'painter_payable')
+          : (input.advance ? 'customer_advance' : 'customer_receivable');
+      final system = await _system(
+        d,
+        code,
+        painter
+            ? (input.advance ? 'asset' : 'liability')
+            : (input.advance ? 'liability' : 'asset'),
+        now,
+      );
+      final payment = _uuid.v4();
+      final op = _uuid.v4();
       await db.customStatement(
         '''INSERT INTO $table (id,shop_id,worker_id,device_id,business_date,$key,account_id,payment_type,
            amount,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
-        [payment,d.shopId,actor,d.deviceId,date,id,input.account,type,input.amount,input.notes,now,now]);
-      final ledger=await LedgerRepository(db).post(d,actor,now,op,payment,
-        painter?'painter_$type':'customer_$type',input.advance?'Advance':painter?'Painter payment':'Udhaar wasooli',
-        painter?system:input.account,painter?input.account:system,input.amount,
-        debitPainterId:painter?id:null,creditCustomerId:painter?null:id);
-      await OperationRecorder(db).record(d,actor,now,op,table,payment,
-        {key:id,'account_id':input.account,'payment_type':type,'amount':input.amount,'ledger':ledger});
+        [
+          payment,
+          d.shopId,
+          actor,
+          d.deviceId,
+          date,
+          id,
+          input.account,
+          type,
+          input.amount,
+          input.notes,
+          now,
+          now,
+        ],
+      );
+      final ledger = await LedgerRepository(db).post(
+        d,
+        actor,
+        now,
+        op,
+        payment,
+        painter ? 'painter_$type' : 'customer_$type',
+        input.advance
+            ? 'Advance'
+            : painter
+            ? 'Painter payment'
+            : 'Udhaar wasooli',
+        painter ? system : input.account,
+        painter ? input.account : system,
+        input.amount,
+        debitPainterId: painter ? id : null,
+        creditCustomerId: painter ? null : id,
+      );
+      await OperationRecorder(db).record(d, actor, now, op, table, payment, {
+        key: id,
+        'account_id': input.account,
+        'payment_type': type,
+        'amount': input.amount,
+        'ledger': ledger,
+      });
     });
   }
 }

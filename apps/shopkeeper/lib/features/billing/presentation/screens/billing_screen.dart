@@ -110,7 +110,8 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           accounts: options.accounts,
           initial: _lastPayment,
           searchPainters: _controller.painters,
-          searchCustomers: (query) => ref.read(khataRepositoryProvider).people(false,query),
+          searchCustomers: (query) =>
+              ref.read(khataRepositoryProvider).people(false, query),
         ),
       );
       if (payment == null || !mounted) {

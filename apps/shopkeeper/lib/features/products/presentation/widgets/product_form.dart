@@ -19,7 +19,9 @@ class ProductForm extends StatefulWidget {
 
 class _ProductFormState extends State<ProductForm> {
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.product?.name ?? widget.initialName);
+  late final _name = TextEditingController(
+    text: widget.product?.name ?? widget.initialName,
+  );
   late final _unit = TextEditingController(
     text: widget.product?.unit ?? 'Piece',
   );
