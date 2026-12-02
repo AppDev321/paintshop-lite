@@ -34,12 +34,22 @@ class AppFinancialSummary extends StatelessWidget {
             ...children,
             const Divider(height: 24),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
-                color: balance == 0 ? colors.primaryContainer : colors.errorContainer,
+                color: balance == 0
+                    ? colors.primaryContainer
+                    : colors.errorContainer,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: AppAmountRow(label: balanceLabel, amount: balance, strong: true, color: color),
+              child: AppAmountRow(
+                label: balanceLabel,
+                amount: balance,
+                strong: true,
+                color: color,
+              ),
             ),
           ],
         ),

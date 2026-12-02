@@ -57,8 +57,12 @@ Future<T?> showAppBottomSheet<T>(
                   const SizedBox(height: AppSpacing.md),
                   Flexible(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.md),
-                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.only(
+                        top: AppSpacing.sm,
+                        bottom: AppSpacing.md,
+                      ),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       child: builder(sheetContext),
                     ),
                   ),

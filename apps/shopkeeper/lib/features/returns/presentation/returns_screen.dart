@@ -91,7 +91,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
         bill = await showAppBottomSheet<BillSummary>(
           context,
           heightFactor: .90,
-        title: 'Original Bill Select Karein',
+          title: 'Original Bill Select Karein',
           builder: (_) =>
               _ReturnBillPicker(search: (v) => billing.recent(search: v)),
         );
@@ -380,7 +380,24 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                               ],
                             ),
                             const SizedBox(height: AppSpacing.sm),
-                            Row(children: [Icon(LucideIcons.calendarDays, size: 15, color: colors.onSurfaceVariant), const SizedBox(width: AppSpacing.xs), Expanded(child: Text(MaterialLocalizations.of(context).formatMediumDate(DateTime.parse(r.date)), style: theme.textTheme.bodySmall))]),
+                            Row(
+                              children: [
+                                Icon(
+                                  LucideIcons.calendarDays,
+                                  size: 15,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Expanded(
+                                  child: Text(
+                                    MaterialLocalizations.of(
+                                      context,
+                                    ).formatMediumDate(DateTime.parse(r.date)),
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
                             if (r.reason.isNotEmpty)
                               Text(r.reason, style: theme.textTheme.bodySmall),
                             const Divider(height: 24),
@@ -400,9 +417,22 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                             ),
                             const SizedBox(height: AppSpacing.sm),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-                              decoration: BoxDecoration(color: r.pending > 0 ? colors.errorContainer : colors.primaryContainer, borderRadius: BorderRadius.circular(10)),
-                              child: AppAmountRow(label: 'Baqi refund', amount: r.pending, strong: true, color: color),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: r.pending > 0
+                                    ? colors.errorContainer
+                                    : colors.primaryContainer,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: AppAmountRow(
+                                label: 'Baqi refund',
+                                amount: r.pending,
+                                strong: true,
+                                color: color,
+                              ),
                             ),
                             const SizedBox(height: AppSpacing.md),
                             const Divider(height: 16),
@@ -415,14 +445,22 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                   TextButton.icon(
                                     onPressed: () async {
                                       await openBillDetails(context, r.billId!);
-                                      if (mounted) { _reload(); }
+                                      if (mounted) {
+                                        _reload();
+                                      }
                                     },
-                                    icon: const Icon(LucideIcons.receiptText, size: 18),
+                                    icon: const Icon(
+                                      LucideIcons.receiptText,
+                                      size: 18,
+                                    ),
                                     label: const Text('Original Bill'),
                                   ),
                                 TextButton.icon(
                                   onPressed: _busy ? null : () => _print(r),
-                                  icon: const Icon(LucideIcons.printer, size: 18),
+                                  icon: const Icon(
+                                    LucideIcons.printer,
+                                    size: 18,
+                                  ),
                                   label: const Text('Print Receipt'),
                                 ),
                               ],
@@ -504,28 +542,77 @@ class _ReturnBillPickerState extends State<_ReturnBillPicker> {
                       onTap: () => Navigator.pop(context, b),
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpacing.md),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          Row(children: [
-                            Icon(LucideIcons.receiptText, color: Theme.of(context).colorScheme.primary, size: 20),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(child: Text(b.number, style: Theme.of(context).textTheme.titleSmall)),
-                            const SizedBox(width: AppSpacing.sm),
-                            BillStatusChip(bill: b),
-                          ]),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(b.customer.isEmpty ? 'Cash customer' : b.customer, style: Theme.of(context).textTheme.titleMedium),
-                          if(b.customerPhone.isNotEmpty) Text(b.customerPhone, style: Theme.of(context).textTheme.bodySmall),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(billDateTime(b), style: Theme.of(context).textTheme.bodySmall),
-                          const Divider(height: 20),
-                          AppAmountRow(label: 'Bill total', amount: b.total, strong: true),
-                          if(b.due > 0) AppAmountRow(label: 'Baqi udhaar', amount: b.due, color: Theme.of(context).colorScheme.error),
-                          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                            Text('Select Bill', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                            const SizedBox(width: AppSpacing.xs),
-                            Icon(LucideIcons.chevronRight, size: 18, color: Theme.of(context).colorScheme.primary),
-                          ]),
-                        ]),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  LucideIcons.receiptText,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    b.number,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                BillStatusChip(bill: b),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              b.customer.isEmpty ? 'Cash customer' : b.customer,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            if (b.customerPhone.isNotEmpty)
+                              Text(
+                                b.customerPhone,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              billDateTime(b),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const Divider(height: 20),
+                            AppAmountRow(
+                              label: 'Bill total',
+                              amount: b.total,
+                              strong: true,
+                            ),
+                            if (b.due > 0)
+                              AppAmountRow(
+                                label: 'Baqi udhaar',
+                                amount: b.due,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Text(
+                                  'Select Bill',
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 18,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -590,7 +677,7 @@ class _ReturnFormState extends State<_ReturnForm> {
     final result = await showAppBottomSheet<ReturnLine>(
       context,
       heightFactor: .90,
-        title: 'Wapsi ka maal',
+      title: 'Wapsi ka maal',
       builder: (_) => _ReturnLineForm(item: item),
     );
     if (result != null && mounted) {
@@ -615,13 +702,46 @@ class _ReturnFormState extends State<_ReturnForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.bill != null)
-          Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [Icon(LucideIcons.receiptText,color:colors.primary),const SizedBox(width:AppSpacing.sm),Expanded(child:Text(widget.bill!.number,style:theme.textTheme.titleMedium)),BillStatusChip(bill:widget.bill!)]),
-            const SizedBox(height:AppSpacing.sm),
-            Text(widget.bill!.customer.isEmpty?'Cash customer':widget.bill!.customer,style:theme.textTheme.bodyMedium),
-            AppAmountRow(label:'Original bill total',amount:widget.bill!.total),
-            AppAmountRow(label:'Is bill ka baqi',amount:widget.bill!.due,color:widget.bill!.due>0?colors.error:colors.primary),
-          ]))),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(LucideIcons.receiptText, color: colors.primary),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          widget.bill!.number,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      BillStatusChip(bill: widget.bill!),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    widget.bill!.customer.isEmpty
+                        ? 'Cash customer'
+                        : widget.bill!.customer,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  AppAmountRow(
+                    label: 'Original bill total',
+                    amount: widget.bill!.total,
+                  ),
+                  AppAmountRow(
+                    label: 'Is bill ka baqi',
+                    amount: widget.bill!.due,
+                    color: widget.bill!.due > 0 ? colors.error : colors.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
         const SizedBox(height: AppSpacing.md),
         if (widget.bill != null) ...[
           Text('Available maal', style: theme.textTheme.titleMedium),
@@ -631,12 +751,12 @@ class _ReturnFormState extends State<_ReturnForm> {
           ))
             Card(
               child: ListTile(
-                leading: Icon(LucideIcons.package,color:colors.primary),
+                leading: Icon(LucideIcons.package, color: colors.primary),
                 title: Text(item.name),
                 subtitle: Text(
                   'Available: ${_quantity(item.quantity)} ${item.unit} · Rs. ${Money.format(item.rate)} / ${item.unit}',
                 ),
-                trailing: Icon(LucideIcons.plus,color:colors.primary),
+                trailing: Icon(LucideIcons.plus, color: colors.primary),
                 onTap: () => _add(item),
               ),
             ),
@@ -676,48 +796,68 @@ class _ReturnFormState extends State<_ReturnForm> {
         ),
         const SizedBox(height: AppSpacing.md),
         if (_lines.isNotEmpty) ...[
-        Text('Refund aur adjustment',style:theme.textTheme.titleMedium),
-        const SizedBox(height:AppSpacing.md),
-        if (registered)
-          AppTextField(
-            label: 'Udhaar adjust (Rs.)',
-            controller: _offset,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() {}),
-          ),
-        const SizedBox(height:AppSpacing.md),
-        Container(padding:const EdgeInsets.symmetric(horizontal:AppSpacing.md),decoration:BoxDecoration(color:colors.primaryContainer,borderRadius:BorderRadius.circular(10)),child:SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Baqi pura refund karein'),
-          subtitle:const Text('Off karein agar refund baad mein dena hai.'),
-          value: _fullRefund,
-          onChanged: registered ? (v) => setState(() => _fullRefund = v) : null,
-        )),
-        const SizedBox(height:AppSpacing.md),
-        if (!_fullRefund)
-          AppTextField(
-            label: 'Abhi refund (Rs.)',
-            controller: _refund,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() {}),
-          ),
-        if (refund > 0) ...[
+          Text('Refund aur adjustment', style: theme.textTheme.titleMedium),
           const SizedBox(height: AppSpacing.md),
-          AppSelectionField(
-            label: 'Refund account',
-            value: _account,
-            options: widget.accounts
-                .map((a) => AppSelectionOption(a.id, a.name))
-                .toList(),
-            onChanged: (v) => setState(() => _account = v),
+          if (registered)
+            AppTextField(
+              label: 'Udhaar adjust (Rs.)',
+              controller: _offset,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Baqi pura refund karein'),
+              subtitle: const Text(
+                'Off karein agar refund baad mein dena hai.',
+              ),
+              value: _fullRefund,
+              onChanged: registered
+                  ? (v) => setState(() => _fullRefund = v)
+                  : null,
+            ),
           ),
-        ],
-        const SizedBox(height: AppSpacing.md),
-        AppFinancialSummary(title:'Settlement Summary',balanceLabel:'Pending refund',balance:pending,children:[
-          AppAmountRow(label:'Kul wapsi',amount:_total,strong:true),
-          AppAmountRow(label:'Udhaar adjust',amount:offset),
-          AppAmountRow(label:'Refund',amount:refund),
-        ]),
+          const SizedBox(height: AppSpacing.md),
+          if (!_fullRefund)
+            AppTextField(
+              label: 'Abhi refund (Rs.)',
+              controller: _refund,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          if (refund > 0) ...[
+            const SizedBox(height: AppSpacing.md),
+            AppSelectionField(
+              label: 'Refund account',
+              value: _account,
+              options: widget.accounts
+                  .map((a) => AppSelectionOption(a.id, a.name))
+                  .toList(),
+              onChanged: (v) => setState(() => _account = v),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          AppFinancialSummary(
+            title: 'Settlement Summary',
+            balanceLabel: 'Pending refund',
+            balance: pending,
+            children: [
+              AppAmountRow(label: 'Kul wapsi', amount: _total, strong: true),
+              AppAmountRow(label: 'Udhaar adjust', amount: offset),
+              AppAmountRow(label: 'Refund', amount: refund),
+            ],
+          ),
         ],
         if (_lines.isNotEmpty && widget.commissions.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
@@ -747,44 +887,48 @@ class _ReturnFormState extends State<_ReturnForm> {
           label: 'Wapsi Save Karein',
           icon: LucideIcons.check,
           fullWidth: true,
-          onPressed: _lines.isEmpty ? null : () {
-            if (_lines.isEmpty ||
-                (!registered && pending != 0) ||
-                pending < 0 ||
-                _money(_offset.text) == null ||
-                (!_fullRefund && _money(_refund.text) == null) ||
-                (refund > 0 && _account == null) ||
-                (widget.bill == null && _reason.text.trim().isEmpty)) {
-              setState(
-                () => _error =
-                    'Maal, wajah aur settlement ki raqam check karein.',
-              );
-              return;
-            }
-            final adjustments = <String, int>{};
-            for (final c in widget.commissions) {
-              final amount = _money(_commissionFields[c.id]!.text);
-              if (amount == null || amount > c.available) {
-                setState(() => _error = 'Commission adjustment check karein.');
-                return;
-              }
-              if (amount > 0) {
-                adjustments[c.id] = amount;
-              }
-            }
-            Navigator.pop(
-              context,
-              ReturnInput(
-                widget.bill?.id,
-                List.of(_lines),
-                _reason.text,
-                offset,
-                refund,
-                _account,
-                commissions: adjustments,
-              ),
-            );
-          },
+          onPressed: _lines.isEmpty
+              ? null
+              : () {
+                  if (_lines.isEmpty ||
+                      (!registered && pending != 0) ||
+                      pending < 0 ||
+                      _money(_offset.text) == null ||
+                      (!_fullRefund && _money(_refund.text) == null) ||
+                      (refund > 0 && _account == null) ||
+                      (widget.bill == null && _reason.text.trim().isEmpty)) {
+                    setState(
+                      () => _error =
+                          'Maal, wajah aur settlement ki raqam check karein.',
+                    );
+                    return;
+                  }
+                  final adjustments = <String, int>{};
+                  for (final c in widget.commissions) {
+                    final amount = _money(_commissionFields[c.id]!.text);
+                    if (amount == null || amount > c.available) {
+                      setState(
+                        () => _error = 'Commission adjustment check karein.',
+                      );
+                      return;
+                    }
+                    if (amount > 0) {
+                      adjustments[c.id] = amount;
+                    }
+                  }
+                  Navigator.pop(
+                    context,
+                    ReturnInput(
+                      widget.bill?.id,
+                      List.of(_lines),
+                      _reason.text,
+                      offset,
+                      refund,
+                      _account,
+                      commissions: adjustments,
+                    ),
+                  );
+                },
         ),
       ],
     );
@@ -836,12 +980,40 @@ class _ReturnLineFormState extends State<_ReturnLineForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.item != null)
-          Card(margin:EdgeInsets.zero,child:Padding(padding:const EdgeInsets.all(AppSpacing.md),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Row(children:[Icon(LucideIcons.package,color:Theme.of(context).colorScheme.primary),const SizedBox(width:AppSpacing.sm),Expanded(child:Text(widget.item!.name,style:Theme.of(context).textTheme.titleMedium))]),
-            const SizedBox(height:AppSpacing.sm),
-            Text('Available: ${_quantity(widget.item!.quantity)} ${widget.item!.unit}'),
-            AppAmountRow(label:'Original rate',amount:widget.item!.rate),
-          ])))
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        LucideIcons.package,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          widget.item!.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Available: ${_quantity(widget.item!.quantity)} ${widget.item!.unit}',
+                  ),
+                  AppAmountRow(
+                    label: 'Original rate',
+                    amount: widget.item!.rate,
+                  ),
+                ],
+              ),
+            ),
+          )
         else ...[
           AppTextField(
             label: 'Maal ka naam',
@@ -905,14 +1077,21 @@ class _ReturnLineFormState extends State<_ReturnLineForm> {
             }
           },
         ),
-        const SizedBox(height:AppSpacing.md),
-        Container(padding:const EdgeInsets.symmetric(horizontal:AppSpacing.md),decoration:BoxDecoration(color:Theme.of(context).colorScheme.primaryContainer,borderRadius:BorderRadius.circular(10)),child:SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Partial / damaged packing'),
-          subtitle:const Text('Khula ya damaged maal ho to select karein.'),
-          value: _partial,
-          onChanged: (v) => setState(() => _partial = v),
-        )),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Partial / damaged packing'),
+            subtitle: const Text('Khula ya damaged maal ho to select karein.'),
+            value: _partial,
+            onChanged: (v) => setState(() => _partial = v),
+          ),
+        ),
         const SizedBox(height: AppSpacing.md),
         AppButton(
           label: 'Add Karein',
