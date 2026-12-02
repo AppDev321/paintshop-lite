@@ -1,0 +1,340 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/database/database_provider.dart';
+import '../../../core/database/operation_recorder.dart';
+import '../../../core/finance/ledger_repository.dart';
+import '../../accounts/data/accounts_service.dart';
+import '../../activation/data/activation_storage.dart';
+import '../../activation/data/shop_setup_service.dart';
+import '../../subscription/data/license_write_guard.dart';
+import '../models/bill.dart';
+
+final billingRepositoryProvider = Provider<BillingRepository>((ref) {
+  return BillingRepository(
+    ref.watch(databaseProvider),
+    ref.watch(shopSetupProvider),
+    ref.watch(licenseWriteGuardProvider),
+    ref.watch(accountsServiceProvider),
+  );
+});
+
+class BillingRepository {
+  BillingRepository(this._db, this._setup, this._guard, this._accounts)
+    : _ledger = LedgerRepository(_db),
+      _recorder = OperationRecorder(_db);
+
+  final AppDatabase _db;
+  final ShopSetupService _setup;
+  final LicenseWriteGuard _guard;
+  final AccountsService _accounts;
+  final LedgerRepository _ledger;
+  final OperationRecorder _recorder;
+  static const _uuid = Uuid();
+
+  Future<List<QueryRow>> _query(String sql, List<String> args) =>
+      _db.customSelect(
+        sql,
+        variables: args.map((value) => Variable<String>(value)).toList(),
+      ).get();
+
+  Future<QueryRow> _actor(ActivationDetails d) async {
+    final rows = await _query(
+      '''SELECT w.id, s.next_bill_sequence FROM local_device_state s
+         JOIN shop_devices d ON d.id = s.device_id
+         JOIN workers w ON w.shop_id = d.shop_id
+           AND w.id = s.last_selected_worker_id
+         WHERE d.id = ? AND d.shop_id = ? AND d.auth_user_id = ?
+           AND d.status = 'active' AND w.status = 'active' ''',
+      [d.deviceId, d.shopId, d.authUserId],
+    );
+    if (rows.length != 1) {
+      throw StateError('Worker dobara select karein.');
+    }
+    return rows.single;
+  }
+
+  Future<List<BillAccount>> _missing(
+    ActivationDetails d, String date,
+  ) async {
+    final rows = await _query(
+      '''SELECT a.id, a.name FROM accounts a
+         LEFT JOIN workers w ON w.shop_id = a.shop_id AND w.id = a.worker_id
+         WHERE a.shop_id = ? AND a.is_active = 1
+           AND (a.account_category IN ('bank','wallet')
+             OR (a.account_category = 'cash' AND w.role = 'owner'))
+           AND NOT EXISTS (SELECT 1 FROM daily_openings o
+             WHERE o.shop_id = a.shop_id AND o.account_id = a.id
+               AND o.business_date = ?)
+         ORDER BY a.name''',
+      [d.shopId, date],
+    );
+    return rows.map((row) => BillAccount(
+      row.read<String>('id'), row.read<String>('name'), false,
+    )).toList();
+  }
+
+  Future<BillPaymentOptions> options() async {
+    await _accounts.ensureCashAccounts();
+    final d = await _setup.details();
+    final actor = await _actor(d);
+    final rows = await _query(
+      '''SELECT id, name, worker_id, account_category FROM accounts
+         WHERE shop_id = ? AND is_active = 1
+           AND account_category IN ('cash','bank','wallet')
+         ORDER BY name''',
+      [d.shopId],
+    );
+    final accounts = rows.map((row) => BillAccount(
+      row.read<String>('id'),
+      row.read<String>('name'),
+      row.read<String>('account_category') == 'cash' &&
+          row.readNullable<String>('worker_id') == actor.read<String>('id'),
+    )).toList();
+    return BillPaymentOptions(
+      accounts, await _missing(d, businessDate(DateTime.now().toUtc().toIso8601String())),
+    );
+  }
+
+  Future<void> openDay(Map<String, int> amounts) async {
+    final d = await _setup.details();
+    await _guard.requireWrite(shopId: d.shopId);
+    await _db.transaction(() async {
+      final actor = (await _actor(d)).read<String>('id');
+      final now = DateTime.now().toUtc().toIso8601String();
+      final date = businessDate(now);
+      final missing = await _missing(d, date);
+      if (missing.any((a) => !amounts.containsKey(a.id)) ||
+          amounts.values.any((value) => value < 0 || value > 99999999999)) {
+        throw const FormatException('Opening balance sahi likhein.');
+      }
+      final records = <Map<String, Object?>>[];
+      for (final account in missing) {
+        final id = _uuid.v4();
+        final amount = amounts[account.id]!;
+        await _db.customStatement(
+          '''INSERT INTO daily_openings
+             (id,shop_id,worker_id,device_id,business_date,account_id,
+              actual_amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)''',
+          [id,d.shopId,actor,d.deviceId,date,account.id,amount,now,now],
+        );
+        records.add({'id':id,'account_id':account.id,'actual_amount':amount});
+      }
+      if (records.isNotEmpty) {
+        await _recorder.record(d, actor, now, _uuid.v4(), 'daily_opening',
+          d.shopId, {'business_date':date,'openings':records});
+      }
+    });
+  }
+
+  Future<String> _system(ActivationDetails d, String code, String type, String now) async {
+    final rows = await _query(
+      'SELECT id FROM accounts WHERE shop_id = ? AND system_code = ?',
+      [d.shopId, code],
+    );
+    if (rows.isNotEmpty) {
+      return rows.single.read<String>('id');
+    }
+    final id = _uuid.v4();
+    await _db.customStatement(
+      '''INSERT INTO accounts
+         (id,shop_id,name,account_type,account_category,system_code,created_at,updated_at)
+         VALUES (?,?,?,?,'system',?,?,?)''',
+      [id,d.shopId,code,type,code,now,now],
+    );
+    return id;
+  }
+
+  Future<String?> _customer(
+    ActivationDetails d, BillPaymentInput input, String now,
+  ) async {
+    final name = input.customerName.trim();
+    var phone = input.customerPhone.trim().replaceAll(RegExp(r'[\s-]'), '');
+    if (phone.startsWith('+92')) {
+      phone = '0${phone.substring(3)}';
+    }
+    if (name.isEmpty && phone.isEmpty) {
+      return null;
+    }
+    if (phone.isEmpty) {
+      return null;
+    }
+    if (!RegExp(r'^03\d{9}$').hasMatch(phone) || name.isEmpty) {
+      throw const FormatException('Customer ka naam aur mobile sahi likhein.');
+    }
+    final rows = await _query(
+      '''SELECT id,name,is_active FROM customers
+         WHERE shop_id = ? AND (phone = ? OR phone = ?)''',
+      [d.shopId,phone,'+92${phone.substring(1)}'],
+    );
+    if (rows.isNotEmpty) {
+      if (rows.length != 1 || rows.single.read<int>('is_active') != 1 ||
+          rows.single.read<String>('name').trim().toLowerCase() != name.toLowerCase()) {
+        throw StateError('Is mobile ka customer record check karein.');
+      }
+      return rows.single.read<String>('id');
+    }
+    final id = _uuid.v4();
+    await _db.customStatement(
+      '''INSERT INTO customers (id,shop_id,name,phone,created_at,updated_at)
+         VALUES (?,?,?,?,?,?)''',
+      [id,d.shopId,name,phone,now,now],
+    );
+    return id;
+  }
+
+  Future<BillSummary> save(List<BillLine> lines, BillPaymentInput input) async {
+    if (lines.isEmpty || lines.length > 500 ||
+        lines.any((line) => line.quantity <= 0 || line.quantity > 999999999 ||
+            line.rate <= 0 || line.rate > 99999999999 ||
+            line.product.name.trim().isEmpty || line.product.unit.trim().isEmpty ||
+            line.quantity > 9223372036854775307 ~/ line.rate)) {
+      throw const FormatException('Maal ki quantity aur rate sahi likhein.');
+    }
+    final subtotal = lines.fold<int>(0, (sum,line) => sum + line.total);
+    final total = subtotal - input.discount;
+    if (subtotal > 99999999999 || input.discount < 0 || total <= 0 ||
+        input.paid < 0 || input.paid > total ||
+        (input.paid > 0 && input.accountId == null)) {
+      throw const FormatException('Bill aur payment ki raqam sahi likhein.');
+    }
+    final d = await _setup.details();
+    await _guard.requireWrite(shopId: d.shopId);
+    return _db.transaction(() async {
+      final actorRow = await _actor(d);
+      final actor = actorRow.read<String>('id');
+      final now = DateTime.now().toUtc().toIso8601String();
+      final date = businessDate(now);
+      if ((await _missing(d,date)).isNotEmpty) {
+        throw StateError('Pehle aaj ka opening balance likhein.');
+      }
+      if (input.paid > 0) {
+        final accounts = await _query(
+          '''SELECT id FROM accounts WHERE shop_id = ? AND id = ?
+             AND is_active = 1 AND account_category IN ('cash','bank','wallet')''',
+          [d.shopId,input.accountId!],
+        );
+        if (accounts.length != 1) {
+          throw StateError('Sahi payment account select karein.');
+        }
+      }
+      final customer = await _customer(d,input,now);
+      if (input.paid < total && customer == null) {
+        throw const FormatException('Udhaar ke liye customer naam aur mobile zaroori hain.');
+      }
+      final sequence = actorRow.read<int>('next_bill_sequence');
+      final number = '${d.deviceCode}-${sequence.toString().padLeft(6,'0')}';
+      final id = _uuid.v4();
+      final purchase = _uuid.v4();
+      final op = _uuid.v4();
+      await _db.customStatement(
+        '''INSERT INTO bills
+           (id,shop_id,worker_id,device_id,business_date,bill_number,
+            customer_id,customer_name,customer_phone,status,confirmed_at,created_at,updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,'confirmed',?,?,?)''',
+        [id,d.shopId,actor,d.deviceId,date,number,customer,
+         input.customerName.trim(),input.customerPhone.trim(),now,now,now],
+      );
+      await _db.customStatement(
+        '''INSERT INTO bill_purchases
+           (id,shop_id,bill_id,worker_id,device_id,business_date,subtotal,
+            discount_type,discount_value,discount_amount,total_amount,created_at,updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+        [purchase,d.shopId,id,actor,d.deviceId,date,subtotal,
+         input.discount == 0 ? 'none' : 'fixed',input.discount,input.discount,total,now,now],
+      );
+      final items = <Map<String,Object?>>[];
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        final p = line.product;
+        final variant = p.id.isEmpty ? null : p.id;
+        if (variant != null) {
+          final matches = await _query(
+            '''SELECT v.id FROM product_variants v JOIN products p
+               ON p.shop_id = v.shop_id AND p.id = v.product_id
+               WHERE v.shop_id = ? AND v.id = ? AND v.is_active = 1 AND p.is_active = 1''',
+            [d.shopId,variant],
+          );
+          if (matches.length != 1) {
+            throw StateError('Maal dobara select karein.');
+          }
+        }
+        final item = _uuid.v4();
+        await _db.customStatement(
+          '''INSERT INTO bill_items
+             (id,shop_id,purchase_id,product_variant_id,product_name,brand_name,
+              size,color,grade,unit_name,quantity_milli,sale_rate,total_amount,
+              sort_order,created_at,updated_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+          [item,d.shopId,purchase,variant,p.name,p.brand,p.size,p.color,p.grade,
+           p.unit,line.quantity,line.rate,line.total,i,now,now],
+        );
+        items.add({'id':item,'product_variant_id':variant,'product_name':p.name,
+          'brand_name':p.brand,'size':p.size,'color':p.color,'grade':p.grade,
+          'unit_name':p.unit,'quantity_milli':line.quantity,'sale_rate':line.rate,
+          'total_amount':line.total});
+      }
+      final sales = await _system(d,'sales','income',now);
+      final postings = <Map<String,Object?>>[];
+      // Credit sales and cash receipts remain distinguishable.
+      if (customer != null) {
+        final receivable = await _system(d,'customer_receivable','asset',now);
+        postings.add(await _ledger.post(d,actor,now,op,id,'bill_sale',
+          'Bill $number',receivable,sales,total,debitCustomerId:customer));
+        if (input.paid > 0) {
+          postings.add(await _ledger.post(d,actor,now,op,id,'bill_payment',
+            'Bill $number payment',input.accountId!,receivable,input.paid,
+            creditCustomerId:customer));
+        }
+      } else {
+        postings.add(await _ledger.post(d,actor,now,op,id,'bill_sale',
+          'Bill $number',input.accountId!,sales,total));
+      }
+      String? paymentId;
+      if (input.paid > 0) {
+        paymentId = _uuid.v4();
+        await _db.customStatement(
+          '''INSERT INTO bill_payments
+             (id,shop_id,worker_id,device_id,business_date,bill_id,account_id,
+              amount,verified_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+          [paymentId,d.shopId,actor,d.deviceId,date,id,input.accountId,input.paid,now,now,now],
+        );
+      }
+      await _db.customStatement(
+        'UPDATE local_device_state SET next_bill_sequence = ? WHERE device_id = ?',
+        [sequence+1,d.deviceId],
+      );
+      await _recorder.record(d,actor,now,op,'confirm_bill',id,{
+        'bill_number':number,'business_date':date,'customer_id':customer,
+        'customer_name':input.customerName.trim(),'customer_phone':input.customerPhone.trim(),
+        'purchase_id':purchase,'subtotal':subtotal,'discount':input.discount,
+        'total':total,'paid':input.paid,'payment_id':paymentId,
+        'account_id':input.accountId,'items':items,'ledger':postings,
+      });
+      return BillSummary(id:id,number:number,date:date,
+        customer:input.customerName.trim(),total:total,paid:input.paid);
+    });
+  }
+
+  Future<List<BillSummary>> recent() async {
+    final d = await _setup.details();
+    await _actor(d);
+    final rows = await _query(
+      '''SELECT b.id,b.bill_number,b.business_date,b.customer_name,
+         coalesce((SELECT sum(p.total_amount) FROM bill_purchases p
+           WHERE p.shop_id=b.shop_id AND p.bill_id=b.id),0) AS total,
+         coalesce((SELECT sum(p.amount) FROM bill_payments p
+           WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid
+         FROM bills b WHERE b.shop_id=? AND b.status='confirmed'
+         ORDER BY b.created_at DESC,b.id DESC LIMIT 50''',
+      [d.shopId],
+    );
+    return rows.map((r)=>BillSummary(
+      id:r.read<String>('id'),number:r.read<String>('bill_number'),
+      date:r.read<String>('business_date'),customer:r.readNullable<String>('customer_name')??'',
+      total:r.read<int>('total'),paid:r.read<int>('paid'),
+    )).toList();
+  }
+}

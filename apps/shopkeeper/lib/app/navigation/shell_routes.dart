@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/workers/presentation/screens/workers_screen.dart';
 import '../../features/products/presentation/screens/products_screen.dart';
+import '../../features/billing/presentation/screens/billing_screen.dart';
 import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
@@ -28,6 +29,8 @@ ShellRoute buildAppShellRoute(
               ? const WorkersScreen()
               : destination.path == '/products'
               ? const ProductsScreen()
+              : destination.path == '/bills'
+              ? const BillingScreen()
               : const ModulePlaceholder(),
         ),
     ],
