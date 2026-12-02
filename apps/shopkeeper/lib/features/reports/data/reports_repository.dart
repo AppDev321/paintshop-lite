@@ -208,6 +208,17 @@ class ReportsRepository {
       dates,
     );
 
+    final workerSettlements = await _sum(
+      '''SELECT coalesce(sum(t.amount),0) AS amount
+         FROM account_transfers t
+         JOIN accounts f ON f.shop_id=t.shop_id AND f.id=t.from_account_id
+         JOIN accounts a ON a.shop_id=t.shop_id AND a.id=t.to_account_id
+         WHERE t.shop_id=? AND t.status='confirmed'
+           AND t.business_date BETWEEN ? AND ?
+           AND (f.worker_id IS NOT NULL OR a.worker_id IS NOT NULL)''',
+      dates,
+    );
+
     final accounts = await _accountReports(shopId, startDate, endDate);
     final workers = await _workerReports(shopId, startDate, endDate);
     final corrections = await _corrections(shopId, startDate, endDate);
@@ -233,6 +244,7 @@ class ReportsRepository {
       ownerWithdrawal: owner.read<int>('withdrawal'),
       otherPayments: owner.read<int>('other_payment'),
       transfers: transfers,
+      workerSettlements: workerSettlements,
       accounts: accounts,
       painters: painterRows.map((r) => PainterDailyReport(
         id: r.read<String>('id'),
@@ -326,7 +338,7 @@ class ReportsRepository {
          LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
          LEFT JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
          WHERE w.shop_id=? AND w.role<>'owner'
-         GROUP BY w.id ORDER BY w.status='active' DESC,w.name COLLATE NOCASE''',
+         GROUP BY w.id,a.id,w.status ORDER BY w.status='active' DESC,w.name COLLATE NOCASE''',
       [startDate, endDate, startDate, endDate, shopId],
     );
     return rows.map((r) => WorkerFundsReport(

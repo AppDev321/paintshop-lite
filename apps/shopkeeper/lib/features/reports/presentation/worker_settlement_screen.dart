@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/money.dart';
-import '../../../core/widgets/app_amount_row.dart';
 import '../../../core/widgets/app_states.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../data/reports_repository.dart';
@@ -43,6 +42,7 @@ class _WorkerSettlementScreenState extends ConsumerState<WorkerSettlementScreen>
     final input = await showAppBottomSheet<_WorkerSettlementInput>(
       context,
       title: payWorker ? 'Worker Ko Paise Dein' : 'Worker Se Paise Receive Karein',
+      heightFactor: .85,
       builder: (_) => _WorkerSettlementForm(
         accounts: report.accounts,
         worker: worker,
@@ -81,6 +81,7 @@ class _WorkerSettlementScreenState extends ConsumerState<WorkerSettlementScreen>
     await showAppBottomSheet<void>(
       context,
       title: '${worker.name} · Hisaab History',
+      heightFactor: .75,
       builder: (_) => _WorkerHistory(worker: worker),
     );
   }
@@ -298,9 +299,10 @@ class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
       if (snapshot.hasError) return const AppErrorState(message: 'History load nahi hui.');
       final entries = snapshot.data ?? [];
       if (entries.isEmpty) return const AppEmptyState(message: 'Abhi koi entry nahi.');
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      return SizedBox(
+        height: MediaQuery.sizeOf(context).height * .55,
+        child: ListView(
+          children: [
           for (final entry in entries) ListTile(
             title: Text(entry.description),
             subtitle: Text(entry.date),
@@ -315,7 +317,8 @@ class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
               ),
             ),
           ),
-        ],
+          ],
+        ),
       );
     },
   );

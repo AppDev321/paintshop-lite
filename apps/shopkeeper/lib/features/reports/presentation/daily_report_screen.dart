@@ -504,6 +504,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     _row('Owner ne paise nikale', report.ownerWithdrawal),
                     _row('Doosri Payment', report.otherPayments),
                     _row('Account transfers (income nahi)', report.transfers),
+                    _row('Worker settlements (included in transfers)', report.workerSettlements),
                   ]),
                   const SizedBox(height: AppSpacing.md),
                   _accountSection(report),

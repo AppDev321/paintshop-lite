@@ -109,6 +109,7 @@ class DailyReport {
     required this.ownerWithdrawal,
     required this.otherPayments,
     required this.transfers,
+    required this.workerSettlements,
     required this.accounts,
     required this.painters,
     required this.workers,
@@ -122,7 +123,7 @@ class DailyReport {
   final int customerAdvance, customerRefund, returnTotal, refundPaid;
   final int expenses, expensesPaid, painterCommission, painterPaid;
   final int painterRecovery, ownerContribution, ownerWithdrawal;
-  final int otherPayments, transfers;
+  final int otherPayments, transfers, workerSettlements;
   final List<AccountDailyReport> accounts;
   final List<PainterDailyReport> painters;
   final List<WorkerFundsReport> workers;
