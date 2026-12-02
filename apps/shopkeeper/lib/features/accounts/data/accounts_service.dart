@@ -63,13 +63,17 @@ class AccountsService {
       GROUP BY a.id ORDER BY a.is_active DESC,a.name COLLATE NOCASE''',
       [d.shopId],
     );
-    return rows.map((row) => Account(
-      id: row.read<String>('id'),
-      name: row.read<String>('name'),
-      category: row.read<String>('account_category'),
-      active: row.read<int>('is_active') == 1,
-      balance: row.read<int>('balance'),
-    )).toList();
+    return rows
+        .map(
+          (row) => Account(
+            id: row.read<String>('id'),
+            name: row.read<String>('name'),
+            category: row.read<String>('account_category'),
+            active: row.read<int>('is_active') == 1,
+            balance: row.read<int>('balance'),
+          ),
+        )
+        .toList();
   }
 
   Future<List<AccountTransaction>> history(String id) async {
@@ -82,12 +86,17 @@ class AccountsService {
       WHERE l.shop_id=? AND l.account_id=? ORDER BY t.created_at DESC,l.id DESC LIMIT 100''',
       [d.shopId, id],
     );
-    return rows.map((row) => AccountTransaction(
-      id: row.read<String>('id'),
-      description: row.read<String>('description'),
-      businessDate: row.read<String>('business_date'),
-      amount: row.read<int>('debit_amount') - row.read<int>('credit_amount'),
-    )).toList();
+    return rows
+        .map(
+          (row) => AccountTransaction(
+            id: row.read<String>('id'),
+            description: row.read<String>('description'),
+            businessDate: row.read<String>('business_date'),
+            amount:
+                row.read<int>('debit_amount') - row.read<int>('credit_amount'),
+          ),
+        )
+        .toList();
   }
 
   Future<void> _mutate(
@@ -367,49 +376,54 @@ class AccountsService {
     return actor.read<String>('role') == 'owner';
   }
 
-  Future<void> rename(String id, String name) =>
-      _mutate((details, actor, now, operation) async {
-        if (actor.read<String>('role') != 'owner') {
-          throw StateError('Sirf malik account edit kar sakta hai.');
-        }
-        final account = await _account(details, id);
-        if (!['bank', 'wallet'].contains(
-          account.read<String>('account_category'),
-        )) {
-          throw StateError('Is account ka naam edit nahi ho sakta.');
-        }
-        final newName = name.trim();
-        if (newName.isEmpty || newName.length > 120) {
-          throw const FormatException('Account ka naam sahi likhein.');
-        }
-        final oldName = account.read<String>('name');
-        if (oldName == newName) {
-          return;
-        }
-        final duplicates = await _query(
-          '''SELECT id FROM accounts WHERE shop_id = ? AND id <> ?
+  Future<void> rename(String id, String name) => _mutate((
+    details,
+    actor,
+    now,
+    operation,
+  ) async {
+    if (actor.read<String>('role') != 'owner') {
+      throw StateError('Sirf malik account edit kar sakta hai.');
+    }
+    final account = await _account(details, id);
+    if (![
+      'bank',
+      'wallet',
+    ].contains(account.read<String>('account_category'))) {
+      throw StateError('Is account ka naam edit nahi ho sakta.');
+    }
+    final newName = name.trim();
+    if (newName.isEmpty || newName.length > 120) {
+      throw const FormatException('Account ka naam sahi likhein.');
+    }
+    final oldName = account.read<String>('name');
+    if (oldName == newName) {
+      return;
+    }
+    final duplicates = await _query(
+      '''SELECT id FROM accounts WHERE shop_id = ? AND id <> ?
              AND lower(trim(name)) = lower(?)''',
-          [details.shopId, id, newName],
-        );
-        if (duplicates.isNotEmpty) {
-          throw StateError('Yeh account pehle se mojood hai.');
-        }
-        await db.customStatement(
-          '''UPDATE accounts SET name = ?, updated_at = ?, version = version + 1
+      [details.shopId, id, newName],
+    );
+    if (duplicates.isNotEmpty) {
+      throw StateError('Yeh account pehle se mojood hai.');
+    }
+    await db.customStatement(
+      '''UPDATE accounts SET name = ?, updated_at = ?, version = version + 1
              WHERE shop_id = ? AND id = ?''',
-          [newName, now, details.shopId, id],
-        );
-        await _record(
-          details,
-          actor,
-          now,
-          operation,
-          'rename_account',
-          id,
-          {'id': id, 'name': newName, 'version': account.read<int>('version') + 1},
-          before: {'name': oldName, 'version': account.read<int>('version')},
-        );
-      });
+      [newName, now, details.shopId, id],
+    );
+    await _record(
+      details,
+      actor,
+      now,
+      operation,
+      'rename_account',
+      id,
+      {'id': id, 'name': newName, 'version': account.read<int>('version') + 1},
+      before: {'name': oldName, 'version': account.read<int>('version')},
+    );
+  });
 
   Future<void> adjust(
     String accountId,
@@ -501,9 +515,7 @@ class AccountsService {
     }
     final personalId = personal.single.read<String>('id');
     final contribution = type == 'contribution';
-    final sender = contribution
-        ? await _account(details, personalId)
-        : account;
+    final sender = contribution ? await _account(details, personalId) : account;
     if (sender.read<int>('balance') < amount && !allowNegative) {
       throw StateError('Balance kam hai. Negative balance confirm karein.');
     }
@@ -540,22 +552,13 @@ class AccountsService {
       contribution ? personalId : accountId,
       amount,
     );
-    await _record(
-      details,
-      actor,
-      now,
-      operation,
-      'owner_transaction',
-      id,
-      {
-        'account_id': accountId,
-        'personal_account_id': personalId,
-        'transaction_type': type,
-        'amount': amount,
-        'reason': note,
-        'ledger': ledger,
-      },
-      reason: note.isEmpty ? null : note,
-    );
+    await _record(details, actor, now, operation, 'owner_transaction', id, {
+      'account_id': accountId,
+      'personal_account_id': personalId,
+      'transaction_type': type,
+      'amount': amount,
+      'reason': note,
+      'ledger': ledger,
+    }, reason: note.isEmpty ? null : note);
   });
 }

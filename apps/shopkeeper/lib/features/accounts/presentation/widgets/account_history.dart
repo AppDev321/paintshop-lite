@@ -73,9 +73,8 @@ class AccountHistory extends StatelessWidget {
                     label: 'Band Karein',
                     icon: Icons.block,
                     style: AppButtonStyle.text,
-                    onPressed: () => Navigator.pop(
-                      context, HistoryAction.deactivate,
-                    ),
+                    onPressed: () =>
+                        Navigator.pop(context, HistoryAction.deactivate),
                   ),
                 ),
               ],

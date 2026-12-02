@@ -18,8 +18,9 @@ class AccountsState {
   final bool isOwner;
   final bool busy;
 
-  List<Account> get businessAccounts =>
-      accounts.where((account) => account.active && !account.isPersonal).toList();
+  List<Account> get businessAccounts => accounts
+      .where((account) => account.active && !account.isPersonal)
+      .toList();
 
   List<Account> get activeAccounts =>
       accounts.where((account) => account.active).toList();
@@ -28,11 +29,8 @@ class AccountsState {
       accounts.any((account) => account.category == 'cash') &&
       accounts.any((account) => account.isPersonal);
 
-  AccountsState withBusy(bool value) => AccountsState(
-    accounts: accounts,
-    isOwner: isOwner,
-    busy: value,
-  );
+  AccountsState withBusy(bool value) =>
+      AccountsState(accounts: accounts, isOwner: isOwner, busy: value);
 }
 
 final accountsControllerProvider =
@@ -86,11 +84,13 @@ class AccountsController extends AsyncNotifier<AccountsState> {
 
   Future<void> initialize() => _run(_service.initializeCashAccounts);
 
-  Future<void> add(Map<String, String> values) => _run(() => _service.add(
-    values['name']!,
-    values['category']!,
-    Money.parse(values['amount']!),
-  ));
+  Future<void> add(Map<String, String> values) => _run(
+    () => _service.add(
+      values['name']!,
+      values['category']!,
+      Money.parse(values['amount']!),
+    ),
+  );
 
   Future<void> transfer(Map<String, String> values) => _run(
     () => _service.transfer(
@@ -102,32 +102,30 @@ class AccountsController extends AsyncNotifier<AccountsState> {
     ),
   );
 
-  Future<void> applyAction(
-    AccountAction action,
-    Map<String, String> values,
-  ) => _run(() async {
-    final amount = Money.parse(values['amount']!);
-    final increase = values['increase'] == 'yes';
-    final account = values['account']!;
-    final reason = values['reason']!;
-    final allowNegative = values['negative'] == 'yes';
-    if (action == AccountAction.adjust) {
-      await _service.adjust(
-        account,
-        increase ? amount : -amount,
-        reason,
-        allowNegative: allowNegative,
-      );
-    } else {
-      await _service.ownerFunds(
-        account,
-        increase ? 'contribution' : 'withdrawal',
-        amount,
-        reason,
-        allowNegative: allowNegative,
-      );
-    }
-  });
+  Future<void> applyAction(AccountAction action, Map<String, String> values) =>
+      _run(() async {
+        final amount = Money.parse(values['amount']!);
+        final increase = values['increase'] == 'yes';
+        final account = values['account']!;
+        final reason = values['reason']!;
+        final allowNegative = values['negative'] == 'yes';
+        if (action == AccountAction.adjust) {
+          await _service.adjust(
+            account,
+            increase ? amount : -amount,
+            reason,
+            allowNegative: allowNegative,
+          );
+        } else {
+          await _service.ownerFunds(
+            account,
+            increase ? 'contribution' : 'withdrawal',
+            amount,
+            reason,
+            allowNegative: allowNegative,
+          );
+        }
+      });
 
   Future<void> rename(String id, String name) =>
       _run(() => _service.rename(id, name));

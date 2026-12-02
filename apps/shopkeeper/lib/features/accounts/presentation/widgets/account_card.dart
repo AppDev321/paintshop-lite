@@ -22,15 +22,12 @@ class AccountCard extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
     child: Card(
       child: ListTile(
-        leading: Icon(
-          switch (account.category) {
-            'bank' => Icons.account_balance_outlined,
-            'wallet' => Icons.phone_android,
-            'personal' => Icons.savings_outlined,
-            _ => Icons.account_balance_wallet_outlined,
-          },
-          color: AppColors.primary,
-        ),
+        leading: Icon(switch (account.category) {
+          'bank' => Icons.account_balance_outlined,
+          'wallet' => Icons.phone_android,
+          'personal' => Icons.savings_outlined,
+          _ => Icons.account_balance_wallet_outlined,
+        }, color: AppColors.primary),
         title: Text(account.name),
         subtitle: Text(
           account.active ? 'Active' : 'Band',
@@ -41,7 +38,9 @@ class AccountCard extends StatelessWidget {
         trailing: Text(
           'Rs. ${Money.format(account.balance)}',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: account.balance < 0 ? AppColors.error : AppColors.textPrimary,
+            color: account.balance < 0
+                ? AppColors.error
+                : AppColors.textPrimary,
           ),
         ),
         onTap: onTap,

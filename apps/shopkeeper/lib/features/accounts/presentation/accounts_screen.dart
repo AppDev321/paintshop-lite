@@ -52,7 +52,9 @@ class _AccountsContent extends StatelessWidget {
       );
       if (context.mounted) {
         showAppMessage(
-          context, 'Record save ho gaya.', type: AppMessageType.success,
+          context,
+          'Record save ho gaya.',
+          type: AppMessageType.success,
         );
       }
     } catch (error) {
@@ -68,7 +70,9 @@ class _AccountsContent extends StatelessWidget {
 
   Future<void> _add(BuildContext context) async {
     final values = await showAppBottomSheet<Map<String, String>>(
-      context, title: 'Naya Account', builder: (_) => const AccountForm(),
+      context,
+      title: 'Naya Account',
+      builder: (_) => const AccountForm(),
     );
     if (values != null && context.mounted) {
       await _run(context, () => controller.add(values));
@@ -101,19 +105,26 @@ class _AccountsContent extends StatelessWidget {
         : state.businessAccounts;
     if (accounts.isEmpty) {
       showAppMessage(
-        context, 'Pehle account tayyar karein.', type: AppMessageType.warning,
+        context,
+        'Pehle account tayyar karein.',
+        type: AppMessageType.warning,
       );
       return;
     }
-    final options = accounts.map((account) => AppSelectionOption(
-      account.id,
-      account.name,
-      subtitle: 'Rs. ${Money.format(account.balance)}',
-    )).toList();
+    final options = accounts
+        .map(
+          (account) => AppSelectionOption(
+            account.id,
+            account.name,
+            subtitle: 'Rs. ${Money.format(account.balance)}',
+          ),
+        )
+        .toList();
     final values = await showAppBottomSheet<Map<String, String>>(
       context,
       title: action == AccountAction.adjust
-          ? 'Balance Adjustment' : 'Malik Ki Raqam',
+          ? 'Balance Adjustment'
+          : 'Malik Ki Raqam',
       builder: (_) => AccountActionForm(action: action, accounts: options),
     );
     if (values != null && context.mounted) {
@@ -188,7 +199,8 @@ class _AccountsContent extends StatelessWidget {
         account: account,
         onTap: state.busy ? null : () => _history(context, account),
         onEdit: state.busy || !state.isOwner || !account.canManage
-            ? null : () => _rename(context, account),
+            ? null
+            : () => _rename(context, account),
       );
     },
   );

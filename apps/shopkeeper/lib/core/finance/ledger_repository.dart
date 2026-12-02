@@ -3,10 +3,11 @@ import 'package:uuid/uuid.dart';
 import '../database/app_database.dart';
 import '../../features/activation/data/activation_storage.dart';
 
-String businessDate(String utc) => DateTime.parse(utc)
-    .add(const Duration(hours: 5))
-    .toIso8601String()
-    .substring(0, 10);
+String businessDate(String utc) =>
+    DateTime.parse(utc)
+        .add(const Duration(hours: 5))
+        .toIso8601String()
+        .substring(0, 10);
 
 class LedgerRepository {
   LedgerRepository(this.db);
