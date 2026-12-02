@@ -14,6 +14,7 @@ import '../../../core/widgets/app_states.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/data/billing_repository.dart';
 import '../data/reports_repository.dart';
+import 'expense_report_screen.dart';
 import '../models/daily_report.dart';
 
 enum _ReportPeriod { today, yesterday, week, month, year, custom }
@@ -406,6 +407,11 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     child: Text('Offline ya doosre device par abhi sync na hua data is report mein shamil nahi hota.'),
                   ),
                   Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpenseReportScreen())),
+                      icon: const Icon(LucideIcons.fileChartColumn),
+                      label: const Text('Expense Report'),
+                    ),
                     if (_start == _today() && _end == _today()) OutlinedButton.icon(
                       onPressed: _busy ? null : _opening,
                       icon: const Icon(LucideIcons.wallet),
@@ -481,6 +487,17 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                   ]),
                   const SizedBox(height: AppSpacing.md),
                   _accountSection(report),
+                  const SizedBox(height: AppSpacing.md),
+                  _section(context, title: 'Corrections aur Adjustments', icon: LucideIcons.history, rows: [
+                    if (report.corrections.isEmpty) const Text('Is period mein koi recorded correction nahi.'),
+                    for (final correction in report.corrections) ...[
+                      Text(correction.action, style: theme.textTheme.titleSmall),
+                      Text('${correction.date} · ${correction.entity}', style: theme.textTheme.bodySmall),
+                      if (correction.worker.isNotEmpty) Text('By ${correction.worker}', style: theme.textTheme.bodySmall),
+                      if (correction.reason.isNotEmpty) Text(correction.reason),
+                      const Divider(),
+                    ],
+                  ]),
                   const SizedBox(height: AppSpacing.md),
                   _section(context, title: 'Worker-held Business Funds', icon: LucideIcons.users, rows: [
                     const Text('Yeh raqam worker ke paas mojood business funds hain; shop cash mein dobara count nahi hoti.'),
