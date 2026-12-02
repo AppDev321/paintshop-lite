@@ -314,7 +314,7 @@ class ReportsRepository {
     String shopId, String startDate, String endDate,
   ) async {
     final rows = await _query(
-      '''SELECT w.id,w.name,
+      '''SELECT w.id,w.name,w.status,a.id AS account_id,
            coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance,
            coalesce(sum(CASE WHEN t.business_date BETWEEN ? AND ?
              THEN l.debit_amount ELSE 0 END),0) AS incoming,
@@ -331,7 +331,9 @@ class ReportsRepository {
     );
     return rows.map((r) => WorkerFundsReport(
       id: r.read<String>('id'),
+      accountId: r.read<String>('account_id'),
       name: r.read<String>('name'),
+      active: r.read<String>('status') == 'active',
       balance: r.read<int>('balance'),
       incoming: r.read<int>('incoming'),
       outgoing: r.read<int>('outgoing'),
@@ -466,6 +468,113 @@ class ReportsRepository {
            'difference': actual - account.expected, 'date': date},
         );
       }
+    });
+  }
+
+    Future<List<WorkerLedgerEntry>> workerHistory(String workerId) async {
+    final (details, _) = await _actor();
+    final rows = await _query(
+      '''SELECT t.business_date,t.description,
+           l.debit_amount,l.credit_amount
+         FROM accounts a
+         JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
+         JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
+         WHERE a.shop_id=? AND a.worker_id=? AND a.account_category='cash'
+         ORDER BY t.created_at DESC,l.id DESC LIMIT 100''',
+      [details.shopId, workerId],
+    );
+    return rows.map((r) => WorkerLedgerEntry(
+      date: r.read<String>('business_date'),
+      description: r.read<String>('description'),
+      incoming: r.read<int>('debit_amount'),
+      outgoing: r.read<int>('credit_amount'),
+    )).toList();
+  }
+
+  Future<void> settleWorker({
+    required String workerId,
+    required String shopAccountId,
+    required int amount,
+    required bool payWorker,
+    bool allowAdvance = false,
+  }) async {
+    if (amount <= 0 || amount > 99999999999) {
+      throw const FormatException('Raqam sahi likhein.');
+    }
+    final (details, actor) = await _actor();
+    await guard.requireWrite(shopId: details.shopId);
+    await db.transaction(() async {
+      final now = DateTime.now().toUtc().toIso8601String();
+      final workerRows = await _query(
+        '''SELECT w.name,a.id AS account_id,
+             coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance
+           FROM workers w
+           JOIN accounts a ON a.shop_id=w.shop_id AND a.worker_id=w.id
+             AND a.account_category='cash'
+           LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
+           WHERE w.shop_id=? AND w.id=?
+           GROUP BY w.id,a.id''',
+        [details.shopId, workerId],
+      );
+      if (workerRows.length != 1) {
+        throw StateError('Worker ka cash account nahi mila.');
+      }
+      final worker = workerRows.single;
+      final workerAccount = worker.read<String>('account_id');
+      final balance = worker.read<int>('balance');
+      final shopAccounts = await _query(
+        '''SELECT a.id FROM accounts a
+           LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
+           WHERE a.shop_id=? AND a.id=? AND a.is_active=1
+             AND (a.account_category IN ('bank','wallet')
+               OR (a.account_category='cash' AND w.role='owner'))''',
+        [details.shopId, shopAccountId],
+      );
+      if (shopAccounts.length != 1 || shopAccountId == workerAccount) {
+        throw StateError('Shop ka payment account select karein.');
+      }
+      if (!payWorker && (balance <= 0 || amount > balance)) {
+        throw StateError('Worker ke paas itni shop ki raqam mojood nahi.');
+      }
+      final amountOwed = balance < 0 ? -balance : 0;
+      if (payWorker && amount > amountOwed && !allowAdvance) {
+        throw StateError('Zyada payment advance hai. Pehle confirm karein.');
+      }
+
+      final transferId = _uuid.v4();
+      final operation = _uuid.v4();
+      final from = payWorker ? shopAccountId : workerAccount;
+      final to = payWorker ? workerAccount : shopAccountId;
+      final note = payWorker
+          ? (amount > amountOwed ? 'Worker advance / settlement' : 'Worker settlement')
+          : 'Worker ne shop ko paise wapas kiye';
+      await db.customStatement(
+        '''INSERT INTO account_transfers
+          (id,shop_id,worker_id,device_id,business_date,from_account_id,
+           to_account_id,amount,notes,created_at,updated_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+        [transferId, details.shopId, actor, details.deviceId,
+         businessDate(now), from, to, amount, note, now, now],
+      );
+      final ledger = await LedgerRepository(db).post(
+        details, actor, now, operation, transferId, 'worker_settlement',
+        note, to, from, amount,
+      );
+      await OperationRecorder(db).record(
+        details, actor, now, operation, 'worker_settlement', transferId,
+        {
+          'worker_id': workerId,
+          'worker_account_id': workerAccount,
+          'shop_account_id': shopAccountId,
+          'direction': payWorker ? 'shop_to_worker' : 'worker_to_shop',
+          'amount': amount,
+          'advance': payWorker && amount > amountOwed,
+          'balance_before': balance,
+          'balance_after': balance + (payWorker ? amount : -amount),
+          'ledger': ledger,
+        },
+        before: {'worker_balance': balance},
+      );
     });
   }
 

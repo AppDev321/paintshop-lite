@@ -36,14 +36,23 @@ class PainterDailyReport {
 class WorkerFundsReport {
   const WorkerFundsReport({
     required this.id,
+    required this.accountId,
     required this.name,
+    required this.active,
     required this.balance,
     required this.incoming,
     required this.outgoing,
   });
 
-  final String id, name;
+  final String id, accountId, name;
+  final bool active;
   final int balance, incoming, outgoing;
+}
+
+class WorkerLedgerEntry {
+  const WorkerLedgerEntry({required this.date, required this.description, required this.incoming, required this.outgoing});
+  final String date, description;
+  final int incoming, outgoing;
 }
 
 class ExpenseLineReport {
