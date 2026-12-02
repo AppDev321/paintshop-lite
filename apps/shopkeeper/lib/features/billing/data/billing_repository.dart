@@ -34,11 +34,12 @@ class BillingRepository {
   final OperationRecorder _recorder;
   static const _uuid = Uuid();
 
-  Future<List<QueryRow>> _query(String sql, List<String> args) =>
-      _db.customSelect(
+  Future<List<QueryRow>> _query(String sql, List<String> args) => _db
+      .customSelect(
         sql,
         variables: args.map((value) => Variable<String>(value)).toList(),
-      ).get();
+      )
+      .get();
 
   Future<QueryRow> _actor(ActivationDetails d) async {
     final rows = await _query(
@@ -56,9 +57,7 @@ class BillingRepository {
     return rows.single;
   }
 
-  Future<List<BillAccount>> _missing(
-    ActivationDetails d, String date,
-  ) async {
+  Future<List<BillAccount>> _missing(ActivationDetails d, String date) async {
     final rows = await _query(
       '''SELECT a.id, a.name FROM accounts a
          LEFT JOIN workers w ON w.shop_id = a.shop_id AND w.id = a.worker_id
@@ -71,9 +70,15 @@ class BillingRepository {
          ORDER BY a.name''',
       [d.shopId, date],
     );
-    return rows.map((row) => BillAccount(
-      row.read<String>('id'), row.read<String>('name'), false,
-    )).toList();
+    return rows
+        .map(
+          (row) => BillAccount(
+            row.read<String>('id'),
+            row.read<String>('name'),
+            false,
+          ),
+        )
+        .toList();
   }
 
   Future<BillPaymentOptions> options() async {
@@ -87,14 +92,20 @@ class BillingRepository {
          ORDER BY name''',
       [d.shopId],
     );
-    final accounts = rows.map((row) => BillAccount(
-      row.read<String>('id'),
-      row.read<String>('name'),
-      row.read<String>('account_category') == 'cash' &&
-          row.readNullable<String>('worker_id') == actor.read<String>('id'),
-    )).toList();
+    final accounts = rows
+        .map(
+          (row) => BillAccount(
+            row.read<String>('id'),
+            row.read<String>('name'),
+            row.read<String>('account_category') == 'cash' &&
+                row.readNullable<String>('worker_id') ==
+                    actor.read<String>('id'),
+          ),
+        )
+        .toList();
     return BillPaymentOptions(
-      accounts, await _missing(d, businessDate(DateTime.now().toUtc().toIso8601String())),
+      accounts,
+      await _missing(d, businessDate(DateTime.now().toUtc().toIso8601String())),
     );
   }
 
@@ -118,18 +129,34 @@ class BillingRepository {
           '''INSERT INTO daily_openings
              (id,shop_id,worker_id,device_id,business_date,account_id,
               actual_amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)''',
-          [id,d.shopId,actor,d.deviceId,date,account.id,amount,now,now],
+          [id, d.shopId, actor, d.deviceId, date, account.id, amount, now, now],
         );
-        records.add({'id':id,'account_id':account.id,'actual_amount':amount});
+        records.add({
+          'id': id,
+          'account_id': account.id,
+          'actual_amount': amount,
+        });
       }
       if (records.isNotEmpty) {
-        await _recorder.record(d, actor, now, _uuid.v4(), 'daily_opening',
-          d.shopId, {'business_date':date,'openings':records});
+        await _recorder.record(
+          d,
+          actor,
+          now,
+          _uuid.v4(),
+          'daily_opening',
+          d.shopId,
+          {'business_date': date, 'openings': records},
+        );
       }
     });
   }
 
-  Future<String> _system(ActivationDetails d, String code, String type, String now) async {
+  Future<String> _system(
+    ActivationDetails d,
+    String code,
+    String type,
+    String now,
+  ) async {
     final rows = await _query(
       'SELECT id FROM accounts WHERE shop_id = ? AND system_code = ?',
       [d.shopId, code],
@@ -142,13 +169,15 @@ class BillingRepository {
       '''INSERT INTO accounts
          (id,shop_id,name,account_type,account_category,system_code,created_at,updated_at)
          VALUES (?,?,?,?,'system',?,?,?)''',
-      [id,d.shopId,code,type,code,now,now],
+      [id, d.shopId, code, type, code, now, now],
     );
     return id;
   }
 
   Future<String?> _customer(
-    ActivationDetails d, BillPaymentInput input, String now,
+    ActivationDetails d,
+    BillPaymentInput input,
+    String now,
   ) async {
     final name = input.customerName.trim();
     var phone = input.customerPhone.trim().replaceAll(RegExp(r'[\s-]'), '');
@@ -167,11 +196,13 @@ class BillingRepository {
     final rows = await _query(
       '''SELECT id,name,is_active FROM customers
          WHERE shop_id = ? AND (phone = ? OR phone = ?)''',
-      [d.shopId,phone,'+92${phone.substring(1)}'],
+      [d.shopId, phone, '+92${phone.substring(1)}'],
     );
     if (rows.isNotEmpty) {
-      if (rows.length != 1 || rows.single.read<int>('is_active') != 1 ||
-          rows.single.read<String>('name').trim().toLowerCase() != name.toLowerCase()) {
+      if (rows.length != 1 ||
+          rows.single.read<int>('is_active') != 1 ||
+          rows.single.read<String>('name').trim().toLowerCase() !=
+              name.toLowerCase()) {
         throw StateError('Is mobile ka customer record check karein.');
       }
       return rows.single.read<String>('id');
@@ -180,23 +211,33 @@ class BillingRepository {
     await _db.customStatement(
       '''INSERT INTO customers (id,shop_id,name,phone,created_at,updated_at)
          VALUES (?,?,?,?,?,?)''',
-      [id,d.shopId,name,phone,now,now],
+      [id, d.shopId, name, phone, now, now],
     );
     return id;
   }
 
   Future<BillSummary> save(List<BillLine> lines, BillPaymentInput input) async {
-    if (lines.isEmpty || lines.length > 500 ||
-        lines.any((line) => line.quantity <= 0 || line.quantity > 999999999 ||
-            line.rate <= 0 || line.rate > 99999999999 ||
-            line.product.name.trim().isEmpty || line.product.unit.trim().isEmpty ||
-            line.quantity > 9223372036854775307 ~/ line.rate)) {
+    if (lines.isEmpty ||
+        lines.length > 500 ||
+        lines.any(
+          (line) =>
+              line.quantity <= 0 ||
+              line.quantity > 999999999 ||
+              line.rate <= 0 ||
+              line.rate > 99999999999 ||
+              line.product.name.trim().isEmpty ||
+              line.product.unit.trim().isEmpty ||
+              line.quantity > 9223372036854775307 ~/ line.rate,
+        )) {
       throw const FormatException('Maal ki quantity aur rate sahi likhein.');
     }
-    final subtotal = lines.fold<int>(0, (sum,line) => sum + line.total);
+    final subtotal = lines.fold<int>(0, (sum, line) => sum + line.total);
     final total = subtotal - input.discount;
-    if (subtotal > 99999999999 || input.discount < 0 || total <= 0 ||
-        input.paid < 0 || input.paid > total ||
+    if (subtotal > 99999999999 ||
+        input.discount < 0 ||
+        total <= 0 ||
+        input.paid < 0 ||
+        input.paid > total ||
         (input.paid > 0 && input.accountId == null)) {
       throw const FormatException('Bill aur payment ki raqam sahi likhein.');
     }
@@ -207,25 +248,27 @@ class BillingRepository {
       final actor = actorRow.read<String>('id');
       final now = DateTime.now().toUtc().toIso8601String();
       final date = businessDate(now);
-      if ((await _missing(d,date)).isNotEmpty) {
+      if ((await _missing(d, date)).isNotEmpty) {
         throw StateError('Pehle aaj ka opening balance likhein.');
       }
       if (input.paid > 0) {
         final accounts = await _query(
           '''SELECT id FROM accounts WHERE shop_id = ? AND id = ?
              AND is_active = 1 AND account_category IN ('cash','bank','wallet')''',
-          [d.shopId,input.accountId!],
+          [d.shopId, input.accountId!],
         );
         if (accounts.length != 1) {
           throw StateError('Sahi payment account select karein.');
         }
       }
-      final customer = await _customer(d,input,now);
+      final customer = await _customer(d, input, now);
       if (input.paid < total && customer == null) {
-        throw const FormatException('Udhaar ke liye customer naam aur mobile zaroori hain.');
+        throw const FormatException(
+          'Udhaar ke liye customer naam aur mobile zaroori hain.',
+        );
       }
       final sequence = actorRow.read<int>('next_bill_sequence');
-      final number = '${d.deviceCode}-${sequence.toString().padLeft(6,'0')}';
+      final number = '${d.deviceCode}-${sequence.toString().padLeft(6, '0')}';
       final id = _uuid.v4();
       final purchase = _uuid.v4();
       final op = _uuid.v4();
@@ -234,18 +277,43 @@ class BillingRepository {
            (id,shop_id,worker_id,device_id,business_date,bill_number,
             customer_id,customer_name,customer_phone,status,confirmed_at,created_at,updated_at)
            VALUES (?,?,?,?,?,?,?,?,?,'confirmed',?,?,?)''',
-        [id,d.shopId,actor,d.deviceId,date,number,customer,
-         input.customerName.trim(),input.customerPhone.trim(),now,now,now],
+        [
+          id,
+          d.shopId,
+          actor,
+          d.deviceId,
+          date,
+          number,
+          customer,
+          input.customerName.trim(),
+          input.customerPhone.trim(),
+          now,
+          now,
+          now,
+        ],
       );
       await _db.customStatement(
         '''INSERT INTO bill_purchases
            (id,shop_id,bill_id,worker_id,device_id,business_date,subtotal,
             discount_type,discount_value,discount_amount,total_amount,created_at,updated_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-        [purchase,d.shopId,id,actor,d.deviceId,date,subtotal,
-         input.discount == 0 ? 'none' : 'fixed',input.discount,input.discount,total,now,now],
+        [
+          purchase,
+          d.shopId,
+          id,
+          actor,
+          d.deviceId,
+          date,
+          subtotal,
+          input.discount == 0 ? 'none' : 'fixed',
+          input.discount,
+          input.discount,
+          total,
+          now,
+          now,
+        ],
       );
-      final items = <Map<String,Object?>>[];
+      final items = <Map<String, Object?>>[];
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         final p = line.product;
@@ -255,7 +323,7 @@ class BillingRepository {
             '''SELECT v.id FROM product_variants v JOIN products p
                ON p.shop_id = v.shop_id AND p.id = v.product_id
                WHERE v.shop_id = ? AND v.id = ? AND v.is_active = 1 AND p.is_active = 1''',
-            [d.shopId,variant],
+            [d.shopId, variant],
           );
           if (matches.length != 1) {
             throw StateError('Maal dobara select karein.');
@@ -268,29 +336,96 @@ class BillingRepository {
               size,color,grade,unit_name,quantity_milli,sale_rate,total_amount,
               sort_order,created_at,updated_at)
              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-          [item,d.shopId,purchase,variant,p.name,p.brand,p.size,p.color,p.grade,
-           p.unit,line.quantity,line.rate,line.total,i,now,now],
+          [
+            item,
+            d.shopId,
+            purchase,
+            variant,
+            p.name,
+            p.brand,
+            p.size,
+            p.color,
+            p.grade,
+            p.unit,
+            line.quantity,
+            line.rate,
+            line.total,
+            i,
+            now,
+            now,
+          ],
         );
-        items.add({'id':item,'product_variant_id':variant,'product_name':p.name,
-          'brand_name':p.brand,'size':p.size,'color':p.color,'grade':p.grade,
-          'unit_name':p.unit,'quantity_milli':line.quantity,'sale_rate':line.rate,
-          'total_amount':line.total});
+        items.add({
+          'id': item,
+          'product_variant_id': variant,
+          'product_name': p.name,
+          'brand_name': p.brand,
+          'size': p.size,
+          'color': p.color,
+          'grade': p.grade,
+          'unit_name': p.unit,
+          'quantity_milli': line.quantity,
+          'sale_rate': line.rate,
+          'total_amount': line.total,
+        });
       }
-      final sales = await _system(d,'sales','income',now);
-      final postings = <Map<String,Object?>>[];
+      final sales = await _system(d, 'sales', 'income', now);
+      final postings = <Map<String, Object?>>[];
       // Credit sales and cash receipts remain distinguishable.
       if (customer != null) {
-        final receivable = await _system(d,'customer_receivable','asset',now);
-        postings.add(await _ledger.post(d,actor,now,op,id,'bill_sale',
-          'Bill $number',receivable,sales,total,debitCustomerId:customer));
+        final receivable = await _system(
+          d,
+          'customer_receivable',
+          'asset',
+          now,
+        );
+        postings.add(
+          await _ledger.post(
+            d,
+            actor,
+            now,
+            op,
+            id,
+            'bill_sale',
+            'Bill $number',
+            receivable,
+            sales,
+            total,
+            debitCustomerId: customer,
+          ),
+        );
         if (input.paid > 0) {
-          postings.add(await _ledger.post(d,actor,now,op,id,'bill_payment',
-            'Bill $number payment',input.accountId!,receivable,input.paid,
-            creditCustomerId:customer));
+          postings.add(
+            await _ledger.post(
+              d,
+              actor,
+              now,
+              op,
+              id,
+              'bill_payment',
+              'Bill $number payment',
+              input.accountId!,
+              receivable,
+              input.paid,
+              creditCustomerId: customer,
+            ),
+          );
         }
       } else {
-        postings.add(await _ledger.post(d,actor,now,op,id,'bill_sale',
-          'Bill $number',input.accountId!,sales,total));
+        postings.add(
+          await _ledger.post(
+            d,
+            actor,
+            now,
+            op,
+            id,
+            'bill_sale',
+            'Bill $number',
+            input.accountId!,
+            sales,
+            total,
+          ),
+        );
       }
       String? paymentId;
       if (input.paid > 0) {
@@ -299,22 +434,49 @@ class BillingRepository {
           '''INSERT INTO bill_payments
              (id,shop_id,worker_id,device_id,business_date,bill_id,account_id,
               amount,verified_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-          [paymentId,d.shopId,actor,d.deviceId,date,id,input.accountId,input.paid,now,now,now],
+          [
+            paymentId,
+            d.shopId,
+            actor,
+            d.deviceId,
+            date,
+            id,
+            input.accountId,
+            input.paid,
+            now,
+            now,
+            now,
+          ],
         );
       }
       await _db.customStatement(
         'UPDATE local_device_state SET next_bill_sequence = ? WHERE device_id = ?',
-        [sequence+1,d.deviceId],
+        [sequence + 1, d.deviceId],
       );
-      await _recorder.record(d,actor,now,op,'confirm_bill',id,{
-        'bill_number':number,'business_date':date,'customer_id':customer,
-        'customer_name':input.customerName.trim(),'customer_phone':input.customerPhone.trim(),
-        'purchase_id':purchase,'subtotal':subtotal,'discount':input.discount,
-        'total':total,'paid':input.paid,'payment_id':paymentId,
-        'account_id':input.accountId,'items':items,'ledger':postings,
+      await _recorder.record(d, actor, now, op, 'confirm_bill', id, {
+        'bill_number': number,
+        'business_date': date,
+        'customer_id': customer,
+        'customer_name': input.customerName.trim(),
+        'customer_phone': input.customerPhone.trim(),
+        'purchase_id': purchase,
+        'subtotal': subtotal,
+        'discount': input.discount,
+        'total': total,
+        'paid': input.paid,
+        'payment_id': paymentId,
+        'account_id': input.accountId,
+        'items': items,
+        'ledger': postings,
       });
-      return BillSummary(id:id,number:number,date:date,
-        customer:input.customerName.trim(),total:total,paid:input.paid);
+      return BillSummary(
+        id: id,
+        number: number,
+        date: date,
+        customer: input.customerName.trim(),
+        total: total,
+        paid: input.paid,
+      );
     });
   }
 
@@ -331,10 +493,17 @@ class BillingRepository {
          ORDER BY b.created_at DESC,b.id DESC LIMIT 50''',
       [d.shopId],
     );
-    return rows.map((r)=>BillSummary(
-      id:r.read<String>('id'),number:r.read<String>('bill_number'),
-      date:r.read<String>('business_date'),customer:r.readNullable<String>('customer_name')??'',
-      total:r.read<int>('total'),paid:r.read<int>('paid'),
-    )).toList();
+    return rows
+        .map(
+          (r) => BillSummary(
+            id: r.read<String>('id'),
+            number: r.read<String>('bill_number'),
+            date: r.read<String>('business_date'),
+            customer: r.readNullable<String>('customer_name') ?? '',
+            total: r.read<int>('total'),
+            paid: r.read<int>('paid'),
+          ),
+        )
+        .toList();
   }
 }

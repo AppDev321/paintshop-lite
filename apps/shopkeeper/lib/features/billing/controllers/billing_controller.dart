@@ -6,9 +6,10 @@ import '../../subscription/data/license_write_guard.dart';
 import '../data/billing_repository.dart';
 import '../models/bill.dart';
 
-final billingControllerProvider = NotifierProvider.autoDispose<BillingController,List<BillLine>>(
-  BillingController.new,
-);
+final billingControllerProvider =
+    NotifierProvider.autoDispose<BillingController, List<BillLine>>(
+      BillingController.new,
+    );
 
 final recentBillsProvider = FutureProvider.autoDispose<List<BillSummary>>(
   (ref) => ref.watch(billingRepositoryProvider).recent(),
@@ -18,7 +19,7 @@ class BillingController extends Notifier<List<BillLine>> {
   @override
   List<BillLine> build() => [];
 
-  void add(BillLine line) => state = [...state,line];
+  void add(BillLine line) => state = [...state, line];
 
   void edit(int index, BillLine line) {
     state = [...state]..[index] = line;
@@ -29,15 +30,16 @@ class BillingController extends Notifier<List<BillLine>> {
   }
 
   Future<List<ProductItem>> search(String query) =>
-      ref.read(productsRepositoryProvider).search(query,activeOnly:true);
+      ref.read(productsRepositoryProvider).search(query, activeOnly: true);
 
-  Future<BillPaymentOptions> options() => ref.read(billingRepositoryProvider).options();
+  Future<BillPaymentOptions> options() =>
+      ref.read(billingRepositoryProvider).options();
 
-  Future<void> openDay(Map<String,int> amounts) =>
+  Future<void> openDay(Map<String, int> amounts) =>
       ref.read(billingRepositoryProvider).openDay(amounts);
 
   Future<BillSummary> save(BillPaymentInput input) async {
-    final result = await ref.read(billingRepositoryProvider).save(state,input);
+    final result = await ref.read(billingRepositoryProvider).save(state, input);
     if (ref.mounted) {
       state = [];
       ref.invalidate(recentBillsProvider);
@@ -45,7 +47,7 @@ class BillingController extends Notifier<List<BillLine>> {
     return result;
   }
 
-  static String errorMessage(Object error) => switch(error) {
+  static String errorMessage(Object error) => switch (error) {
     LicenseWriteDenied e => e.message,
     FormatException e => e.message,
     StateError e => e.message.toString(),

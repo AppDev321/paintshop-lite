@@ -19,7 +19,8 @@ class BillLine {
       throw const FormatException('Sahi quantity likhein.');
     }
     final parts = value.split('.');
-    final result = int.parse(parts.first) * 1000 +
+    final result =
+        int.parse(parts.first) * 1000 +
         (parts.length == 2 ? int.parse(parts.last.padRight(3, '0')) : 0);
     if (result <= 0) {
       throw const FormatException('Quantity zero se zyada honi chahiye.');
