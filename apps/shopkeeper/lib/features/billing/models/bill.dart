@@ -128,8 +128,10 @@ class BillReceipt {
     required this.subtotal,
     required this.discount,
     this.commissions = const [],
+    this.version = 1,
   });
 
+  final int version;
   final BillSummary summary;
   final String shop;
   final String worker;
@@ -200,4 +202,12 @@ class ReceiptCommission {
   const ReceiptCommission(this.name, this.amount);
   final String name;
   final int amount;
+}
+
+class BillCorrection {
+  const BillCorrection(this.lines, this.discount, this.paid, this.version);
+  final List<BillLine> lines;
+  final int discount;
+  final int paid;
+  final int version;
 }
