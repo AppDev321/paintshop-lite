@@ -75,7 +75,7 @@ class AccountActions extends StatelessWidget {
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: AppButton(
-              label: 'Malik Ki Raqam',
+              label: 'Owner Funds',
               icon: Icons.account_balance_wallet_outlined,
               style: AppButtonStyle.secondary,
               fullWidth: true,

@@ -449,7 +449,7 @@ class AccountsService {
       operation,
       id,
       'owner_transaction',
-      contribution ? 'Malik ki lagayi raqam' : 'Malik ki nikali raqam',
+      contribution ? 'Owner Contribution' : 'Owner Withdrawal',
       contribution ? accountId : personalId,
       contribution ? personalId : accountId,
       amount,

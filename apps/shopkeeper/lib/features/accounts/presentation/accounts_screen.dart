@@ -183,7 +183,7 @@ class _AccountsContent extends StatelessWidget {
       context,
       title: action == AccountAction.adjust
           ? 'Balance Adjustment'
-          : 'Malik Ki Raqam',
+          : 'Owner Funds',
       builder: (_) => AccountActionForm(action: action, accounts: options),
     );
     if (values != null && context.mounted) {
