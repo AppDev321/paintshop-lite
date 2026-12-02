@@ -1,0 +1,157 @@
+import 'package:drift/drift.dart' show QueryRow;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/accounts_service.dart';
+
+class AccountsScreen extends ConsumerStatefulWidget {
+  const AccountsScreen({super.key});
+  @override
+  ConsumerState<AccountsScreen> createState() => _AccountsScreenState();
+}
+
+class _AccountsScreenState extends ConsumerState<AccountsScreen> {
+  late Future<List<QueryRow>> _rows;
+  bool _busy=false;
+  AccountsService get service => ref.read(accountsServiceProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _rows=service.list();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if(_busy) return;
+    setState(()=>_busy=true);
+    try {
+      await action();
+      if(mounted) setState(()=>_rows=service.list());
+    } catch(e) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is StateError ? e.message.toString() : e is FormatException ? e.message : e.toString())));
+    } finally {
+      if(mounted) setState(()=>_busy=false);
+    }
+  }
+
+  Future<void> _add() async {
+    final result=await showModalBottomSheet<Map<String,String>>(context:context,isScrollControlled:true,
+      builder:(_)=>const _AccountForm());
+    if(result==null || !mounted) return;
+    await _run(()=>service.add(result['name']!,result['category']!,AccountsService.parseMoney(result['amount']!)));
+  }
+
+  Future<void> _transfer(List<QueryRow> rows) async {
+    final choices=rows.where((r)=>r.read<int>('is_active')==1 && r.read<String>('account_category')!='personal').toList();
+    if(choices.length<2) return;
+    final result=await showModalBottomSheet<Map<String,String>>(context:context,isScrollControlled:true,
+      builder:(_)=>_TransferForm(rows:choices));
+    if(result==null || !mounted) return;
+    await _run(()=>service.transfer(result['from']!,result['to']!,AccountsService.parseMoney(result['amount']!),result['notes']!,allowNegative:result['negative']=='yes'));
+  }
+
+  Future<void> _history(QueryRow account) async {
+    final future=service.history(account.read<String>('id'));
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,builder:(context)=>SafeArea(
+      child:SizedBox(height:MediaQuery.sizeOf(context).height*.7,child:Column(children:[
+        Padding(padding:const EdgeInsets.all(16),child:Text(account.read<String>('name'),style:Theme.of(context).textTheme.titleLarge)),
+        Expanded(child:FutureBuilder<List<QueryRow>>(future:future,builder:(context,snapshot){
+          if(snapshot.hasError) return const Center(child:Text('Hisaab load nahi hua.'));
+          if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
+          final rows=snapshot.data!;
+          if(rows.isEmpty) return const Center(child:Text('Abhi koi entry nahi hai.'));
+          return ListView.builder(itemCount:rows.length,itemBuilder:(context,i){
+            final row=rows[i];
+            return ListTile(title:Text(row.read<String>('description')),subtitle:Text(row.read<String>('business_date')),
+              trailing:Text('Rs. ${AccountsService.money(row.read<int>('debit_amount')-row.read<int>('credit_amount'))}'));
+          });
+        }))
+      ]))));
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<QueryRow>>(future:_rows,builder:(context,snapshot){
+    if(snapshot.hasError) return Center(child:OutlinedButton(onPressed:()=>setState(()=>_rows=service.list()),child:const Text('Dobara check karein')));
+    if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
+    final rows=snapshot.data!;
+    return ListView(padding:const EdgeInsets.all(16),children:[
+      Text('Accounts',style:Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height:12),
+      Wrap(spacing:8,runSpacing:8,children:[
+        FilledButton(onPressed:_busy?null:()=>_run(service.initializeCashAccounts),child:const Text('Cash Accounts Tayyar Karein')),
+        OutlinedButton(onPressed:_busy?null:_add,child:const Text('Naya Account')),
+        OutlinedButton(onPressed:_busy?null:()=>_transfer(rows),child:const Text('Raqam Transfer')),
+      ]),
+      if(_busy) const LinearProgressIndicator(),
+      const SizedBox(height:12),
+      for(final row in rows) Card(child:ListTile(
+        title:Text(row.read<String>('name')),
+        subtitle:Text(row.read<int>('is_active')==1?'Active':'Band'),
+        trailing:Text('Rs. ${AccountsService.money(row.read<int>('balance'))}'),
+        onTap:()=>_history(row),
+        onLongPress:_busy || row.read<int>('is_active')!=1 || !['bank','wallet'].contains(row.read<String>('account_category'))?null:() async {
+          final yes=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(title:const Text('Account band karein?'),actions:[
+            TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Nahi')),
+            TextButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Haan'))
+          ]));
+          if(yes==true && mounted) await _run(()=>service.deactivate(row.read<String>('id')));
+        },
+      )),
+    ]);
+  });
+}
+
+class _AccountForm extends StatefulWidget {
+  const _AccountForm();
+  @override
+  State<_AccountForm> createState()=>_AccountFormState();
+}
+class _AccountFormState extends State<_AccountForm> {
+  final name=TextEditingController();
+  final amount=TextEditingController(text:'0');
+  String category='bank';
+  @override
+  void dispose(){name.dispose();amount.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>SafeArea(child:Padding(
+    padding:EdgeInsets.fromLTRB(16,16,16,16+MediaQuery.viewInsetsOf(context).bottom),
+    child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Text('Naya Account'),
+      TextField(controller:name,decoration:const InputDecoration(labelText:'Account ka naam')),
+      DropdownButton<String>(value:category,items:const [
+        DropdownMenuItem(value:'bank',child:Text('Bank')),
+        DropdownMenuItem(value:'wallet',child:Text('JazzCash / Easypaisa'))
+      ],onChanged:(v)=>setState(()=>category=v!)),
+      TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Shuru ki raqam')),
+      const SizedBox(height:16),
+      FilledButton(onPressed:()=>Navigator.pop(context,{'name':name.text,'category':category,'amount':amount.text}),child:const Text('Save Karein'))
+    ]))));
+}
+class _TransferForm extends StatefulWidget {
+  const _TransferForm({required this.rows});
+  final List<QueryRow> rows;
+  @override
+  State<_TransferForm> createState()=>_TransferFormState();
+}
+class _TransferFormState extends State<_TransferForm> {
+  String? from;
+  String? to;
+  final amount=TextEditingController();
+  final notes=TextEditingController();
+  bool negative=false;
+  @override
+  void dispose(){amount.dispose();notes.dispose();super.dispose();}
+  List<DropdownMenuItem<String>> get items=>widget.rows.map((r)=>DropdownMenuItem(value:r.read<String>('id'),child:Text(r.read<String>('name')))).toList();
+  @override
+  Widget build(BuildContext context)=>SafeArea(child:Padding(
+    padding:EdgeInsets.fromLTRB(16,16,16,16+MediaQuery.viewInsetsOf(context).bottom),
+    child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Text('Raqam Transfer'),
+      DropdownButton<String>(isExpanded:true,value:from,hint:const Text('Kis account se'),items:items,onChanged:(v)=>setState(()=>from=v)),
+      DropdownButton<String>(isExpanded:true,value:to,hint:const Text('Kis account mein'),items:items,onChanged:(v)=>setState(()=>to=v)),
+      TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Raqam')),
+      TextField(controller:notes,decoration:const InputDecoration(labelText:'Note (optional)')),
+      CheckboxListTile(value:negative,onChanged:(v)=>setState(()=>negative=v??false),title:const Text('Kam balance ho to bhi transfer karein')),
+      FilledButton(onPressed:from==null||to==null||from==to?null:()=>Navigator.pop(context,{'from':from!,'to':to!,'amount':amount.text,'notes':notes.text,'negative':negative?'yes':'no'}),child:const Text('Transfer Karein'))
+    ]))));
+}

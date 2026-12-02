@@ -16,6 +16,7 @@ const appDestinations = <AppDestination>[
   AppDestination('/returns', 'Maal Wapsi', Icons.assignment_return_outlined),
   AppDestination('/expenses', 'Kharchay', Icons.payments_outlined),
   AppDestination('/daily', 'Aaj Ka Hisaab', Icons.calendar_today_outlined),
+  AppDestination('/accounts', 'Accounts', Icons.account_balance_outlined),
   AppDestination('/workers', 'Workers', Icons.people_outline),
   AppDestination('/settings', 'Settings', Icons.settings_outlined),
 ];
