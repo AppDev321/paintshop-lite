@@ -20,21 +20,44 @@ class _HeldBillsListState extends State<HeldBillsList> {
   bool _busy = false;
 
   Future<void> _delete(HeldBillSummary bill) async {
-    if (_busy) {return;}
+    if (_busy) {
+      return;
+    }
     setState(() => _busy = true);
     try {
-      final confirmed = await showAppConfirmation(context,
+      final confirmed = await showAppConfirmation(
+        context,
         title: 'Hold bill delete karein?',
         message: 'Yeh incomplete bill list se hat jayega.',
-        confirmLabel: 'Delete', destructive: true);
-      if (!confirmed || !mounted) {return;}
-      await runAppProgress<bool>(context, message: 'Bill delete ho raha hai...',
-        action: () async {await widget.delete(bill.id); return true;});
-      if (mounted) {setState(() => _future = widget.load());}
+        confirmLabel: 'Delete',
+        destructive: true,
+      );
+      if (!confirmed || !mounted) {
+        return;
+      }
+      await runAppProgress<bool>(
+        context,
+        message: 'Bill delete ho raha hai...',
+        action: () async {
+          await widget.delete(bill.id);
+          return true;
+        },
+      );
+      if (mounted) {
+        setState(() => _future = widget.load());
+      }
     } catch (error) {
-      if (mounted) {showAppMessage(context, BillingController.errorMessage(error), isError: true);}
+      if (mounted) {
+        showAppMessage(
+          context,
+          BillingController.errorMessage(error),
+          isError: true,
+        );
+      }
     } finally {
-      if (mounted) {setState(() => _busy = false);}
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -42,21 +65,41 @@ class _HeldBillsListState extends State<HeldBillsList> {
   Widget build(BuildContext context) => FutureBuilder<List<HeldBillSummary>>(
     future: _future,
     builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {return const AppLoading();}
-      if (snapshot.hasError) {return AppErrorState(message: 'Hold bills load nahi huay.',
-        onRetry: () => setState(() => _future = widget.load()));}
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const AppLoading();
+      }
+      if (snapshot.hasError) {
+        return AppErrorState(
+          message: 'Hold bills load nahi huay.',
+          onRetry: () => setState(() => _future = widget.load()),
+        );
+      }
       final bills = snapshot.data ?? [];
-      if (bills.isEmpty) {return const AppEmptyState(message: 'Koi hold bill nahi hai.');}
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${bills.length} hold bills', style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: AppSpacing.md),
-        for (final bill in bills) ...[
-          HeldBillCard(bill: bill,
-            onTap: () {if (!_busy) {Navigator.pop(context, bill.id);}},
-            onDelete: () => _delete(bill)),
-          const SizedBox(height: AppSpacing.sm),
+      if (bills.isEmpty) {
+        return const AppEmptyState(message: 'Koi hold bill nahi hai.');
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${bills.length} hold bills',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          for (final bill in bills) ...[
+            HeldBillCard(
+              bill: bill,
+              onTap: () {
+                if (!_busy) {
+                  Navigator.pop(context, bill.id);
+                }
+              },
+              onDelete: () => _delete(bill),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
         ],
-      ]);
+      );
     },
   );
 }

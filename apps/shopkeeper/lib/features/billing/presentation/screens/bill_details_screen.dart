@@ -2,10 +2,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:printing/printing.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:pdf/pdf.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, debugPrint, debugPrintStack;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform, debugPrint, debugPrintStack;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, MissingPluginException, PlatformException;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, MissingPluginException, PlatformException;
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
@@ -83,12 +85,17 @@ class _ReceiptContentState extends State<_ReceiptContent> {
         await Printing.sharePdf(bytes: bytes, filename: BillPdf.filename(bill));
       } else {
         stage = 'File save';
-        final location = await getSaveLocation(suggestedName: BillPdf.filename(bill));
+        final location = await getSaveLocation(
+          suggestedName: BillPdf.filename(bill),
+        );
         if (location == null) {
           return;
         }
-        await XFile.fromData(bytes, mimeType: 'application/pdf',
-          name: BillPdf.filename(bill)).saveTo(location.path);
+        await XFile.fromData(
+          bytes,
+          mimeType: 'application/pdf',
+          name: BillPdf.filename(bill),
+        ).saveTo(location.path);
         if (mounted) {
           showAppMessage(context, 'PDF save ho gayi.');
         }
@@ -330,17 +337,34 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           ]),
         ],
         const SizedBox(height: AppSpacing.lg),
-        Row(children: [
-          Expanded(child: AppButton(label: 'Print Bill', icon: LucideIcons.printer,
-            onPressed: _busy ? null : () => _export('print'))),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(child: AppButton(label: 'Share PDF', icon: LucideIcons.share2,
-            style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('share'))),
-        ]),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: 'Print Bill',
+                icon: LucideIcons.printer,
+                onPressed: _busy ? null : () => _export('print'),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: AppButton(
+                label: 'Share PDF',
+                icon: LucideIcons.share2,
+                style: AppButtonStyle.secondary,
+                onPressed: _busy ? null : () => _export('share'),
+              ),
+            ),
+          ],
+        ),
         if (defaultTargetPlatform == TargetPlatform.windows) ...[
           const SizedBox(height: AppSpacing.sm),
-          AppButton(label: 'PDF Save Karein', icon: LucideIcons.download,
-            style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('save')),
+          AppButton(
+            label: 'PDF Save Karein',
+            icon: LucideIcons.download,
+            style: AppButtonStyle.secondary,
+            onPressed: _busy ? null : () => _export('save'),
+          ),
         ],
         const SizedBox(height: AppSpacing.sm),
         AppButton(
