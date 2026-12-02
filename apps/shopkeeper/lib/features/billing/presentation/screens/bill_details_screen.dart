@@ -2,10 +2,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:printing/printing.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:pdf/pdf.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, debugPrint, debugPrintStack;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, MissingPluginException, PlatformException;
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
@@ -61,28 +61,54 @@ class _ReceiptContentState extends State<_ReceiptContent> {
   bool _busy = false;
 
   Future<void> _export(String action) async {
-    if (_busy) { return; }
+    if (_busy) {
+      return;
+    }
     setState(() => _busy = true);
+    var stage = 'PDF generation';
     try {
+      final bytes = await BillPdf.build(bill);
+      if (!mounted) {
+        return;
+      }
       if (action == 'print') {
-        await Printing.layoutPdf(name: BillPdf.filename(bill), format: PdfPageFormat.a5,
-          onLayout: (format) => BillPdf.build(bill, format: format));
+        stage = 'Print service';
+        await Printing.layoutPdf(
+          name: BillPdf.filename(bill),
+          format: PdfPageFormat.a5,
+          onLayout: (format) => BillPdf.build(bill, format: format),
+        );
+      } else if (action == 'share') {
+        stage = 'Share service';
+        await Printing.sharePdf(bytes: bytes, filename: BillPdf.filename(bill));
       } else {
-        final bytes = await BillPdf.build(bill);
-        if (!mounted) { return; }
-        if (action == 'share') {
-          await Printing.sharePdf(bytes: bytes, filename: BillPdf.filename(bill));
-        } else {
-          final location = await getSaveLocation(suggestedName: BillPdf.filename(bill));
-          if (location == null) { return; }
-          await XFile.fromData(bytes, mimeType: 'application/pdf', name: BillPdf.filename(bill)).saveTo(location.path);
-          if (mounted) { showAppMessage(context, 'PDF save ho gayi.'); }
+        stage = 'File save';
+        final location = await getSaveLocation(suggestedName: BillPdf.filename(bill));
+        if (location == null) {
+          return;
+        }
+        await XFile.fromData(bytes, mimeType: 'application/pdf',
+          name: BillPdf.filename(bill)).saveTo(location.path);
+        if (mounted) {
+          showAppMessage(context, 'PDF save ho gayi.');
         }
       }
-    } catch (_) {
-      if (mounted) { showAppMessage(context, 'Bill export nahi hua. Dobara koshish karein.', isError: true); }
+    } catch (error, stack) {
+      debugPrint('Bill export failed ($stage): ${error.runtimeType}');
+      if (error is PlatformException) {
+        debugPrint('Bill export platform error: ${error.code}');
+      }
+      debugPrintStack(stackTrace: stack);
+      if (mounted) {
+        final message = error is MissingPluginException
+            ? 'Printing plugin load nahi hua. App ko full rebuild karein.'
+            : '$stage mein masla hai. (${error is PlatformException ? error.code : error.runtimeType})';
+        showAppMessage(context, message, isError: true);
+      }
     } finally {
-      if (mounted) { setState(() => _busy = false); }
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
