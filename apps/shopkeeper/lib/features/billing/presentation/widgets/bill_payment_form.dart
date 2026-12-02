@@ -67,15 +67,23 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       ),
     );
     if (result != null && mounted) {
-      final duplicate = _commissions.any((p) =>
-        (result.painterId != null && p.painterId == result.painterId) ||
-        (p.phone.trim().isNotEmpty && p.phone.trim() == result.phone.trim()) ||
-        (p.phone.trim().isEmpty && result.phone.trim().isEmpty &&
-          p.name.trim().toLowerCase() == result.name.trim().toLowerCase()));
+      final duplicate = _commissions.any(
+        (p) =>
+            (result.painterId != null && p.painterId == result.painterId) ||
+            (p.phone.trim().isNotEmpty &&
+                p.phone.trim() == result.phone.trim()) ||
+            (p.phone.trim().isEmpty &&
+                result.phone.trim().isEmpty &&
+                p.name.trim().toLowerCase() ==
+                    result.name.trim().toLowerCase()),
+      );
       if (duplicate) {
         setState(() => _validationError = 'Yeh painter pehle se add hai.');
       } else {
-        setState(() { _commissions.add(result); _validationError = null; });
+        setState(() {
+          _commissions.add(result);
+          _validationError = null;
+        });
       }
     }
   }
@@ -177,9 +185,11 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
   void _submit() {
     final valid = _form.currentState!.validate();
     if (!valid || _received == null || _received! > _total || _total <= 0) {
-      setState(() => _validationError = _received != null && _received! > _total
-          ? 'Bill Rs. ${Money.format(_total)} ka hai. Rs. ${Money.format(_received! - _total)} extra hain. Purana udhaar filhal is bill mein wasool nahi ho sakta.'
-          : 'Payment, discount aur customer ki maloomat check karein.');
+      setState(
+        () => _validationError = _received != null && _received! > _total
+            ? 'Bill Rs. ${Money.format(_total)} ka hai. Rs. ${Money.format(_received! - _total)} extra hain. Purana udhaar filhal is bill mein wasool nahi ho sakta.'
+            : 'Payment, discount aur customer ki maloomat check karein.',
+      );
       return;
     }
     if ((_money(_paid.text) ?? 0) > 0 && _account == null) {
@@ -238,7 +248,10 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             label: 'Wasool raqam',
             controller: _paid,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() { _editedAmount = true; _validationError = null; }),
+            onChanged: (_) => setState(() {
+              _editedAmount = true;
+              _validationError = null;
+            }),
             validator: (v) {
               final amount = _money(v ?? '');
               return amount == null ||
@@ -433,18 +446,34 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                 label: const Text('Painter Commission'),
               ),
             ),
-          if (_validationError != null || (_received != null && _received! > _total)) ...[
+          if (_validationError != null ||
+              (_received != null && _received! > _total)) ...[
             const SizedBox(height: AppSpacing.md),
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(color: colors.errorContainer, borderRadius: BorderRadius.circular(12)),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(LucideIcons.circleAlert, color: colors.onErrorContainer, size: 20),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(_received != null && _received! > _total
-                  ? 'Rs. ${Money.format(_received! - _total)} extra received. Wasool raqam bill total se zyada hai.'
-                  : _validationError!, style: TextStyle(color: colors.onErrorContainer))),
-              ]),
+              decoration: BoxDecoration(
+                color: colors.errorContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    LucideIcons.circleAlert,
+                    color: colors.onErrorContainer,
+                    size: 20,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      _received != null && _received! > _total
+                          ? 'Rs. ${Money.format(_received! - _total)} extra received. Wasool raqam bill total se zyada hai.'
+                          : _validationError!,
+                      style: TextStyle(color: colors.onErrorContainer),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
           const SizedBox(height: AppSpacing.lg),

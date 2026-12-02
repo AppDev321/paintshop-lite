@@ -149,7 +149,7 @@ class BillingRepository {
     final name = input.name.trim();
     var phone = input.phone.trim().replaceAll(RegExp(r'[\s-]'), '');
     if (phone.startsWith('+92')) {
-      phone = '0' + phone.substring(3);
+      phone = '0${phone.substring(3)}';
     }
     if (name.isEmpty ||
         (phone.isNotEmpty && !RegExp(r'^03\d{9}$').hasMatch(phone))) {

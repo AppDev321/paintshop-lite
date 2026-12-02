@@ -53,7 +53,8 @@ void showAppMessage(
   AppMessageType type = AppMessageType.info,
 }) {
   final effective = isError ? AppMessageType.error : type;
-  if (effective == AppMessageType.error && ModalRoute.of(context) is PopupRoute) {
+  if (effective == AppMessageType.error &&
+      ModalRoute.of(context) is PopupRoute) {
     showDialog<void>(
       context: context,
       useRootNavigator: true,
@@ -61,7 +62,12 @@ void showAppMessage(
         icon: const Icon(LucideIcons.circleAlert, color: AppColors.error),
         title: const Text('Raqam ya maloomat check karein'),
         content: Text(message),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Theek Hai'))],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Theek Hai'),
+          ),
+        ],
       ),
     );
     return;

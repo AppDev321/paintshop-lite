@@ -115,30 +115,64 @@ class _PainterCommissionFormState extends State<PainterCommissionForm> {
                     .toList();
                 if (rows.isEmpty) {
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                    child: Column(children: [
-                      CircleAvatar(radius: 24, backgroundColor: theme.colorScheme.primaryContainer,
-                        child: Icon(LucideIcons.userRound, color: theme.colorScheme.primary)),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(_query.isEmpty ? 'Koi painter available nahi' : 'Painter nahi mila', style: theme.textTheme.titleSmall),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text('Naya painter add karein.', style: theme.textTheme.bodySmall),
-                    ]),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.lg,
+                    ),
+                    child: Column(
+                      children: [
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: theme.colorScheme.primaryContainer,
+                          child: Icon(
+                            LucideIcons.userRound,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          _query.isEmpty
+                              ? 'Koi painter available nahi'
+                              : 'Painter nahi mila',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Naya painter add karein.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   );
                 }
                 return Column(
                   children: [
                     for (final painter in rows) ...[
-                      Card(child: ListTile(
-                        leading: CircleAvatar(backgroundColor: theme.colorScheme.primaryContainer,
-                          child: Icon(LucideIcons.userRound, color: theme.colorScheme.primary)),
-                        title: Text(painter.name, style: theme.textTheme.titleSmall),
-                        subtitle: painter.phone.isEmpty
-                            ? null
-                            : Text(painter.phone),
-                        trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                        onTap: () { FocusScope.of(context).unfocus(); setState(() => _selected = painter); },
-                      )),
+                      Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: theme.colorScheme.primaryContainer,
+                            child: Icon(
+                              LucideIcons.userRound,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          title: Text(
+                            painter.name,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          subtitle: painter.phone.isEmpty
+                              ? null
+                              : Text(painter.phone),
+                          trailing: const Icon(
+                            LucideIcons.chevronRight,
+                            size: 18,
+                          ),
+                          onTap: () {
+                            FocusScope.of(context).unfocus();
+                            setState(() => _selected = painter);
+                          },
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
                   ],
@@ -148,13 +182,28 @@ class _PainterCommissionFormState extends State<PainterCommissionForm> {
             AppButton(
               label: 'Naya Painter',
               icon: LucideIcons.plus,
-              onPressed: () => setState(() { _new = true; _name.text = _query; }),
+              onPressed: () => setState(() {
+                _new = true;
+                _name.text = _query;
+              }),
               fullWidth: true,
             ),
           ] else ...[
             if (_new) ...[
-              Row(children: [Expanded(child: Text('Naya Painter', style: theme.textTheme.titleMedium)),
-                TextButton(onPressed: () => setState(() => _new = false), child: const Text('Wapas'))]),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Naya Painter',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _new = false),
+                    child: const Text('Wapas'),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.sm),
               AppTextField(
                 label: 'Painter ka naam',
@@ -215,9 +264,26 @@ class _PainterCommissionFormState extends State<PainterCommissionForm> {
             const SizedBox(height: AppSpacing.sm),
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(12)),
-              child: Row(children: [Expanded(child: Text('Kul commission', style: theme.textTheme.titleSmall)),
-                Text('Rs. ${Money.format(_value ?? 0)}', style: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary))]),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Kul commission',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  Text(
+                    'Rs. ${Money.format(_value ?? 0)}',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
