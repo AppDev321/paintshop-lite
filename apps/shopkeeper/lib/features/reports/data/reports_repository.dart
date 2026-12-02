@@ -266,7 +266,7 @@ class ReportsRepository {
          LEFT JOIN daily_closings c ON c.shop_id=a.shop_id AND c.account_id=a.id
            AND c.business_date=?
          LEFT JOIN (
-           SELECT l.account_id,
+           SELECT l.shop_id,l.account_id,
              sum(l.debit_amount) AS incoming,
              sum(l.credit_amount) AS outgoing
            FROM ledger_entries l
@@ -278,7 +278,7 @@ class ReportsRepository {
                WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id
                  AND o.business_date=?
              ), '0000')
-           GROUP BY l.account_id
+           GROUP BY l.shop_id,l.account_id
          ) m ON m.account_id=a.id AND m.shop_id=a.shop_id
          WHERE a.shop_id=? AND a.is_active=1
            AND (a.account_category IN ('bank','wallet')
