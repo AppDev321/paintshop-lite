@@ -121,11 +121,14 @@ class ReportsRepository {
     final expenseCategoryRows = await _query(
       '''SELECT coalesce(c.name, 'Other') AS name,
            sum(e.amount) AS amount,
-           coalesce((SELECT sum(ep.amount) FROM expense_payments ep
-             WHERE ep.shop_id=e.shop_id AND ep.expense_id=e.id
-               AND ep.status='confirmed' AND ep.business_date <= ?),0) AS paid
+           sum(coalesce(p.paid, 0)) AS paid
          FROM expenses e LEFT JOIN expense_categories c
            ON c.shop_id=e.shop_id AND c.id=e.category_id
+         LEFT JOIN (
+           SELECT shop_id,expense_id,sum(amount) AS paid
+           FROM expense_payments WHERE status='confirmed' AND business_date <= ?
+           GROUP BY shop_id,expense_id
+         ) p ON p.shop_id=e.shop_id AND p.expense_id=e.id
          WHERE e.shop_id=? AND e.status='confirmed'
            AND e.business_date BETWEEN ? AND ?
          GROUP BY c.id,c.name ORDER BY amount DESC''',
@@ -169,7 +172,7 @@ class ReportsRepository {
            AND c.bill_painter_id = bp.id AND c.status = 'confirmed'
          WHERE p.shop_id = ? AND c.business_date BETWEEN ? AND ?
          GROUP BY p.id ORDER BY commission DESC, p.name COLLATE NOCASE''',
-      ['${endDate}T23:59:59.999', startDate, endDate,
+      [DateTime.parse(endDate).add(const Duration(days: 1)).toUtc().toIso8601String(), startDate, endDate,
        startDate, endDate, shopId, startDate, endDate],
     );
 
@@ -177,7 +180,7 @@ class ReportsRepository {
       '''SELECT
            coalesce(sum(CASE WHEN transaction_type = 'contribution' THEN amount ELSE 0 END), 0) AS contribution,
            coalesce(sum(CASE WHEN transaction_type = 'withdrawal' THEN amount ELSE 0 END), 0) AS withdrawal,
-           coalesce(sum(CASE WHEN transaction_type = 'other_payment' THEN amount ELSE 0 END), 0) AS other_payment
+           coalesce(sum(CASE WHEN transaction_type IN ('other_payment','reimbursement') THEN amount ELSE 0 END), 0) AS other_payment
          FROM owner_transactions
          WHERE shop_id = ? AND status = 'confirmed'
            AND business_date BETWEEN ? AND ?''',

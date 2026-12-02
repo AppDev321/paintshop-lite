@@ -401,6 +401,10 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                       child: Text('Last successful sync: ${report.sync.lastSyncedAt}', style: theme.textTheme.bodySmall),
                     ),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Text('Offline ya doosre device par abhi sync na hua data is report mein shamil nahi hota.'),
+                  ),
                   Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
                     if (_start == _today() && _end == _today()) OutlinedButton.icon(
                       onPressed: _busy ? null : _opening,

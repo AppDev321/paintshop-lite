@@ -30,7 +30,7 @@ class PainterDailyReport {
 
   final String id, name;
   final int billCount, commission, paid, recovery;
-  int get balance => commission - paid + recovery;
+  int get balance => commission - paid - recovery;
 }
 
 class WorkerFundsReport {
