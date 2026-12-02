@@ -22,6 +22,14 @@ class DashboardScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         AppButton(
+          label: 'Aaj Ka Hisaab',
+          icon: LucideIcons.calendarDays,
+          style: AppButtonStyle.secondary,
+          fullWidth: true,
+          onPressed: () => context.go('/daily'),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AppButton(
           label: 'Maal Aur Rate',
           icon: LucideIcons.package,
           style: AppButtonStyle.secondary,

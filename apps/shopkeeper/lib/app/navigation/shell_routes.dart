@@ -8,6 +8,7 @@ import '../../features/billing/presentation/screens/billing_screen.dart';
 import '../../features/khata/presentation/khata_screen.dart';
 import '../../features/expenses/presentation/expenses_screen.dart';
 import '../../features/returns/presentation/returns_screen.dart';
+import '../../features/reports/presentation/daily_report_screen.dart';
 import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
@@ -40,6 +41,8 @@ ShellRoute buildAppShellRoute(
               ? const ExpensesScreen()
               : destination.path == '/returns'
               ? const ReturnsScreen()
+              : destination.path == '/daily'
+              ? const DailyReportScreen()
               : const ModulePlaceholder(),
         ),
     ],
