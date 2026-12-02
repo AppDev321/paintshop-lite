@@ -129,24 +129,6 @@ class ReportsRepository {
       [shopId, endDate, startDate, endDate],
     );
 
-    final painterTotals = (await _query(
-      '''SELECT
-           coalesce(sum(c.amount), 0) AS commission,
-           coalesce(sum(pp.amount), 0) AS paid,
-           coalesce(sum(CASE WHEN pp.payment_type = 'recovery' THEN pp.amount ELSE 0 END), 0) AS recovery
-         FROM painter_commissions c
-         LEFT JOIN painter_payments pp ON pp.shop_id = c.shop_id
-           AND pp.painter_id = (
-             SELECT bp.painter_id FROM bill_painters bp
-             WHERE bp.shop_id = c.shop_id AND bp.id = c.bill_painter_id
-           )
-           AND pp.status = 'confirmed'
-           AND pp.business_date BETWEEN ? AND ?
-         WHERE c.shop_id = ? AND c.status = 'confirmed'
-           AND c.business_date BETWEEN ? AND ?''',
-      [startDate, endDate, shopId, startDate, endDate],
-    )).single;
-
     final painterRows = await _query(
       '''SELECT p.id, p.name,
            count(DISTINCT bp.bill_id) AS bill_count,
@@ -212,9 +194,9 @@ class ReportsRepository {
       refundPaid: refundPaid,
       expenses: expenses,
       expensesPaid: expensesPaid,
-      painterCommission: painterTotals.read<int>('commission'),
-      painterPaid: painterTotals.read<int>('paid'),
-      painterRecovery: painterTotals.read<int>('recovery'),
+      painterCommission: painterRows.fold<int>(0, (sum, r) => sum + r.read<int>('commission')),
+      painterPaid: painterRows.fold<int>(0, (sum, r) => sum + r.read<int>('paid')),
+      painterRecovery: painterRows.fold<int>(0, (sum, r) => sum + r.read<int>('recovery')),
       ownerContribution: owner.read<int>('contribution'),
       ownerWithdrawal: owner.read<int>('withdrawal'),
       otherPayments: owner.read<int>('other_payment'),
@@ -400,14 +382,16 @@ class ReportsRepository {
       if (missing.isNotEmpty) {
         throw StateError('Pehle tamam accounts ka opening balance likhein.');
       }
+      if (report.accounts.any((account) => !amounts.containsKey(account.id))) {
+        throw StateError('Tamam accounts ka actual closing balance likhein.');
+      }
       for (final account in report.accounts) {
-        final actual = amounts[account.id];
-        if (actual == null) continue;
-        final id = _uuid.v4();
+        final actual = amounts[account.id]!;
         final existing = await _query(
           'SELECT id FROM daily_closings WHERE shop_id=? AND account_id=? AND business_date=?',
           [details.shopId, account.id, date],
         );
+        final id = existing.isEmpty ? _uuid.v4() : existing.single.read<String>('id');
         if (existing.isEmpty) {
           await db.customStatement(
             '''INSERT INTO daily_closings
