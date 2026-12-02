@@ -6,7 +6,7 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../models/account.dart';
 
 class AccountForm extends StatefulWidget {
-  const AccountForm();
+  const AccountForm({super.key});
   @override
   State<AccountForm> createState() => _AccountFormState();
 }
@@ -60,7 +60,7 @@ class _AccountFormState extends State<AccountForm> {
 }
 
 class TransferForm extends StatefulWidget {
-  const TransferForm({required this.rows});
+  const TransferForm({super.key, required this.rows});
   final List<Account> rows;
   @override
   State<TransferForm> createState() => _TransferFormState();
