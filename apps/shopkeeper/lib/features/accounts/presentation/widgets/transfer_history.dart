@@ -76,9 +76,7 @@ class _TransferHistoryState extends State<TransferHistory> {
               '${row.fee > 0 ? ' • Fee: Rs. ${Money.format(row.fee)}' : ''}'
               '${row.cancelled ? ' • Cancelled' : ''}',
             ),
-            trailing: row.cancelled
-                ? null
-                : const Icon(Icons.chevron_right),
+            trailing: row.cancelled ? null : const Icon(Icons.chevron_right),
             onTap: row.cancelled ? null : () => Navigator.pop(context, row),
           ),
         ),

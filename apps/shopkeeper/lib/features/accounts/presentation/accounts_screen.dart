@@ -81,7 +81,10 @@ class _AccountsContent extends StatelessWidget {
     }
   }
 
-  Future<void> _transfer(BuildContext context, {TransferRecord? previous}) async {
+  Future<void> _transfer(
+    BuildContext context, {
+    TransferRecord? previous,
+  }) async {
     final accounts = state.businessAccounts;
     if (accounts.length < 2) {
       showAppMessage(
@@ -97,7 +100,10 @@ class _AccountsContent extends StatelessWidget {
       builder: (_) => TransferForm(rows: accounts, previous: previous),
     );
     if (values != null && context.mounted) {
-      await _run(context, () => controller.transfer(values, previous: previous));
+      await _run(
+        context,
+        () => controller.transfer(values, previous: previous),
+      );
     }
   }
 
@@ -152,7 +158,10 @@ class _AccountsContent extends StatelessWidget {
           cancelLabel: 'Sirf kafi balance par',
         );
         if (context.mounted) {
-          await _run(context, () => controller.cancelTransfer(record, negative));
+          await _run(
+            context,
+            () => controller.cancelTransfer(record, negative),
+          );
         }
       }
     }

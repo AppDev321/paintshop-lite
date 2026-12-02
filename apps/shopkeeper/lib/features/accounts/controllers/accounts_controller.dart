@@ -102,17 +102,19 @@ class AccountsController extends AsyncNotifier<AccountsState> {
   Future<void> transfer(
     Map<String, String> values, {
     TransferRecord? previous,
-  }) => _run(() => _transfers.save(
-    TransferInput(
-      from: values['from']!,
-      to: values['to']!,
-      amount: Money.parse(values['amount']!),
-      fee: Money.parse(values['fee'] ?? '0'),
-      notes: values['notes']!,
-      allowNegative: values['negative'] == 'yes',
+  }) => _run(
+    () => _transfers.save(
+      TransferInput(
+        from: values['from']!,
+        to: values['to']!,
+        amount: Money.parse(values['amount']!),
+        fee: Money.parse(values['fee'] ?? '0'),
+        notes: values['notes']!,
+        allowNegative: values['negative'] == 'yes',
+      ),
+      previous: previous,
     ),
-    previous: previous,
-  ));
+  );
 
   Future<void> cancelTransfer(TransferRecord previous, bool allowNegative) =>
       _run(() => _transfers.cancel(previous, allowNegative: allowNegative));

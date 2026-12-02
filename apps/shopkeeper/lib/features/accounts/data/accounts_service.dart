@@ -170,16 +170,18 @@ class AccountsService {
     if (personal.isEmpty) {
       final id = uuid.v4();
       await _insert(d, id, 'Shop Drawer', 'personal', now);
-      created.add({
-        'id': id,
-        'name': 'Shop Drawer',
-        'category': 'personal',
-      });
+      created.add({'id': id, 'name': 'Shop Drawer', 'category': 'personal'});
     }
     if (created.isNotEmpty) {
-      await _recorder.record(d, actor.read<String>('id'), now, op, 'initialize_accounts', d.shopId, {
-        'accounts': created,
-      });
+      await _recorder.record(
+        d,
+        actor.read<String>('id'),
+        now,
+        op,
+        'initialize_accounts',
+        d.shopId,
+        {'accounts': created},
+      );
     }
   });
 
@@ -230,7 +232,15 @@ class AccountsService {
         opening,
       );
     }
-    await _recorder.record(d, actor.read<String>('id'), now, op, 'create_account', id, payload);
+    await _recorder.record(
+      d,
+      actor.read<String>('id'),
+      now,
+      op,
+      'create_account',
+      id,
+      payload,
+    );
   });
 
   Future<QueryRow> _account(ActivationDetails d, String id) async {
@@ -265,10 +275,15 @@ class AccountsService {
       'UPDATE accounts SET is_active=0,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
       [now, d.shopId, id],
     );
-    await _recorder.record(d, actor.read<String>('id'), now, op, 'deactivate_account', id, {
-      'id': id,
-      'is_active': false,
-    });
+    await _recorder.record(
+      d,
+      actor.read<String>('id'),
+      now,
+      op,
+      'deactivate_account',
+      id,
+      {'id': id, 'is_active': false},
+    );
   });
 
   Future<bool> isOwner() async {
@@ -295,7 +310,8 @@ class AccountsService {
     }
     final newName = name.trim();
     if (newName.toLowerCase() == 'shop drawer' ||
-        newName.isEmpty || newName.length > 120) {
+        newName.isEmpty ||
+        newName.length > 120) {
       throw const FormatException('Account ka naam sahi likhein.');
     }
     final oldName = account.read<String>('name');
@@ -454,13 +470,22 @@ class AccountsService {
       contribution ? personalId : accountId,
       amount,
     );
-    await _recorder.record(details, actor.read<String>('id'), now, operation, 'owner_transaction', id, {
-      'account_id': accountId,
-      'personal_account_id': personalId,
-      'transaction_type': type,
-      'amount': amount,
-      'reason': note,
-      'ledger': ledger,
-    }, reason: note.isEmpty ? null : note);
+    await _recorder.record(
+      details,
+      actor.read<String>('id'),
+      now,
+      operation,
+      'owner_transaction',
+      id,
+      {
+        'account_id': accountId,
+        'personal_account_id': personalId,
+        'transaction_type': type,
+        'amount': amount,
+        'reason': note,
+        'ledger': ledger,
+      },
+      reason: note.isEmpty ? null : note,
+    );
   });
 }

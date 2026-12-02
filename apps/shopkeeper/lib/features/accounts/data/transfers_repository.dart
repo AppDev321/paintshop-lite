@@ -32,10 +32,18 @@ class TransfersRepository {
   static const _uuid = Uuid();
 
   Future<List<QueryRow>> _query(String sql, List<Object> args) {
-    return _db.customSelect(
-      sql,
-      variables: args.map((value) => value is int ? Variable<int>(value) : Variable<String>(value as String)).toList(),
-    ).get();
+    return _db
+        .customSelect(
+          sql,
+          variables: args
+              .map(
+                (value) => value is int
+                    ? Variable<int>(value)
+                    : Variable<String>(value as String),
+              )
+              .toList(),
+        )
+        .get();
   }
 
   Future<String> _actor(ActivationDetails details) async {
@@ -74,19 +82,23 @@ class TransfersRepository {
          LIMIT 30 OFFSET ?''',
       [details.shopId, offset],
     );
-    return rows.map((row) => TransferRecord(
-      id: row.read<String>('id'),
-      from: row.read<String>('from_account_id'),
-      to: row.read<String>('to_account_id'),
-      fromName: row.read<String>('from_name'),
-      toName: row.read<String>('to_name'),
-      amount: row.read<int>('amount'),
-      fee: row.read<int>('fee'),
-      notes: row.readNullable<String>('notes') ?? '',
-      date: row.read<String>('business_date'),
-      cancelled: row.read<String>('status') == 'cancelled',
-      version: row.read<int>('version'),
-    )).toList();
+    return rows
+        .map(
+          (row) => TransferRecord(
+            id: row.read<String>('id'),
+            from: row.read<String>('from_account_id'),
+            to: row.read<String>('to_account_id'),
+            fromName: row.read<String>('from_name'),
+            toName: row.read<String>('to_name'),
+            amount: row.read<int>('amount'),
+            fee: row.read<int>('fee'),
+            notes: row.readNullable<String>('notes') ?? '',
+            date: row.read<String>('business_date'),
+            cancelled: row.read<String>('status') == 'cancelled',
+            version: row.read<int>('version'),
+          ),
+        )
+        .toList();
   }
 
   Future<QueryRow> _account(ActivationDetails details, String id) async {
@@ -98,9 +110,12 @@ class TransfersRepository {
          WHERE a.shop_id = ? AND a.id = ? GROUP BY a.id''',
       [details.shopId, id],
     );
-    if (rows.length != 1 || !['cash', 'bank', 'wallet'].contains(
-      rows.single.read<String>('account_category'),
-    )) {
+    if (rows.length != 1 ||
+        ![
+          'cash',
+          'bank',
+          'wallet',
+        ].contains(rows.single.read<String>('account_category'))) {
       throw StateError('Sahi business account select karein.');
     }
     return rows.single;
@@ -125,15 +140,11 @@ class TransfersRepository {
     return id;
   }
 
-  Future<void> save(
-    TransferInput input, {
-    TransferRecord? previous,
-  }) => _change(input: input, previous: previous);
+  Future<void> save(TransferInput input, {TransferRecord? previous}) =>
+      _change(input: input, previous: previous);
 
-  Future<void> cancel(
-    TransferRecord previous, {
-    required bool allowNegative,
-  }) => _change(previous: previous, allowNegative: allowNegative);
+  Future<void> cancel(TransferRecord previous, {required bool allowNegative}) =>
+      _change(previous: previous, allowNegative: allowNegative);
 
   Future<void> _change({
     TransferInput? input,
@@ -144,9 +155,11 @@ class TransfersRepository {
       throw StateError('Transfer select karein.');
     }
     if (input != null &&
-        (input.from == input.to || input.amount <= 0 ||
-         input.amount > 99999999999 || input.fee < 0 ||
-         input.fee > 99999999999)) {
+        (input.from == input.to ||
+            input.amount <= 0 ||
+            input.amount > 99999999999 ||
+            input.fee < 0 ||
+            input.fee > 99999999999)) {
       throw const FormatException('Transfer ki raqam sahi likhein.');
     }
     final details = await _setup.details();
@@ -196,7 +209,9 @@ class TransfersRepository {
           final rows = entry.value;
           final debits = rows.where((r) => r.read<int>('debit_amount') > 0);
           final credits = rows.where((r) => r.read<int>('credit_amount') > 0);
-          if (rows.length != 2 || debits.length != 1 || credits.length != 1 ||
+          if (rows.length != 2 ||
+              debits.length != 1 ||
+              credits.length != 1 ||
               debits.single.read<int>('debit_amount') !=
                   credits.single.read<int>('credit_amount')) {
             throw StateError('Purana ledger verify nahi hua.');
@@ -216,11 +231,22 @@ class TransfersRepository {
             }
             fee += amount;
           }
-          postings.add(await _ledger.post(
-            details, actor, now, operation, id,
-            '${type}_reversal', 'Purana transfer reverse',
-            credit, debit, amount, reversalOf: entry.key, date: date,
-          ));
+          postings.add(
+            await _ledger.post(
+              details,
+              actor,
+              now,
+              operation,
+              id,
+              '${type}_reversal',
+              'Purana transfer reverse',
+              credit,
+              debit,
+              amount,
+              reversalOf: entry.key,
+              date: date,
+            ),
+          );
         }
         if (transferCount != 1) {
           throw StateError('Purana transfer ledger nahi mila.');
@@ -229,8 +255,11 @@ class TransfersRepository {
         changes[oldFrom] = 0;
         changes[oldTo] = 0;
         before = {
-          'from': oldFrom, 'to': oldTo, 'amount': oldAmount,
-          'fee': fee, 'notes': old.readNullable<String>('notes'),
+          'from': oldFrom,
+          'to': oldTo,
+          'amount': oldAmount,
+          'fee': fee,
+          'notes': old.readNullable<String>('notes'),
           'version': previous.version,
         };
       }
@@ -268,34 +297,80 @@ class TransfersRepository {
                (id,shop_id,worker_id,device_id,business_date,from_account_id,
                 to_account_id,amount,notes,created_at,updated_at)
                VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-            [id, details.shopId, actor, details.deviceId, date,
-             input.from, input.to, input.amount, input.notes, now, now],
+            [
+              id,
+              details.shopId,
+              actor,
+              details.deviceId,
+              date,
+              input.from,
+              input.to,
+              input.amount,
+              input.notes,
+              now,
+              now,
+            ],
           );
         } else {
           await _db.customStatement(
             '''UPDATE account_transfers SET from_account_id = ?,
                to_account_id = ?, amount = ?, notes = ?, updated_at = ?,
                version = version + 1 WHERE shop_id = ? AND id = ?''',
-            [input.from, input.to, input.amount, input.notes,
-             now, details.shopId, id],
+            [
+              input.from,
+              input.to,
+              input.amount,
+              input.notes,
+              now,
+              details.shopId,
+              id,
+            ],
           );
         }
-        postings.add(await _ledger.post(
-          details, actor, now, operation, id, 'account_transfer',
-          'Raqam transfer', input.to, input.from, input.amount, date: date,
-        ));
+        postings.add(
+          await _ledger.post(
+            details,
+            actor,
+            now,
+            operation,
+            id,
+            'account_transfer',
+            'Raqam transfer',
+            input.to,
+            input.from,
+            input.amount,
+            date: date,
+          ),
+        );
         if (input.fee > 0) {
           final expense = await _feeAccount(details, now);
-          postings.add(await _ledger.post(
-            details, actor, now, operation, id, 'transfer_fee',
-            'Transfer fee', expense, input.from, input.fee, date: date,
-          ));
+          postings.add(
+            await _ledger.post(
+              details,
+              actor,
+              now,
+              operation,
+              id,
+              'transfer_fee',
+              'Transfer fee',
+              expense,
+              input.from,
+              input.fee,
+              date: date,
+            ),
+          );
         }
       }
       await _recorder.record(
-        details, actor, now, operation,
-        input == null ? 'cancel_transfer' :
-            previous == null ? 'account_transfer' : 'edit_transfer',
+        details,
+        actor,
+        now,
+        operation,
+        input == null
+            ? 'cancel_transfer'
+            : previous == null
+            ? 'account_transfer'
+            : 'edit_transfer',
         id,
         {
           'status': input == null ? 'cancelled' : 'confirmed',
