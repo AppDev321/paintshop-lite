@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show debugPrint, debugPrintStack;
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -18,24 +19,25 @@ class HeldBillsList extends StatefulWidget {
 class _HeldBillsListState extends State<HeldBillsList> {
   late Future<List<HeldBillSummary>> _future = widget.load();
   bool _busy = false;
+  String? _error;
 
   Future<void> _delete(HeldBillSummary bill) async {
     if (_busy) {
       return;
     }
-    setState(() => _busy = true);
+    setState(() { _busy = true; _error = null; });
     try {
       await widget.delete(bill.id);
       if (mounted) {
         setState(() => _future = widget.load());
       }
-    } catch (error) {
+    } catch (error, stack) {
+      debugPrint('Held bill delete: ${error.runtimeType}');
+      debugPrintStack(stackTrace: stack);
       if (mounted) {
-        showAppMessage(
-          context,
-          BillingController.errorMessage(error),
-          isError: true,
-        );
+        setState(() => _error = error is StateError || error is FormatException
+            ? BillingController.errorMessage(error)
+            : 'Hold bill delete nahi hua. Dobara koshish karein.');
       }
     } finally {
       if (mounted) {
@@ -58,12 +60,16 @@ class _HeldBillsListState extends State<HeldBillsList> {
         );
       }
       final bills = snapshot.data ?? [];
-      if (bills.isEmpty) {
+      if (bills.isEmpty && _error == null) {
         return const AppEmptyState(message: 'Koi hold bill nahi hai.');
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_error != null) ...[
+            Text(_error!, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error)),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           Text(
             '${bills.length} hold bills',
             style: Theme.of(context).textTheme.bodySmall,

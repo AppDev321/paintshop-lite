@@ -1032,11 +1032,17 @@ class BillingRepository {
     await _db.transaction(() async {
       final actor = (await _actor(d)).read<String>('id');
       final rows = await _query(
-        "SELECT id FROM bills WHERE shop_id=? AND id=? AND status='held'",
+        "SELECT status FROM bills WHERE shop_id=? AND id=?",
         [d.shopId, id],
       );
       if (rows.length != 1) {
         throw StateError('Hold bill nahi mila.');
+      }
+      if (rows.single.read<String>('status') == 'deleted') {
+        return;
+      }
+      if (rows.single.read<String>('status') != 'held') {
+        throw StateError('Sirf hold bill delete ho sakta hai.');
       }
       final now = DateTime.now().toUtc().toIso8601String();
       await _db.customStatement(
