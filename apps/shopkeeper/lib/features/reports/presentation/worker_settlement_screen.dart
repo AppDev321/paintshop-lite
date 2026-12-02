@@ -78,12 +78,16 @@ class _WorkerSettlementScreenState extends ConsumerState<WorkerSettlementScreen>
   }
 
   Future<void> _history(WorkerFundsReport worker) async {
-    await showAppBottomSheet<void>(
+    final corrected = await showAppBottomSheet<bool>(
       context,
       title: '${worker.name} · Hisaab History',
       heightFactor: .75,
       builder: (_) => _WorkerHistory(worker: worker),
     );
+    if (corrected == true && mounted) {
+      _refresh();
+      showAppMessage(context, 'Worker ka updated hisaab load ho gaya.');
+    }
   }
 
   @override
@@ -305,10 +309,7 @@ class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
       await ref.read(reportsRepositoryProvider).cancelWorkerSettlement(
         entry.sourceId!, 'Worker settlement history se correction',
       );
-      if (mounted) {
-        setState(() => _future = _load());
-        showAppMessage(context, 'Entry reverse ho gayi. Ab sahi settlement dobara enter karein.');
-      }
+      if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) showAppMessage(
         context,
@@ -346,7 +347,7 @@ class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
                         : Theme.of(context).colorScheme.error,
                   ),
                 ),
-                if (entry.type == 'worker_settlement' && entry.sourceId != null)
+                if (entry.canCorrect && entry.sourceId != null)
                   IconButton(
                     tooltip: 'Ghalat entry correct karein',
                     onPressed: () => _cancel(entry),

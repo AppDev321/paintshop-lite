@@ -521,10 +521,12 @@ class ReportsRepository {
     final (details, _) = await _actor();
     final rows = await _query(
       '''SELECT t.business_date,t.description,t.transaction_type,t.source_id,
+           CASE WHEN t.transaction_type='worker_settlement' AND x.status='confirmed' THEN 1 ELSE 0 END AS can_correct,
            l.debit_amount,l.credit_amount
          FROM accounts a
          JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
          JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
+         LEFT JOIN account_transfers x ON x.shop_id=t.shop_id AND x.id=t.source_id
          WHERE a.shop_id=? AND a.worker_id=? AND a.account_category='cash'
          ORDER BY t.created_at DESC,l.id DESC LIMIT 100''',
       [details.shopId, workerId],
@@ -534,6 +536,7 @@ class ReportsRepository {
       description: r.read<String>('description'),
       type: r.read<String>('transaction_type'),
       sourceId: r.readNullable<String>('source_id'),
+      canCorrect: r.read<int>('can_correct') == 1,
       incoming: r.read<int>('debit_amount'),
       outgoing: r.read<int>('credit_amount'),
     )).toList();
