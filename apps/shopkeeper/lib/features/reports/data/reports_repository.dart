@@ -52,6 +52,11 @@ class ReportsRepository {
     return (details, rows.single.read<String>('id'));
   }
 
+  String _endExclusive(String date) => DateTime.parse('${date}T00:00:00Z')
+      .add(const Duration(days: 1))
+      .subtract(const Duration(hours: 5))
+      .toIso8601String();
+
   Future<DailyReport> summary(String startDate, String endDate) async {
     if (DateTime.tryParse(startDate) == null ||
         DateTime.tryParse(endDate) == null ||
@@ -180,7 +185,7 @@ class ReportsRepository {
          )
          GROUP BY p.id ORDER BY commission DESC, p.name COLLATE NOCASE''',
       [startDate, endDate,
-       DateTime.parse(endDate).add(const Duration(days: 1)).toUtc().toIso8601String(),
+       _endExclusive(endDate),
        startDate, endDate, startDate, endDate,
        startDate, endDate, shopId, startDate, endDate],
     );
