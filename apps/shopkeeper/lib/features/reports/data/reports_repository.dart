@@ -196,6 +196,7 @@ class ReportsRepository {
 
     final accounts = await _accountReports(shopId, startDate, endDate);
     final workers = await _workerReports(shopId, startDate, endDate);
+    final corrections = await _corrections(shopId, startDate, endDate);
     final sync = await _syncStatus(shopId);
 
     return DailyReport(
@@ -233,6 +234,7 @@ class ReportsRepository {
         amount: r.read<int>('amount'),
         paid: r.read<int>('paid'),
       )).toList(),
+      corrections: corrections,
       sync: sync,
     );
   }
@@ -437,6 +439,71 @@ class ReportsRepository {
         );
       }
     });
+  }
+
+  Future<List<ExpenseLineReport>> expenseDetails(
+    String startDate, String endDate,
+  ) async {
+    if (DateTime.tryParse(startDate) == null ||
+        DateTime.tryParse(endDate) == null ||
+        startDate.compareTo(endDate) > 0) {
+      throw const FormatException('Report ki tareekh check karein.');
+    }
+    final (details, _) = await _actor();
+    final rows = await _query(
+      '''SELECT e.business_date,e.name,coalesce(c.name,'Other') AS category,
+           e.amount,e.status,coalesce(e.notes,'') AS notes,
+           coalesce(p.paid,0) AS paid
+         FROM expenses e
+         LEFT JOIN expense_categories c
+           ON c.shop_id=e.shop_id AND c.id=e.category_id
+         LEFT JOIN (
+           SELECT shop_id,expense_id,sum(amount) AS paid
+           FROM expense_payments
+           WHERE status='confirmed' AND business_date <= ?
+           GROUP BY shop_id,expense_id
+         ) p ON p.shop_id=e.shop_id AND p.expense_id=e.id
+         WHERE e.shop_id=? AND e.business_date BETWEEN ? AND ?
+         ORDER BY e.business_date DESC,e.created_at DESC''',
+      [endDate, details.shopId, startDate, endDate],
+    );
+    return rows.map((r) => ExpenseLineReport(
+      date: r.read<String>('business_date'),
+      name: r.read<String>('name'),
+      category: r.read<String>('category'),
+      amount: r.read<int>('amount'),
+      paid: r.read<int>('paid'),
+      cancelled: r.read<String>('status') == 'cancelled',
+      notes: r.read<String>('notes'),
+    )).toList();
+  }
+
+  Future<List<CorrectionReport>> _corrections(
+    String shopId, String startDate, String endDate,
+  ) async {
+    final rows = await _query(
+      '''SELECT date(datetime(a.created_at,'+5 hours')) AS business_date,
+           a.action,a.entity_type,a.entity_id,coalesce(w.name,'') AS worker,
+           coalesce(a.reason,'') AS reason
+         FROM audit_history a
+         LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
+         WHERE a.shop_id=?
+           AND date(datetime(a.created_at,'+5 hours')) BETWEEN ? AND ?
+           AND (lower(a.action) LIKE '%correct%'
+             OR lower(a.action) LIKE '%edit%'
+             OR lower(a.action) LIKE '%adjust%'
+             OR lower(a.action) LIKE '%cancel%'
+             OR lower(a.action) LIKE '%closing%')
+         ORDER BY a.created_at DESC LIMIT 100''',
+      [shopId, startDate, endDate],
+    );
+    return rows.map((r) => CorrectionReport(
+      date: r.read<String>('business_date'),
+      action: r.read<String>('action'),
+      entity: '${r.read<String>('entity_type')} · ${r.read<String>('entity_id')}',
+      worker: r.read<String>('worker'),
+      reason: r.read<String>('reason'),
+    )).toList();
   }
 
   Future<int> _sum(String sql, List<String> args) async {

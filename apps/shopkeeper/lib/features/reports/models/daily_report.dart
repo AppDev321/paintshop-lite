@@ -46,6 +46,19 @@ class WorkerFundsReport {
   final int balance, incoming, outgoing;
 }
 
+class ExpenseLineReport {
+  const ExpenseLineReport({required this.date, required this.name, required this.category, required this.amount, required this.paid, required this.cancelled, required this.notes});
+  final String date, name, category, notes;
+  final int amount, paid;
+  final bool cancelled;
+  int get pending => (amount - paid).clamp(0, amount);
+}
+
+class CorrectionReport {
+  const CorrectionReport({required this.date, required this.action, required this.entity, required this.worker, required this.reason});
+  final String date, action, entity, worker, reason;
+}
+
 class ExpenseCategoryReport {
   const ExpenseCategoryReport({required this.name, required this.amount, required this.paid});
   final String name;
@@ -91,6 +104,7 @@ class DailyReport {
     required this.painters,
     required this.workers,
     required this.expenseCategories,
+    required this.corrections,
     required this.sync,
   });
 
@@ -104,6 +118,7 @@ class DailyReport {
   final List<PainterDailyReport> painters;
   final List<WorkerFundsReport> workers;
   final List<ExpenseCategoryReport> expenseCategories;
+  final List<CorrectionReport> corrections;
   final SyncReportStatus sync;
 
   int get expensesPending => (expenses - expensesPaid).clamp(0, expenses);
