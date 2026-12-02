@@ -135,12 +135,48 @@ class ExpensesRepository {
       final e=(await _list(d,'',id:id)).single;
       if(e.cancelled||e.paid!=0){throw StateError('Sirf unpaid kharcha cancel ho sakta hai.');}
       final now=DateTime.now().toUtc().toIso8601String(),op=_uuid.v4();
-      final original=(await _query("SELECT id FROM financial_transactions WHERE shop_id=? AND source_id=? AND transaction_type='expense'",[d.shopId,id])).single.read<String>('id');
+      final original=(await _query("SELECT id FROM financial_transactions WHERE shop_id=? AND source_id=? AND transaction_type='expense' AND NOT EXISTS (SELECT 1 FROM financial_transactions rev WHERE rev.shop_id=financial_transactions.shop_id AND rev.reversal_of_id=financial_transactions.id)",[d.shopId,id])).single.read<String>('id');
       final expense=await _system(d,'shop_expense','expense',now);
       final payable=await _system(d,'expense_payable','liability',now);
       final reversal=await LedgerRepository(db).post(d,actor,now,op,id,'expense_reversal','Kharcha cancel',payable,expense,e.amount,reversalOf:original,date:e.date);
       await db.customStatement("UPDATE expenses SET status='cancelled',updated_at=?,version=version+1 WHERE shop_id=? AND id=?",[now,d.shopId,id]);
       await OperationRecorder(db).record(d,actor,now,op,'cancel_expense',id,{'ledger':reversal});
+    });
+  }
+
+  Future<void> edit(String id,ExpenseInput input) async {
+    final now=DateTime.now().toUtc().toIso8601String();
+    final date=DateTime.tryParse(input.date);
+    if(input.name.trim().isEmpty||input.amount<=0||input.amount>99999999999||date==null||
+       date.toIso8601String().substring(0,10)!=input.date||input.date.compareTo(businessDate(now))>0){
+      throw const FormatException('Naam, tareekh aur raqam check karein.');
+    }
+    final d=await setup.details();
+    await guard.requireWrite(shopId:d.shopId);
+    await db.transaction(()async{
+      final actor=await _actor(d);
+      final old=(await _list(d,'',id:id)).single;
+      if(old.cancelled||input.amount<old.paid){throw StateError('Naya total paid raqam se kam nahi ho sakta.');}
+      final op=_uuid.v4();
+      final category=await _category(d,input.category,now);
+      final entries=<Map<String,Object?>>[];
+      if(old.amount!=input.amount||old.date!=input.date){
+        final original=(await _query(
+          """SELECT t.id FROM financial_transactions t WHERE t.shop_id=? AND t.source_id=? AND t.transaction_type='expense'
+          AND NOT EXISTS (SELECT 1 FROM financial_transactions r WHERE r.shop_id=t.shop_id AND r.reversal_of_id=t.id)""",
+          [d.shopId,id])).single.read<String>('id');
+        final expense=await _system(d,'shop_expense','expense',now);
+        final payable=await _system(d,'expense_payable','liability',now);
+        final ledger=LedgerRepository(db);
+        entries.add(await ledger.post(d,actor,now,op,id,'expense_reversal','Kharcha correction',payable,expense,old.amount,reversalOf:original,date:old.date));
+        entries.add(await ledger.post(d,actor,now,op,id,'expense',input.name,expense,payable,input.amount,date:input.date));
+      }
+      await db.customStatement(
+        'UPDATE expenses SET name=?,business_date=?,category_id=?,amount=?,notes=?,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
+        [input.name.trim(),input.date,category,input.amount,input.notes,now,d.shopId,id]);
+      await OperationRecorder(db).record(d,actor,now,op,'edit_expense',id,
+        {'name':input.name,'date':input.date,'amount':input.amount,'category_id':category,'notes':input.notes,'ledger':entries},
+        before:{'name':old.name,'date':old.date,'amount':old.amount,'category':old.category,'notes':old.notes});
     });
   }
 }

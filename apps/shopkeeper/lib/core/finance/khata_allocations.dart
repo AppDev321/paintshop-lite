@@ -56,7 +56,8 @@ class KhataAllocations {
           '''SELECT c.id,c.amount-coalesce((SELECT sum(a.amount)
          FROM painter_payment_allocations a JOIN painter_payments pp
            ON pp.shop_id=a.shop_id AND pp.id=a.payment_id
-         WHERE a.shop_id=c.shop_id AND a.commission_id=c.id AND pp.status='confirmed'),0) AS due
+         WHERE a.shop_id=c.shop_id AND a.commission_id=c.id AND pp.status='confirmed'),0)
+         -coalesce((SELECT sum(a.amount) FROM return_commission_adjustments a JOIN returns r ON r.shop_id=a.shop_id AND r.id=a.return_id WHERE a.shop_id=c.shop_id AND a.commission_id=c.id AND r.status='confirmed'),0) AS due
          FROM painter_commissions c JOIN bill_painters bp
            ON bp.shop_id=c.shop_id AND bp.id=c.bill_painter_id
          WHERE c.shop_id=? AND bp.painter_id=? AND c.status='confirmed'

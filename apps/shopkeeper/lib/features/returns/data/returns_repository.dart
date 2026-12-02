@@ -63,12 +63,34 @@ class ReturnsRepository {
       r.read<int>('remaining'),r.read<int>('sale_rate'),r.read<int>('remaining_amount'))).toList();
   }
 
+  Future<List<ReturnCommission>> commissions(String billId) async {
+    final d=await setup.details();
+    await _actor(d);
+    return _commissions(d,billId);
+  }
+  Future<List<ReturnCommission>> _commissions(ActivationDetails d,String billId) async {
+    final rows=await _query(
+      '''SELECT c.id,p.name,c.amount
+        -coalesce((SELECT sum(a.amount) FROM painter_payment_allocations a JOIN painter_payments pp ON pp.shop_id=a.shop_id AND pp.id=a.payment_id WHERE a.shop_id=c.shop_id AND a.commission_id=c.id AND pp.status='confirmed'),0)
+        -coalesce((SELECT sum(a.amount) FROM return_commission_adjustments a JOIN returns r ON r.shop_id=a.shop_id AND r.id=a.return_id WHERE a.shop_id=c.shop_id AND a.commission_id=c.id AND r.status='confirmed'),0) AS available
+        FROM painter_commissions c JOIN bill_painters bp ON bp.shop_id=c.shop_id AND bp.id=c.bill_painter_id
+        JOIN painters p ON p.shop_id=bp.shop_id AND p.id=bp.painter_id
+        WHERE c.shop_id=? AND bp.bill_id=? AND c.status='confirmed' ''',[d.shopId,billId]);
+    return rows.where((r)=>r.read<int>('available')>0).map((r)=>ReturnCommission(r.read<String>('id'),r.read<String>('name'),r.read<int>('available'))).toList();
+  }
+
+  Future<List<ReturnLine>> receiptItems(String id) async {
+    final d=await setup.details();await _actor(d);
+    final rows=await _query('SELECT * FROM return_items WHERE shop_id=? AND return_id=? ORDER BY created_at,id',[d.shopId,id]);
+    return rows.map((r)=>ReturnLine(r.readNullable<String>('bill_item_id'),r.read<String>('product_name'),r.read<String>('unit_name'),r.read<int>('quantity_milli'),r.read<int>('refund_amount'),partial:r.read<String>('packing_type')=='partial')).toList();
+  }
+
   Future<List<ReturnRecord>> list(String search,{int offset=0,String? id}) async {
     final d=await setup.details();
     await _actor(d);
     final rows=await _query(
       '''SELECT r.*,coalesce(b.bill_number,'') AS number,
-        coalesce((SELECT sum(s.amount) FROM return_settlements s WHERE s.shop_id=r.shop_id AND s.return_id=r.id AND s.status='confirmed' AND s.settlement_type='credit_offset'),0) AS credit,
+        coalesce((SELECT sum(s.amount) FROM return_settlements s WHERE s.shop_id=r.shop_id AND s.return_id=r.id AND s.status='confirmed' AND s.settlement_type IN ('credit_offset','exchange_offset')),0) AS credit,
         coalesce((SELECT sum(s.amount) FROM return_settlements s WHERE s.shop_id=r.shop_id AND s.return_id=r.id AND s.status='confirmed' AND s.settlement_type IN ('cash_refund','account_refund')),0) AS refund
         FROM returns r LEFT JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
         WHERE r.shop_id=? AND r.status='confirmed' AND (?='' OR r.id=?)
@@ -160,8 +182,27 @@ class ReturnsRepository {
         postings.add(await LedgerRepository(db).post(d,actor,now,op,id,'return_payable','Maal wapsi pending refund',returns,payable,pending,creditCustomerId:customer));
         settlements.add(await _settlement(d,actor,now,id,customer,null,'payable',pending));
       }
+      final adjustments=<Map<String,Object?>>[];
+      if(input.commissions.isNotEmpty){
+        if(input.billId==null){throw StateError('Commission ke liye original bill zaroori hai.');}
+        final available={for(final c in await _commissions(d,input.billId!))c.id:c};
+        for(final entry in input.commissions.entries){
+          if(entry.value==0){continue;}
+          final c=available[entry.key];
+          if(c==null||entry.value<0||entry.value>c.available){throw StateError('Commission adjustment available raqam se zyada hai.');}
+          final painter=(await _query('SELECT bp.painter_id FROM painter_commissions c JOIN bill_painters bp ON bp.shop_id=c.shop_id AND bp.id=c.bill_painter_id WHERE c.shop_id=? AND c.id=?',[d.shopId,c.id])).single.read<String>('painter_id');
+          final balance=(await _query("SELECT coalesce(sum(e.credit_amount-e.debit_amount),0) AS due FROM ledger_entries e JOIN accounts a ON a.shop_id=e.shop_id AND a.id=e.account_id WHERE e.shop_id=? AND e.painter_id=? AND a.system_code='painter_payable'",[d.shopId,painter])).single.read<int>('due');
+          if(entry.value>balance){throw StateError('Painter ka baqi commission kam hai.');}
+          final adjustment=_uuid.v4();
+          await db.customStatement('INSERT INTO return_commission_adjustments (id,shop_id,return_id,commission_id,amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',[adjustment,d.shopId,id,c.id,entry.value,now,now]);
+          final payable=await _system(d,'painter_payable','liability',now);
+          final expense=await _system(d,'painter_commission','expense',now);
+          postings.add(await LedgerRepository(db).post(d,actor,now,op,id,'return_commission_adjustment','Maal wapsi commission adjustment',payable,expense,entry.value,debitPainterId:painter));
+          adjustments.add({'id':adjustment,'commission_id':c.id,'amount':entry.value});
+        }
+      }
       await OperationRecorder(db).record(d,actor,now,op,'create_return',id,
-        {'bill_id':input.billId,'customer_id':customer,'total':total,'reason':input.reason,'items':items,'settlements':settlements,'ledger':postings});
+        {'bill_id':input.billId,'customer_id':customer,'total':total,'reason':input.reason,'items':items,'settlements':settlements,'commission_adjustments':adjustments,'ledger':postings});
     });
   }
 
@@ -195,6 +236,38 @@ class ReturnsRepository {
       final settlement=await _settlement(d,actor,now,id,customer,cash,'account_refund',amount);
       final ledger=await LedgerRepository(db).post(d,actor,now,op,id,'return_refund_payment','Pending refund payment',payable,cash,amount,debitCustomerId:customer);
       await OperationRecorder(db).record(d,actor,now,op,'refund_return',id,{'settlement':settlement,'ledger':ledger});
+    });
+  }
+
+  Future<void> exchange(String id,String billId,int amount) async {
+    if(amount<=0){throw const FormatException('Sahi raqam likhein.');}
+    final d=await setup.details();await guard.requireWrite(shopId:d.shopId);
+    await db.transaction(()async{
+      final actor=await _actor(d);
+      final now=DateTime.now().toUtc().toIso8601String(),op=_uuid.v4();
+      final ret=(await _query(
+        """SELECT r.customer_id,r.bill_id,r.exchange_bill_id,r.total_amount-coalesce((SELECT sum(s.amount) FROM return_settlements s WHERE s.shop_id=r.shop_id AND s.return_id=r.id AND s.status='confirmed' AND s.settlement_type IN ('cash_refund','account_refund','credit_offset','exchange_offset')),0) AS pending
+        FROM returns r WHERE r.shop_id=? AND r.id=? AND r.status='confirmed'""",[d.shopId,id])).single;
+      final customer=ret.readNullable<String>('customer_id');
+      final linked=ret.readNullable<String>('exchange_bill_id');
+      if(customer==null||billId==ret.readNullable<String>('bill_id')||(linked!=null&&linked!=billId)||amount>ret.read<int>('pending')){
+        throw StateError('Exchange ke liye same customer ka doosra unpaid bill select karein.');
+      }
+      final purchase=(await _query(
+        """SELECT p.id,p.total_amount-coalesce((SELECT sum(bp.amount) FROM bill_payments bp WHERE bp.shop_id=b.shop_id AND bp.bill_id=b.id AND bp.status='confirmed'),0)
+         -coalesce((SELECT sum(a.amount) FROM customer_payment_allocations a JOIN customer_payments cp ON cp.shop_id=a.shop_id AND cp.id=a.payment_id WHERE a.shop_id=p.shop_id AND a.purchase_id=p.id AND cp.status='confirmed'),0) AS due
+         FROM bill_purchases p JOIN bills b ON b.shop_id=p.shop_id AND b.id=p.bill_id
+         WHERE b.shop_id=? AND b.id=? AND b.customer_id=? AND b.status='confirmed'""",[d.shopId,billId,customer])).single;
+      if(amount>purchase.read<int>('due')){throw StateError('Exchange raqam naye bill ke baqi se zyada hai.');}
+      final payment=_uuid.v4(),allocation=_uuid.v4();
+      await db.customStatement("INSERT INTO customer_payments (id,shop_id,worker_id,device_id,business_date,customer_id,payment_type,amount,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,'return_offset',?,?,?,?)",[payment,d.shopId,actor,d.deviceId,businessDate(now),customer,amount,'Maal exchange',now,now]);
+      await db.customStatement('INSERT INTO customer_payment_allocations (id,shop_id,payment_id,purchase_id,amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',[allocation,d.shopId,payment,purchase.read<String>('id'),amount,now,now]);
+      final payable=await _system(d,'customer_refund_payable','liability',now);
+      final receivable=await _system(d,'customer_receivable','asset',now);
+      final ledger=await LedgerRepository(db).post(d,actor,now,op,id,'return_exchange','Maal exchange',payable,receivable,amount,debitCustomerId:customer,creditCustomerId:customer);
+      final settlement=await _settlement(d,actor,now,id,customer,null,'exchange_offset',amount);
+      await db.customStatement('UPDATE returns SET exchange_bill_id=?,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',[billId,now,d.shopId,id]);
+      await OperationRecorder(db).record(d,actor,now,op,'exchange_return',id,{'bill_id':billId,'payment_id':payment,'allocation_id':allocation,'settlement':settlement,'ledger':ledger});
     });
   }
 }

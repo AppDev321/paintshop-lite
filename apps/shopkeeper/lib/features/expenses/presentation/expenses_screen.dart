@@ -38,17 +38,17 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen>{
       if(mounted){setState((){_limit=current.length+40;_future=Future.value([...current,...next]);});}
     }finally{if(mounted){setState(()=>_busy=false);}}
   }
-  Future<void> _form([Expense? expense])async{
+  Future<void> _form([Expense? expense,bool editing=false])async{
     if(_busy){return;}
     setState(()=>_busy=true);
     try{
       final accounts=(await ref.read(billingRepositoryProvider).options()).accounts;
       if(!mounted){return;}
-      final input=await showAppBottomSheet<ExpenseInput>(context,title:expense==null?'Naya Kharcha':'Kharcha Payment',
-        builder:(_)=>_ExpenseForm(accounts:accounts,expense:expense));
+      final input=await showAppBottomSheet<ExpenseInput>(context,title:editing?'Kharcha Edit Karein':expense==null?'Naya Kharcha':'Kharcha Payment',
+        builder:(_)=>_ExpenseForm(accounts:accounts,expense:expense,editing:editing));
       if(input==null||!mounted){return;}
       final repo=ref.read(expensesRepositoryProvider);
-      if(expense==null){await repo.save(input);}else{await repo.pay(expense.id,input.account!,input.paid);}
+      if(editing){await repo.edit(expense!.id,input);}else if(expense==null){await repo.save(input);}else{await repo.pay(expense.id,input.account!,input.paid);}
       if(mounted){_reload();}
     }catch(e){if(mounted){showAppMessage(context,e is StateError?e.message.toString():e is FormatException?e.message:'Kharcha save nahi hua.',isError:true);}}
     finally{if(mounted){setState(()=>_busy=false);}}
@@ -105,6 +105,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen>{
                     AppAmountRow(label:'Baqi',amount:e.due,color:e.due>0?colors.error:colors.primary),
                   ],
                   if(e.notes.isNotEmpty)Text(e.notes,style:theme.textTheme.bodySmall),
+                  if(!e.cancelled) Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:_busy?null:()=>_form(e,true),icon:const Icon(LucideIcons.pencil,size:18),label:const Text('Edit'))),
                   if(!e.cancelled&&e.due>0)...[
                     const SizedBox(height:AppSpacing.md),
                     Wrap(alignment:WrapAlignment.spaceBetween,spacing:AppSpacing.md,children:[
@@ -121,7 +122,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen>{
 }
 
 class _ExpenseForm extends StatefulWidget{
-  const _ExpenseForm({required this.accounts,this.expense});
+  const _ExpenseForm({required this.accounts,this.expense,this.editing=false});
+  final bool editing;
   final List<BillAccount> accounts;
   final Expense? expense;
   @override
@@ -129,9 +131,12 @@ class _ExpenseForm extends StatefulWidget{
 }
 class _ExpenseFormState extends State<_ExpenseForm>{
   final _key=GlobalKey<FormState>();
-  final _name=TextEditingController(),_amount=TextEditingController(),_category=TextEditingController(),_notes=TextEditingController();
+  late final _name=TextEditingController(text:widget.editing?widget.expense!.name:'');
+  late final _amount=TextEditingController(text:widget.editing?Money.format(widget.expense!.amount):'');
+  late final _category=TextEditingController(text:widget.editing?widget.expense!.category:'');
+  late final _notes=TextEditingController(text:widget.editing?widget.expense!.notes:'');
   late final _paid=TextEditingController(text:widget.expense==null?'':Money.format(widget.expense!.due));
-  late String _date=businessDate(DateTime.now().toUtc().toIso8601String());
+  late String _date=widget.editing?widget.expense!.date:businessDate(DateTime.now().toUtc().toIso8601String());
   late String? _account=widget.accounts.where((a)=>a.defaultCash).firstOrNull?.id??widget.accounts.firstOrNull?.id;
   bool _full=true;
   int? _money(String v){try{return Money.parse(v.trim().isEmpty?'0':v);}on FormatException{return null;}}
@@ -140,10 +145,10 @@ class _ExpenseFormState extends State<_ExpenseForm>{
   @override
   Widget build(BuildContext context){
     final existing=widget.expense;
-    final amount=existing?.due??_money(_amount.text)??0;
-    final paid=existing==null&&_full?amount:_money(_paid.text)??0;
+    final amount=widget.editing?(_money(_amount.text)??0):existing?.due??_money(_amount.text)??0;
+    final paid=widget.editing?existing!.paid:existing==null&&_full?amount:_money(_paid.text)??0;
     return Form(key:_key,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
-      if(existing==null)...[
+      if(existing==null||widget.editing)...[
         AppTextField(label:'Kharcha ka naam',controller:_name,validator:(v)=>(v??'').trim().isEmpty?'Naam likhein.':null),
         const SizedBox(height:AppSpacing.md),
         AppTextField(label:'Category (optional)',controller:_category),
@@ -156,21 +161,21 @@ class _ExpenseFormState extends State<_ExpenseForm>{
           final date=await showDatePicker(context:context,initialDate:DateTime.parse(_date),firstDate:DateTime(2000),lastDate:today);
           if(date!=null&&mounted){setState(()=>_date=date.toIso8601String().substring(0,10));}
         },icon:const Icon(LucideIcons.calendarDays),label:Text(_date)),
-        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Pura paid'),value:_full,onChanged:(v)=>setState(()=>_full=v)),
+        if(!widget.editing) SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Pura paid'),value:_full,onChanged:(v)=>setState(()=>_full=v)),
       ]else AppAmountRow(label:'Baqi kharcha',amount:existing.due,strong:true),
-      if(existing!=null||!_full) AppTextField(label:'Abhi paid (Rs.)',controller:_paid,keyboardType:const TextInputType.numberWithOptions(decimal:true),
+      if(!widget.editing&&(existing!=null||!_full)) AppTextField(label:'Abhi paid (Rs.)',controller:_paid,keyboardType:const TextInputType.numberWithOptions(decimal:true),
         onChanged:(_)=>setState((){}),validator:(v){final n=_money(v??'');return n==null||n>amount||(existing!=null&&n<=0)?'Sahi payment likhein.':null;}),
-      if(paid>0)...[
+      if(paid>0&&!widget.editing)...[
         const SizedBox(height:AppSpacing.md),
         AppSelectionField(label:'Payment account',value:_account,options:widget.accounts.map((a)=>AppSelectionOption(a.id,a.name)).toList(),onChanged:(v)=>setState(()=>_account=v)),
       ],
-      if(existing==null)...[
+      if(existing==null||widget.editing)...[
         const SizedBox(height:AppSpacing.md),
         AppTextField(label:'Note (optional)',controller:_notes),
         AppAmountRow(label:'Baqi',amount:amount-paid),
       ],
       const SizedBox(height:AppSpacing.lg),
-      AppButton(label:'Save Karein',icon:LucideIcons.check,fullWidth:true,onPressed:paid>0&&_account==null?null:(){
+      AppButton(label:'Save Karein',icon:LucideIcons.check,fullWidth:true,onPressed:widget.editing&&amount<paid||(!widget.editing&&paid>0&&_account==null)?null:(){
         if(_key.currentState!.validate()){
           Navigator.pop(context,ExpenseInput(_name.text,_date,amount,paid,_account,_category.text,_notes.text));
         }

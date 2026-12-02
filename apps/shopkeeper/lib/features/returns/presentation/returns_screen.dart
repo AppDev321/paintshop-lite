@@ -1,4 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,10 +56,11 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen>{
         if(bill==null||!mounted){return;}
       }
       final items=bill==null?<ReturnableItem>[]:await repo.items(bill.id);
+      final commissions=bill==null?<ReturnCommission>[]:await repo.commissions(bill.id);
       final accounts=(await billing.options()).accounts;
       if(!mounted){return;}
       final input=await showAppBottomSheet<ReturnInput>(context,title:'Maal Wapsi',
-        builder:(_)=>_ReturnForm(bill:bill,items:items,accounts:accounts));
+        builder:(_)=>_ReturnForm(bill:bill,items:items,accounts:accounts,commissions:commissions));
       if(input==null||!mounted){return;}
       await repo.save(input);
       if(mounted){_reload();}
@@ -73,6 +77,45 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen>{
         builder:(_)=>_RefundForm(accounts:accounts,maximum:record.pending));
       if(input==null||!mounted){return;}
       await ref.read(returnsRepositoryProvider).refund(record.id,input.accountId,input.amount);
+      if(mounted){_reload();}
+    }catch(e){if(mounted){showAppMessage(context,_message(e),isError:true);}}
+    finally{if(mounted){setState(()=>_busy=false);}}
+  }
+  Future<void> _print(ReturnRecord record) async {
+    try {
+      final items=await ref.read(returnsRepositoryProvider).receiptItems(record.id);
+      final doc=pw.Document();
+      doc.addPage(pw.MultiPage(pageFormat:PdfPageFormat.a5,build:(_)=>[
+        pw.Text('MAAL WAPSI RECEIPT',style:pw.TextStyle(fontSize:18,fontWeight:pw.FontWeight.bold)),
+        pw.Text(record.date),pw.Text('Reference: ${record.id}'),
+        if(record.number.isNotEmpty)pw.Text('Original bill: ${record.number}'),
+        if(record.reason.isNotEmpty)pw.Text(record.reason),
+        pw.Divider(),
+        for(final item in items)pw.Padding(padding:const pw.EdgeInsets.symmetric(vertical:5),child:pw.Text('${item.name} - ${_quantity(item.quantity)} ${item.unit} - Rs. ${Money.format(item.amount)}')),
+        pw.Divider(),pw.Text('Total: Rs. ${Money.format(record.total)}'),
+        pw.Text('Adjusted: Rs. ${Money.format(record.offset)}'),
+        pw.Text('Refund: Rs. ${Money.format(record.refund)}'),
+        pw.Text('Pending: Rs. ${Money.format(record.pending)}'),
+      ]));
+      await Printing.layoutPdf(name:'Return-${record.id}.pdf',format:PdfPageFormat.a5,onLayout:(_)=>doc.save());
+    }catch(e){if(mounted){showAppMessage(context,'Receipt print nahi hui.',isError:true);}}
+  }
+
+  Future<void> _exchange(ReturnRecord record) async {
+    if(_busy){return;}
+    setState(()=>_busy=true);
+    try{
+      final billing=ref.read(billingRepositoryProvider);
+      final bill=await showAppBottomSheet<BillSummary>(context,title:'Exchange Bill Select Karein',
+        builder:(_)=>_ReturnBillPicker(search:(v)async=>(await billing.recent(search:v)).where((b)=>b.due>0&&b.id!=record.billId).toList()));
+      if(bill==null||!mounted){return;}
+      final amount=bill.due<record.pending?bill.due:record.pending;
+      final confirmed=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+        title:const Text('Exchange adjust karein?'),content:Text('${bill.number} par Rs. ${Money.format(amount)} adjust honge.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Nahi')),
+          FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Adjust'))]));
+      if(confirmed!=true||!mounted){return;}
+      await ref.read(returnsRepositoryProvider).exchange(record.id,bill.id,amount);
       if(mounted){_reload();}
     }catch(e){if(mounted){showAppMessage(context,_message(e),isError:true);}}
     finally{if(mounted){setState(()=>_busy=false);}}
@@ -119,7 +162,12 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen>{
                   AppAmountRow(label:'Baqi refund',amount:r.pending,color:color),
                   if(r.billId!=null)TextButton.icon(onPressed:()async{await openBillDetails(context,r.billId!);if(mounted){_reload();}},
                     icon:const Icon(LucideIcons.receiptText),label:const Text('Original Bill')),
-                  if(r.pending>0)AppButton(label:'Refund Payment',icon:LucideIcons.wallet,onPressed:_busy?null:()=>_refund(r)),
+                  TextButton.icon(onPressed:_busy?null:()=>_print(r),icon:const Icon(LucideIcons.printer),label:const Text('Print Receipt')),
+                  if(r.pending>0)...[
+                    AppButton(label:'Refund Payment',icon:LucideIcons.wallet,onPressed:_busy?null:()=>_refund(r)),
+                    const SizedBox(height:AppSpacing.sm),
+                    AppButton(label:'Exchange Adjust',style:AppButtonStyle.secondary,onPressed:_busy?null:()=>_exchange(r)),
+                  ],
                 ],
               )));
             });
@@ -155,7 +203,8 @@ class _ReturnBillPickerState extends State<_ReturnBillPicker>{
 }
 
 class _ReturnForm extends StatefulWidget{
-  const _ReturnForm({required this.bill,required this.items,required this.accounts});
+  const _ReturnForm({required this.bill,required this.items,required this.accounts,required this.commissions});
+  final List<ReturnCommission> commissions;
   final BillSummary? bill;
   final List<ReturnableItem> items;
   final List<BillAccount> accounts;
@@ -164,6 +213,7 @@ class _ReturnForm extends StatefulWidget{
 }
 class _ReturnFormState extends State<_ReturnForm>{
   final _lines=<ReturnLine>[];
+  late final _commissionFields={for(final c in widget.commissions)c.id:TextEditingController()};
   final _reason=TextEditingController(),_offset=TextEditingController(),_refund=TextEditingController();
   late String? _account=widget.accounts.where((a)=>a.defaultCash).firstOrNull?.id??widget.accounts.firstOrNull?.id;
   String? _error;
@@ -171,7 +221,7 @@ class _ReturnFormState extends State<_ReturnForm>{
   int get _total=>_lines.fold<int>(0,(s,l)=>s+l.amount);
   int? _money(String text){try{return Money.parse(text.trim().isEmpty?'0':text);}on FormatException{return null;}}
   @override
-  void dispose(){_reason.dispose();_offset.dispose();_refund.dispose();super.dispose();}
+  void dispose(){_reason.dispose();_offset.dispose();_refund.dispose();for(final c in _commissionFields.values){c.dispose();}super.dispose();}
   Future<void> _add([ReturnableItem? item])async{
     final result=await showAppBottomSheet<ReturnLine>(context,title:'Wapsi ka maal',builder:(_)=>_ReturnLineForm(item:item));
     if(result!=null&&mounted){setState((){_lines.add(result);_error=null;});}
@@ -216,13 +266,24 @@ class _ReturnFormState extends State<_ReturnForm>{
         AppAmountRow(label:'Refund',amount:refund),
         AppAmountRow(label:'Pending refund',amount:pending,color:pending>0?colors.error:colors.primary),
       ]))),
+      if(widget.commissions.isNotEmpty)...[
+        const SizedBox(height:AppSpacing.lg),
+        Text('Painter commission adjustment',style:theme.textTheme.titleMedium),
+        for(final c in widget.commissions)...[
+          AppAmountRow(label:c.name,amount:c.available),
+          AppTextField(label:'Commission kam karein (optional)',controller:_commissionFields[c.id],keyboardType:const TextInputType.numberWithOptions(decimal:true)),
+          const SizedBox(height:AppSpacing.sm),
+        ],
+      ],
       if(_error!=null)Padding(padding:const EdgeInsets.only(top:AppSpacing.sm),child:Text(_error!,style:TextStyle(color:colors.error))),
       const SizedBox(height:AppSpacing.lg),
       AppButton(label:'Wapsi Save Karein',icon:LucideIcons.check,fullWidth:true,onPressed:(){
         if(_lines.isEmpty||(!registered&&pending!=0)||pending<0||_money(_offset.text)==null||(!_fullRefund&&_money(_refund.text)==null)||(refund>0&&_account==null)||(widget.bill==null&&_reason.text.trim().isEmpty)){
           setState(()=>_error='Maal, wajah aur settlement ki raqam check karein.');return;
         }
-        Navigator.pop(context,ReturnInput(widget.bill?.id,List.of(_lines),_reason.text,offset,refund,_account));
+        final adjustments=<String,int>{};
+        for(final c in widget.commissions){final amount=_money(_commissionFields[c.id]!.text);if(amount==null||amount>c.available){setState(()=>_error='Commission adjustment check karein.');return;}if(amount>0){adjustments[c.id]=amount;}}
+        Navigator.pop(context,ReturnInput(widget.bill?.id,List.of(_lines),_reason.text,offset,refund,_account,commissions:adjustments));
       }),
     ]);
   }

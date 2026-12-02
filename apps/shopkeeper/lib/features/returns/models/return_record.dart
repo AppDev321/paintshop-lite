@@ -11,7 +11,8 @@ class ReturnLine {
   final bool partial;
 }
 class ReturnInput {
-  const ReturnInput(this.billId,this.lines,this.reason,this.offset,this.refund,this.account);
+  const ReturnInput(this.billId,this.lines,this.reason,this.offset,this.refund,this.account,{this.commissions=const {}});
+  final Map<String,int> commissions;
   final String? billId,account;
   final List<ReturnLine> lines;
   final String reason;
@@ -22,4 +23,10 @@ class ReturnRecord {
   final String id,number,date,reason;
   final String? billId;
   final int total,offset,refund,pending;
+}
+
+class ReturnCommission {
+  const ReturnCommission(this.id,this.name,this.available);
+  final String id,name;
+  final int available;
 }
