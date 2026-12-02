@@ -38,17 +38,17 @@ class BillDetailsScreen extends ConsumerWidget {
     final receipt = ref.watch(billReceiptProvider(billId));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Bill Details'),
+        title: const Text('Sale Details'),
         actions: [
           if (receipt.asData != null)
             IconButton(
-              tooltip: 'Bill correction',
+              tooltip: 'Sale correction',
               icon: const Icon(LucideIcons.pencil),
               onPressed: () async {
                 final bill = receipt.asData!.value;
                 final input = await showAppBottomSheet<BillCorrection>(
                   context,
-                  title: 'Bill Correction',
+                  title: 'Sale Correction',
                   builder: (_) => BillCorrectionForm(bill: bill),
                 );
                 if (input == null || !context.mounted) {
@@ -57,7 +57,7 @@ class BillDetailsScreen extends ConsumerWidget {
                 try {
                   await runAppProgress<bool>(
                     context,
-                    message: 'Bill update ho raha hai...',
+                    message: 'Sale update ho rahi hai...',
                     action: () async {
                       await ref
                           .read(billingRepositoryProvider)
@@ -76,7 +76,7 @@ class BillDetailsScreen extends ConsumerWidget {
                           ? error.message.toString()
                           : error is FormatException
                           ? error.message
-                          : 'Bill update nahi hua.',
+                          : 'Sale update nahi hui.',
                       isError: true,
                     );
                   }
@@ -89,7 +89,7 @@ class BillDetailsScreen extends ConsumerWidget {
         child: receipt.when(
           loading: () => const AppLoading(),
           error: (_, _) => AppErrorState(
-            message: 'Bill load nahi hua.',
+            message: 'Sale load nahi hui.',
             onRetry: () => ref.invalidate(billReceiptProvider(billId)),
           ),
           data: (bill) => _ReceiptContent(bill: bill),
@@ -233,7 +233,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     final s = bill.summary;
     final text = StringBuffer()
       ..writeln(bill.shop)
-      ..writeln('Bill: ${s.number}')
+      ..writeln('Receipt: ${s.number}')
       ..writeln(billDateTime(s));
     if (s.customer.isNotEmpty) {
       text.writeln('Customer: ${s.customer}');
@@ -252,11 +252,11 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     try {
       await Clipboard.setData(ClipboardData(text: text.toString()));
       if (context.mounted) {
-        showAppMessage(context, 'Bill copy ho gaya.');
+        showAppMessage(context, 'Receipt copy ho gaya.');
       }
     } catch (_) {
       if (context.mounted) {
-        showAppMessage(context, 'Bill copy nahi hua.', isError: true);
+        showAppMessage(context, 'Receipt copy nahi hua.', isError: true);
       }
     }
   }
@@ -369,12 +369,12 @@ class _ReceiptContentState extends State<_ReceiptContent> {
               payment.amount,
             ),
           const Divider(),
-          _amount(context, 'Is bill ki payment', s.paid),
+          _amount(context, 'Is sale ki payment', s.paid),
           const SizedBox(height: AppSpacing.sm),
           if (s.due > 0)
-            _highlight(context, 'Is bill ka baqi', s.due, warning: false)
+            _highlight(context, 'Is sale ka baqi', s.due, warning: false)
           else
-            _highlight(context, 'Is bill ka baqi', 0, warning: false),
+            _highlight(context, 'Is sale ka baqi', 0, warning: false),
         ]),
         if (bill.customerCurrentDue != null) ...[
           const SizedBox(height: AppSpacing.md),
@@ -393,7 +393,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             ),
             const SizedBox(height: AppSpacing.md),
             if (s.previousDue != null)
-              _amount(context, 'Bill se pehle udhaar', s.previousDue!),
+              _amount(context, 'Sale se pehle udhaar', s.previousDue!),
             if (s.oldRecovery > 0)
               _amount(context, 'Purana udhaar wasooli', s.oldRecovery),
             if (s.advanceApplied > 0)
@@ -408,7 +408,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Customer ke tamam bills ka current hisaab',
+              'Customer ke tamam sales ka current hisaab',
               style: theme.textTheme.bodySmall,
             ),
           ]),
@@ -446,7 +446,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           children: [
             Expanded(
               child: AppButton(
-                label: 'Print Bill',
+                label: 'Print Receipt',
                 icon: LucideIcons.printer,
                 onPressed: _busy ? null : () => _export('print'),
               ),
@@ -474,7 +474,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
         const SizedBox(height: AppSpacing.sm),
         AppButton(
           style: AppButtonStyle.text,
-          label: 'Bill Copy Karein',
+          label: 'Receipt Copy Karein',
           icon: LucideIcons.copy,
           fullWidth: true,
           onPressed: () => _copy(context),

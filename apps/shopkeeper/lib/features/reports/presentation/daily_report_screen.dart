@@ -274,7 +274,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
-                pw.Text('Total bills'),
+                pw.Text('Sales ki tadaad'),
                 pw.Text('${report.billCount}'),
               ],
             ),
@@ -438,7 +438,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
             pw.TableHelper.fromTextArray(
               headers: [
                 'Painter',
-                'Bills',
+                'Sales',
                 'Commission',
                 'Paid',
                 'Recovery',
@@ -535,7 +535,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
       AppAmountRow(label: label, amount: amount, color: color, strong: strong);
 
   String _cashLabel(String type) => switch (type) {
-    'bill_sale' || 'bill_payment' => 'Bill ki payment',
+    'bill_sale' || 'bill_payment' => 'Sale ki payment',
     'customer_recovery' || 'recovery' => 'Customer se udhaar wasool',
     'customer_advance' => 'Customer ka advance',
     'painter_payment' => 'Painter ko commission payment',
@@ -565,7 +565,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           Text('Cash, bank, wallet aur worker cash shamil hain.', style: theme.textTheme.bodySmall),
           const Divider(height: 24),
           _row('Kul sale', report.sales, strong: true),
-          Text('${report.billCount} bills', style: theme.textTheme.bodySmall),
+          Text('${report.billCount} sales', style: theme.textTheme.bodySmall),
           const Divider(height: 24),
           _row('Pehle se mojood raqam', report.businessOpening),
           _row('Raqam aayi', report.cashIn, color: colors.primary, strong: true),
@@ -799,12 +799,12 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     const SizedBox(height: AppSpacing.md),
                     _section(
                       context,
-                      title: 'Sales aur Bills',
+                      title: 'Sales Report',
                       icon: LucideIcons.receiptText,
                       rows: [
                         Row(
                           children: [
-                            const Expanded(child: Text('Total bills')),
+                            const Expanded(child: Text('Sales ki tadaad')),
                             Text(
                               '${report.billCount}',
                               style: theme.textTheme.titleMedium,
@@ -812,7 +812,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                           ],
                         ),
                         _row('Kul sale', report.sales, strong: true),
-                        _row('Bills se wasool raqam', report.billReceived),
+                        _row('Sales se wasool raqam', report.billReceived),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),

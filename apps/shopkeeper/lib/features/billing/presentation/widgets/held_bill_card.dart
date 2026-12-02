@@ -28,7 +28,7 @@ class HeldBillCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final title = bill.firstItem.isEmpty ? 'Hold Bill' : bill.firstItem;
+    final title = bill.firstItem.isEmpty ? 'Ruki Hui Sale' : bill.firstItem;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),

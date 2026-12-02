@@ -99,7 +99,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
         bill = await showAppBottomSheet<BillSummary>(
           context,
           heightFactor: .90,
-          title: 'Original Bill Select Karein',
+          title: 'Original Sale Select Karein',
           builder: (_) =>
               _ReturnBillPicker(search: (v) => billing.recent(search: v)),
         );
@@ -300,19 +300,19 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppButton(
-            label: 'Bill se Maal Wapsi',
+            label: 'Sale se Maal Wapsi',
             icon: LucideIcons.undo2,
             onPressed: _busy ? null : () => _create(false),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppButton(
-            label: 'Bina Bill Wapsi',
+            label: 'Bina Sale Wapsi',
             style: AppButtonStyle.secondary,
             onPressed: _busy ? null : () => _create(true),
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
-            label: 'Bill no., wajah ya tareekh',
+            label: 'Sale no., wajah ya tareekh',
             controller: _search,
             prefixIcon: LucideIcons.search,
             onChanged: (_) {
@@ -370,7 +370,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                 Expanded(
                                   child: Text(
                                     r.number.isEmpty
-                                        ? 'Bina bill wapsi'
+                                        ? 'Bina sale wapsi'
                                         : r.number,
                                     style: theme.textTheme.titleMedium,
                                   ),
@@ -466,7 +466,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                       LucideIcons.receiptText,
                                       size: 18,
                                     ),
-                                    label: const Text('Original Bill'),
+                                    label: const Text('Original Sale'),
                                   ),
                                 TextButton.icon(
                                   onPressed: _busy ? null : () => _print(r),
@@ -520,7 +520,7 @@ class _ReturnBillPickerState extends State<_ReturnBillPicker> {
     mainAxisSize: MainAxisSize.min,
     children: [
       AppTextField(
-        label: 'Bill no., naam ya mobile',
+        label: 'Sale no., naam ya mobile',
         prefixIcon: LucideIcons.search,
         onChanged: (v) {
           final future = widget.search(v);
@@ -537,11 +537,11 @@ class _ReturnBillPickerState extends State<_ReturnBillPicker> {
             return const AppLoading();
           }
           if (snapshot.hasError) {
-            return const AppErrorState(message: 'Bills load nahi huay.');
+            return const AppErrorState(message: 'Sales load nahi huin.');
           }
           final rows = snapshot.data ?? [];
           if (rows.isEmpty) {
-            return const AppEmptyState(message: 'Koi bill nahi mila.');
+            return const AppEmptyState(message: 'Koi sale nahi mili.');
           }
           return Column(
             children: [
@@ -595,7 +595,7 @@ class _ReturnBillPickerState extends State<_ReturnBillPicker> {
                             ),
                             const Divider(height: 20),
                             AppAmountRow(
-                              label: 'Bill total',
+                              label: 'Sale total',
                               amount: b.total,
                               strong: true,
                             ),
@@ -747,7 +747,7 @@ class _ReturnFormState extends State<_ReturnForm> {
                     amount: widget.bill!.total,
                   ),
                   AppAmountRow(
-                    label: 'Is bill ka baqi',
+                    label: 'Is sale ka baqi',
                     amount: widget.bill!.due,
                     color: widget.bill!.due > 0 ? colors.error : colors.primary,
                   ),

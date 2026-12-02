@@ -11,7 +11,7 @@ class AppDestination {
 
 const appDestinations = <AppDestination>[
   AppDestination('/', 'Home', LucideIcons.house),
-  AppDestination('/bills', 'Bills', LucideIcons.receiptText),
+  AppDestination('/bills', 'Sales', LucideIcons.receiptText),
   AppDestination('/khata', 'Khata', LucideIcons.wallet),
   AppDestination('/products', 'Maal Aur Rate', LucideIcons.package),
   AppDestination('/returns', 'Maal Wapsi', LucideIcons.undo2),

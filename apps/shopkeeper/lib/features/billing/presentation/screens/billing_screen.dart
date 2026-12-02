@@ -120,14 +120,14 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       _lastPayment = payment;
       final bill = await runAppProgress<BillSummary>(
         context,
-        message: 'Bill save ho raha hai...',
+        message: 'Sale save ho rahi hai...',
         action: () => _controller.save(payment),
       );
       _lastPayment = null;
       if (mounted) {
         await showAppBottomSheet<void>(
           context,
-          title: 'Bill Ban Gaya',
+          title: 'Sale Save Ho Gayi',
           builder: (_) => _BillSummaryView(bill: bill, saved: true),
         );
       }
@@ -154,7 +154,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
     try {
       await runAppProgress<bool>(
         context,
-        message: 'Bill hold ho raha hai...',
+        message: 'Sale hold ho rahi hai...',
         action: () async {
           await _controller.hold();
           return true;
@@ -162,7 +162,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       );
       _lastPayment = null;
       if (mounted) {
-        showAppMessage(context, 'Bill hold ho gaya.');
+        showAppMessage(context, 'Sale hold ho gayi.');
       }
     } catch (error) {
       if (mounted) {
@@ -184,13 +184,13 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       return;
     }
     if (ref.read(billingControllerProvider).isNotEmpty) {
-      showAppMessage(context, 'Pehle current bill save ya hold karein.');
+      showAppMessage(context, 'Pehle current sale save ya hold karein.');
       return;
     }
     final repository = ref.read(billingRepositoryProvider);
     final id = await showAppBottomSheet<String>(
       context,
-      title: 'Hold Bills',
+      title: 'Ruki Hui Sales',
       builder: (_) => HeldBillsList(
         load: repository.heldBills,
         delete: repository.deleteHeld,
@@ -252,7 +252,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Purane Bills',
+                tooltip: 'Sales History',
                 icon: const Icon(LucideIcons.history),
                 onPressed: _busy ? null : _history,
               ),
@@ -264,14 +264,14 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             child: TextButton.icon(
               onPressed: _busy ? null : _held,
               icon: const Icon(LucideIcons.circlePause),
-              label: const Text('Hold Bills'),
+              label: const Text('Ruki Hui Sales'),
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: lines.isEmpty
                 ? const AppEmptyState(
-                    message: 'Bill mein maal add karein.',
+                    message: 'Sale mein maal add karein.',
                     icon: LucideIcons.receiptText,
                   )
                 : ListView.separated(
@@ -449,7 +449,7 @@ class _BillSummaryView extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 const Divider(),
-                _amount(context, 'Is bill ki payment', bill.paid),
+                _amount(context, 'Is sale ki payment', bill.paid),
                 if (bill.advanceApplied > 0)
                   _amount(context, 'Advance adjust', bill.advanceApplied),
                 if (bill.previousDue != null) ...[
@@ -462,7 +462,7 @@ class _BillSummaryView extends StatelessWidget {
                   _amount(context, 'Purana udhaar wasooli', bill.oldRecovery),
                   _amount(context, 'Total wasool', bill.totalReceived),
                 ],
-                _amount(context, 'Is bill ka baqi', bill.due, due: true),
+                _amount(context, 'Is sale ka baqi', bill.due, due: true),
                 if (bill.customerDue != null) ...[
                   const Divider(),
                   _amount(
@@ -479,7 +479,7 @@ class _BillSummaryView extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         if (saved) ...[
           AppButton(
-            label: 'Bill Details',
+            label: 'Sale Details',
             icon: LucideIcons.receiptText,
             style: AppButtonStyle.secondary,
             fullWidth: true,
@@ -488,7 +488,7 @@ class _BillSummaryView extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
         ],
         AppButton(
-          label: saved ? 'Agla Bill' : 'Band Karein',
+          label: saved ? 'Agli Sale' : 'Band Karein',
           icon: saved ? LucideIcons.plus : LucideIcons.check,
           fullWidth: true,
           onPressed: () => Navigator.pop(context),

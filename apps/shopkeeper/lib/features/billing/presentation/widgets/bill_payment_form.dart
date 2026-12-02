@@ -422,9 +422,9 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Bill ka hisaab', style: theme.textTheme.titleMedium),
+                  Text('Sale ka hisaab', style: theme.textTheme.titleMedium),
                   const SizedBox(height: AppSpacing.sm),
-                  _amountRow('Naya bill', widget.subtotal),
+                  _amountRow('Nayi sale', widget.subtotal),
                   if (!_showDiscount)
                     Align(
                       alignment: Alignment.centerLeft,
@@ -574,12 +574,12 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                 children: [
                   Text('Payment summary', style: theme.textTheme.titleMedium),
                   _amountRow('Total wasool', _received ?? 0, strong: true),
-                  _amountRow('Naye bill ki payment', _salePaid),
+                  _amountRow('Nayi sale ki payment', _salePaid),
                   if (_advance > 0) _amountRow('Advance adjustment', _advance),
                   if (_oldDue > 0)
                     _amountRow('Purana udhaar wasooli', _recovered),
                   const Divider(),
-                  _amountRow('Is bill ka baqi', _newDue, warning: _newDue > 0),
+                  _amountRow('Is sale ka baqi', _newDue, warning: _newDue > 0),
                   if (_customer != null) ...[
                     _amountRow(
                       'Purana baqi',
@@ -656,7 +656,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           ],
           const SizedBox(height: AppSpacing.lg),
           AppButton(
-            label: 'Bill Save Karein',
+            label: 'Sale Save Karein',
             icon: LucideIcons.check,
             fullWidth: true,
             onPressed: _submit,
@@ -854,7 +854,7 @@ class _CustomerPickerState extends State<_CustomerPicker> {
                                               .labelLarge,
                                         ),
                                         Text(
-                                          '${p.pendingBills} pending bills',
+                                          '${p.pendingBills} pending sales',
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodySmall,

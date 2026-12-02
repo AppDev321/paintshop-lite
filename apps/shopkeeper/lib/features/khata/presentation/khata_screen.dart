@@ -900,7 +900,7 @@ class _HistoryState extends State<_History> {
                         ),
                         const Divider(height: 24),
                         AppAmountRow(
-                          label: paid == null ? 'Raqam' : 'Bill total',
+                          label: paid == null ? 'Raqam' : 'Sale total',
                           amount: e.amount,
                           strong: true,
                         ),
@@ -931,7 +931,7 @@ class _HistoryState extends State<_History> {
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               Text(
-                                'Bill Details',
+                                'Sale Details',
                                 style: theme.textTheme.labelLarge?.copyWith(
                                   color: colors.primary,
                                 ),

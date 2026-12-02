@@ -128,14 +128,14 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Purane Bills')),
+    appBar: AppBar(title: const Text('Sales History')),
     body: SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
             AppTextField(
-              label: 'Bill no., naam ya mobile',
+              label: 'Sale no., naam ya mobile',
               controller: _search,
               prefixIcon: LucideIcons.search,
               onChanged: _changed,
@@ -159,7 +159,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
             ])),
             if (_period == 'Custom') Text('$_start - $_end'),
             Row(children: [
-              for (final item in [('all','Sab bills'),('paid','Paid'),('due','Udhaar')]) ...[
+              for (final item in [('all','Sab sales'),('paid','Paid'),('due','Udhaar')]) ...[
                 ChoiceChip(label: Text(item.$2), selected: _status == item.$1, onSelected: (_) { _status = item.$1; _reload(_query); }),
                 const SizedBox(width: AppSpacing.xs),
               ],
@@ -170,11 +170,11 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                   ? const AppLoading()
                   : _bills.isEmpty && _error
                   ? AppErrorState(
-                      message: 'Bills load nahi huay.',
+                      message: 'Sales load nahi huin.',
                       onRetry: _load,
                     )
                   : _bills.isEmpty
-                  ? const AppEmptyState(message: 'Koi bill nahi mila.')
+                  ? const AppEmptyState(message: 'Koi sale nahi mili.')
                   : ListView.separated(
                       controller: _scroll,
                       itemCount: _bills.length + (_more ? 1 : 0),
@@ -189,7 +189,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                                   child: Text(
                                     _error
                                         ? 'Dobara koshish karein'
-                                        : 'Aur bills',
+                                        : 'Aur sales',
                                   ),
                                 );
                         }
