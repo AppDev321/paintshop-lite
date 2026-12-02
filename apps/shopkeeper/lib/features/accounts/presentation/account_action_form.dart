@@ -2,9 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_widgets.dart';
-import '../data/accounts_service.dart';
-
-enum AccountAction { adjust, ownerFunds }
+import '../controllers/accounts_controller.dart';
+import '../../../core/utils/money.dart';
 
 class AccountActionForm extends StatefulWidget {
   const AccountActionForm({
@@ -98,7 +97,7 @@ class _AccountActionFormState extends State<AccountActionForm> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (value) {
               try {
-                if (AccountsService.parseMoney(value ?? '') > 0) {
+                if (Money.parse(value ?? '') > 0) {
                   return null;
                 }
               } on FormatException {

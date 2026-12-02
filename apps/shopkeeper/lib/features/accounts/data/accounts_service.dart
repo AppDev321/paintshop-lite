@@ -6,6 +6,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../core/finance/ledger_repository.dart';
+import '../models/account.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../subscription/data/license_write_guard.dart';
@@ -19,26 +21,14 @@ final accountsServiceProvider = Provider<AccountsService>((ref) {
 });
 
 class AccountsService {
-  AccountsService(this.db, this.setup, this.guard);
+  AccountsService(this.db, this.setup, this.guard)
+    : _ledger = LedgerRepository(db);
+
+  final LedgerRepository _ledger;
   final AppDatabase db;
   final ShopSetupService setup;
   final LicenseWriteGuard guard;
   static const uuid = Uuid();
-
-  static int parseMoney(String input) {
-    final value = input.trim();
-    if (!RegExp(r'^\d{1,9}(\.\d{1,2})?$').hasMatch(value)) {
-      throw const FormatException('Sahi raqam likhein.');
-    }
-    final parts = value.split('.');
-    return int.parse(parts.first) * 100 +
-        (parts.length == 2 ? int.parse(parts.last.padRight(2, '0')) : 0);
-  }
-
-  static String money(int value) {
-    final amount = value.abs();
-    return '${value < 0 ? '-' : ''}${amount ~/ 100}.${(amount % 100).toString().padLeft(2, '0')}';
-  }
 
   Future<List<QueryRow>> _query(String sql, List<String> args) => db
       .customSelect(
@@ -62,10 +52,10 @@ class AccountsService {
     return rows.single;
   }
 
-  Future<List<QueryRow>> list() async {
+  Future<List<Account>> list() async {
     final d = await setup.details();
     await _actor(d);
-    return _query(
+    final rows = await _query(
       '''SELECT a.id,a.name,a.account_category,a.worker_id,a.is_active,
       COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS balance
       FROM accounts a LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
@@ -73,18 +63,31 @@ class AccountsService {
       GROUP BY a.id ORDER BY a.is_active DESC,a.name COLLATE NOCASE''',
       [d.shopId],
     );
+    return rows.map((row) => Account(
+      id: row.read<String>('id'),
+      name: row.read<String>('name'),
+      category: row.read<String>('account_category'),
+      active: row.read<int>('is_active') == 1,
+      balance: row.read<int>('balance'),
+    )).toList();
   }
 
-  Future<List<QueryRow>> history(String id) async {
+  Future<List<AccountTransaction>> history(String id) async {
     final d = await setup.details();
     await _actor(d);
-    return _query(
+    final rows = await _query(
       '''SELECT t.id,t.description,t.business_date,t.created_at,
       l.debit_amount,l.credit_amount FROM ledger_entries l
       JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
       WHERE l.shop_id=? AND l.account_id=? ORDER BY t.created_at DESC,l.id DESC LIMIT 100''',
       [d.shopId, id],
     );
+    return rows.map((row) => AccountTransaction(
+      id: row.read<String>('id'),
+      description: row.read<String>('description'),
+      businessDate: row.read<String>('business_date'),
+      amount: row.read<int>('debit_amount') - row.read<int>('credit_amount'),
+    )).toList();
   }
 
   Future<void> _mutate(
@@ -245,9 +248,9 @@ class AccountsService {
     };
     if (opening > 0) {
       final equity = await _system(d, 'opening_equity', now);
-      payload['ledger'] = await _post(
+      payload['ledger'] = await _ledger.post(
         d,
-        actor,
+        actor.read<String>('id'),
         now,
         op,
         id,
@@ -260,74 +263,6 @@ class AccountsService {
     }
     await _record(d, actor, now, op, 'create_account', id, payload);
   });
-
-  String _day(String now) =>
-      DateTime.parse(now)
-          .add(const Duration(hours: 5))
-          .toIso8601String()
-          .substring(0, 10);
-
-  Future<Map<String, Object?>> _post(
-    ActivationDetails d,
-    QueryRow actor,
-    String now,
-    String op,
-    String source,
-    String type,
-    String description,
-    String debit,
-    String credit,
-    int amount,
-  ) async {
-    if (amount <= 0 || debit == credit) {
-      throw StateError('Ghalat raqam ya account.');
-    }
-    final id = uuid.v4();
-    await db.customStatement(
-      '''INSERT INTO financial_transactions
-      (id,shop_id,worker_id,device_id,business_date,transaction_type,source_type,source_id,
-      operation_id,description,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
-      [
-        id,
-        d.shopId,
-        actor.read<String>('id'),
-        d.deviceId,
-        _day(now),
-        type,
-        type,
-        source,
-        op,
-        description,
-        now,
-        now,
-      ],
-    );
-    final entries = <Map<String, Object?>>[];
-    for (final isDebit in [true, false]) {
-      final entry = uuid.v4();
-      final account = isDebit ? debit : credit;
-      final dr = isDebit ? amount : 0;
-      final cr = isDebit ? 0 : amount;
-      await db.customStatement(
-        '''INSERT INTO ledger_entries
-        (id,shop_id,transaction_id,account_id,debit_amount,credit_amount,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?)''',
-        [entry, d.shopId, id, account, dr, cr, now, now],
-      );
-      entries.add({
-        'id': entry,
-        'account_id': account,
-        'debit_amount': dr,
-        'credit_amount': cr,
-      });
-    }
-    return {
-      'id': id,
-      'entries': entries,
-      'business_date': _day(now),
-      'transaction_type': type,
-    };
-  }
 
   Future<QueryRow> _account(ActivationDetails d, String id) async {
     final rows = await _query(
@@ -372,7 +307,7 @@ class AccountsService {
         d.shopId,
         actor.read<String>('id'),
         d.deviceId,
-        _day(now),
+        businessDate(now),
         from,
         to,
         amount,
@@ -381,9 +316,9 @@ class AccountsService {
         now,
       ],
     );
-    final ledger = await _post(
+    final ledger = await _ledger.post(
       d,
-      actor,
+      actor.read<String>('id'),
       now,
       op,
       id,
@@ -502,7 +437,7 @@ class AccountsService {
         details.shopId,
         actor.read<String>('id'),
         details.deviceId,
-        _day(now),
+        businessDate(now),
         accountId,
         amount,
         note,
@@ -510,9 +445,9 @@ class AccountsService {
         now,
       ],
     );
-    final ledger = await _post(
+    final ledger = await _ledger.post(
       details,
-      actor,
+      actor.read<String>('id'),
       now,
       operation,
       id,
@@ -584,7 +519,7 @@ class AccountsService {
         details.shopId,
         actor.read<String>('id'),
         details.deviceId,
-        _day(now),
+        businessDate(now),
         accountId,
         type,
         amount,
@@ -593,9 +528,9 @@ class AccountsService {
         now,
       ],
     );
-    final ledger = await _post(
+    final ledger = await _ledger.post(
       details,
-      actor,
+      actor.read<String>('id'),
       now,
       operation,
       id,
