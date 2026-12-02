@@ -308,7 +308,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           ...report.corrections.map((c) => pw.Text('${c.date} · ${c.action} · ${c.entity} · ${c.worker}')),
         ],
         if (report.sync.incomplete)
-          pw.Text('SYNC WARNING: ${report.sync.pending} pending, ${report.sync.failed} failed, ${report.sync.conflicts} conflicts.', style: const pw.TextStyle(fontSize: 9)),
+          pw.Text('SYNC WARNING: ${report.sync.pending} pending, ${report.sync.failed} failed, ${report.sync.conflicts} conflicts. ${report.sync.stale ? 'Last successful sync is older than 24 hours.' : ''}', style: const pw.TextStyle(fontSize: 9)),
         pw.SizedBox(height: 14),
         pw.Text('Sales, recoveries, advances and actual receipts are separate figures. Transfers are not income or expenses.',
           style: const pw.TextStyle(fontSize: 9)),
@@ -441,6 +441,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('Report mukammal nahi ho sakti', style: theme.textTheme.titleSmall),
                           Text('${report.sync.pending} pending · ${report.sync.failed} failed · ${report.sync.conflicts} conflicts'),
+                          if (report.sync.stale) const Text('Last successful sync 24 ghantay se purani hai.'),
                           const Text('Doosre devices ka unsynced data is report mein shamil nahi ho sakta.'),
                         ]),
                       ),
