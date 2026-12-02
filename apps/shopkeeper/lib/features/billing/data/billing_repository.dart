@@ -110,7 +110,6 @@ class BillingRepository {
     );
   }
 
-
   Future<List<BillPainter>> painters(String search) async {
     final d = await _setup.details();
     await _actor(d);
@@ -119,17 +118,28 @@ class BillingRepository {
       '''SELECT id,name,phone FROM painters WHERE shop_id=? AND is_active=1
          AND (instr(lower(name),?)>0 OR instr(coalesce(phone,''),?)>0 OR ?='')
          ORDER BY name COLLATE NOCASE,id LIMIT 50''',
-      [d.shopId,term,term,term],
+      [d.shopId, term, term, term],
     );
-    return rows.map((r)=>BillPainter(r.read<String>('id'),
-      r.read<String>('name'),r.readNullable<String>('phone')??'')).toList();
+    return rows
+        .map(
+          (r) => BillPainter(
+            r.read<String>('id'),
+            r.read<String>('name'),
+            r.readNullable<String>('phone') ?? '',
+          ),
+        )
+        .toList();
   }
 
-  Future<String> _resolvePainter(ActivationDetails d, PainterCommissionInput input, String now) async {
+  Future<String> _resolvePainter(
+    ActivationDetails d,
+    PainterCommissionInput input,
+    String now,
+  ) async {
     if (input.painterId != null) {
       final rows = await _query(
         'SELECT id FROM painters WHERE shop_id=? AND id=? AND is_active=1',
-        [d.shopId,input.painterId!],
+        [d.shopId, input.painterId!],
       );
       if (rows.length != 1) {
         throw StateError('Painter dobara select karein.');
@@ -138,26 +148,31 @@ class BillingRepository {
     }
     final name = input.name.trim();
     var phone = input.phone.trim().replaceAll(RegExp(r'[\s-]'), '');
-    if(phone.startsWith('+92')) {phone='0'+phone.substring(3);}
-    if(name.isEmpty || (phone.isNotEmpty && !RegExp(r'^03\d{9}$').hasMatch(phone))) {
+    if (phone.startsWith('+92')) {
+      phone = '0' + phone.substring(3);
+    }
+    if (name.isEmpty ||
+        (phone.isNotEmpty && !RegExp(r'^03\d{9}$').hasMatch(phone))) {
       throw const FormatException('Painter ka naam aur mobile sahi likhein.');
     }
     final rows = await _query(
       '''SELECT id,name,is_active FROM painters WHERE shop_id=? AND
          ((?<>'' AND phone=?) OR (?='' AND lower(trim(name))=lower(?) AND coalesce(phone,'')=''))''',
-      [d.shopId,phone,phone,phone,name],
+      [d.shopId, phone, phone, phone, name],
     );
-    if(rows.isNotEmpty){
-      if(rows.length!=1 || rows.single.read<int>('is_active')!=1 ||
-          rows.single.read<String>('name').trim().toLowerCase()!=name.toLowerCase()){
+    if (rows.isNotEmpty) {
+      if (rows.length != 1 ||
+          rows.single.read<int>('is_active') != 1 ||
+          rows.single.read<String>('name').trim().toLowerCase() !=
+              name.toLowerCase()) {
         throw StateError('Painter ka existing record check karein.');
       }
       return rows.single.read<String>('id');
     }
-    final id=_uuid.v4();
+    final id = _uuid.v4();
     await _db.customStatement(
       'INSERT INTO painters (id,shop_id,name,phone,created_at,updated_at) VALUES (?,?,?,?,?,?)',
-      [id,d.shopId,name,phone.isEmpty?null:phone,now,now],
+      [id, d.shopId, name, phone.isEmpty ? null : phone, now, now],
     );
     return id;
   }
@@ -297,7 +312,8 @@ class BillingRepository {
     }
     final total = subtotal - input.discount;
     final payments = input.payments;
-    if (input.commissions.length > 20 || input.commissions.any((c) => c.amount < 0 || c.amount > 99999999999)) {
+    if (input.commissions.length > 20 ||
+        input.commissions.any((c) => c.amount < 0 || c.amount > 99999999999)) {
       throw const FormatException('Painter commission sahi likhein.');
     }
     if (subtotal > 99999999999 ||
@@ -554,10 +570,10 @@ class BillingRepository {
           'status': 'confirmed',
         });
       }
-      final commissionRecords = <Map<String,Object?>>[];
+      final commissionRecords = <Map<String, Object?>>[];
       final painterIds = <String>{};
       for (final commission in input.commissions) {
-        final painter = await _resolvePainter(d,commission,now);
+        final painter = await _resolvePainter(d, commission, now);
         if (!painterIds.add(painter)) {
           throw StateError('Ek painter dobara add nahi ho sakta.');
         }
@@ -566,25 +582,57 @@ class BillingRepository {
         await _db.customStatement(
           '''INSERT INTO bill_painters (id,shop_id,bill_id,painter_id,created_at,updated_at)
              VALUES (?,?,?,?,?,?)''',
-          [link,d.shopId,id,painter,now,now],
+          [link, d.shopId, id, painter, now, now],
         );
         await _db.customStatement(
           '''INSERT INTO painter_commissions
              (id,shop_id,worker_id,device_id,business_date,bill_painter_id,purchase_id,amount,created_at,updated_at)
              VALUES (?,?,?,?,?,?,?,?,?,?)''',
-          [commissionId,d.shopId,actor,d.deviceId,date,link,purchase,commission.amount,now,now],
+          [
+            commissionId,
+            d.shopId,
+            actor,
+            d.deviceId,
+            date,
+            link,
+            purchase,
+            commission.amount,
+            now,
+            now,
+          ],
         );
-        if(commission.amount>0){
-          final expense=await _system(d,'painter_commission','expense',now);
-          final payable=await _system(d,'painter_payable','liability',now);
-          postings.add(await _ledger.post(d,actor,now,op,id,'painter_commission',
-            'Bill $number commission',expense,payable,commission.amount,
-            creditPainterId:painter));
+        if (commission.amount > 0) {
+          final expense = await _system(
+            d,
+            'painter_commission',
+            'expense',
+            now,
+          );
+          final payable = await _system(d, 'painter_payable', 'liability', now);
+          postings.add(
+            await _ledger.post(
+              d,
+              actor,
+              now,
+              op,
+              id,
+              'painter_commission',
+              'Bill $number commission',
+              expense,
+              payable,
+              commission.amount,
+              creditPainterId: painter,
+            ),
+          );
         }
         commissionRecords.add({
-          'id':commissionId,'bill_painter_id':link,'painter_id':painter,
-          'name':commission.name,'phone':commission.phone,'amount':commission.amount,
-          'purchase_id':purchase,
+          'id': commissionId,
+          'bill_painter_id': link,
+          'painter_id': painter,
+          'name': commission.name,
+          'phone': commission.phone,
+          'amount': commission.amount,
+          'purchase_id': purchase,
         });
       }
       await _db.customStatement(
@@ -700,7 +748,7 @@ class BillingRepository {
            JOIN painters p ON p.shop_id=bp.shop_id AND p.id=bp.painter_id
            WHERE bp.shop_id=? AND bp.bill_id=? AND c.status='confirmed'
            ORDER BY c.created_at,c.id''',
-        [d.shopId,id],
+        [d.shopId, id],
       );
       final paid = payments
           .where((p) => p.read<String>('status') == 'confirmed')
@@ -743,7 +791,14 @@ class BillingRepository {
               ),
             )
             .toList(),
-        commissions: commissions.map((c)=>ReceiptCommission(c.read<String>('name'),c.read<int>('amount'))).toList(),
+        commissions: commissions
+            .map(
+              (c) => ReceiptCommission(
+                c.read<String>('name'),
+                c.read<int>('amount'),
+              ),
+            )
+            .toList(),
         payments: payments
             .map(
               (p) => ReceiptPayment(

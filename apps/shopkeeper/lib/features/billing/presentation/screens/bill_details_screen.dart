@@ -236,20 +236,32 @@ class _ReceiptContent extends StatelessWidget {
           else
             _amount(context, 'Baqi udhaar', 0),
         ]),
-        if(bill.commissions.isNotEmpty)...[
-          const SizedBox(height:AppSpacing.md),
+        if (bill.commissions.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
           _card([
-            Row(children:[
-              Icon(LucideIcons.userRound,color:theme.colorScheme.primary),
-              const SizedBox(width:AppSpacing.sm),
-              Expanded(child:Text('Painter Commission',style:theme.textTheme.titleMedium)),
-            ]),
-            const SizedBox(height:AppSpacing.sm),
-            for(final commission in bill.commissions)
-              _amount(context,commission.name,commission.amount),
+            Row(
+              children: [
+                Icon(LucideIcons.userRound, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Painter Commission',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            for (final commission in bill.commissions)
+              _amount(context, commission.name, commission.amount),
             const Divider(),
-            _amount(context,'Kul commission',bill.commissions.fold<int>(0,(sum,c)=>sum+c.amount),strong:true),
-            Text('Sirf shop record ke liye',style:theme.textTheme.bodySmall),
+            _amount(
+              context,
+              'Kul commission',
+              bill.commissions.fold<int>(0, (sum, c) => sum + c.amount),
+              strong: true,
+            ),
+            Text('Sirf shop record ke liye', style: theme.textTheme.bodySmall),
           ]),
         ],
         const SizedBox(height: AppSpacing.lg),

@@ -45,7 +45,11 @@ class BillAccount {
 }
 
 class BillPaymentOptions {
-  const BillPaymentOptions(this.accounts, this.missingOpenings, {this.painters = const []});
+  const BillPaymentOptions(
+    this.accounts,
+    this.missingOpenings, {
+    this.painters = const [],
+  });
 
   final List<BillAccount> accounts;
   final List<BillAccount> missingOpenings;

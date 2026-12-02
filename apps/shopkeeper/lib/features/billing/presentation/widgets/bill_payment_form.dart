@@ -48,15 +48,26 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       _PaymentField(p.accountId, Money.format(p.amount)),
   ];
   bool _editedAmount = false;
-  late final _commissions = <PainterCommissionInput>[...?widget.initial?.commissions];
+  late final _commissions = <PainterCommissionInput>[
+    ...?widget.initial?.commissions,
+  ];
 
   Future<void> _addCommission() async {
-    final result = await showAppBottomSheet<PainterCommissionInput>(context,
-      title: 'Painter Commission', builder: (_) => PainterCommissionForm(
-        search: widget.searchPainters, total: _total > 0 ? _total : 0,
-        excludedIds: _commissions.map((p)=>p.painterId).whereType<String>().toSet(),
-      ));
-    if(result!=null && mounted){setState(()=>_commissions.add(result));}
+    final result = await showAppBottomSheet<PainterCommissionInput>(
+      context,
+      title: 'Painter Commission',
+      builder: (_) => PainterCommissionForm(
+        search: widget.searchPainters,
+        total: _total > 0 ? _total : 0,
+        excludedIds: _commissions
+            .map((p) => p.painterId)
+            .whereType<String>()
+            .toSet(),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => _commissions.add(result));
+    }
   }
 
   late bool _showCustomer = _name.text.isNotEmpty || _phone.text.isNotEmpty;
@@ -390,22 +401,32 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               },
             ),
           ],
-          for(final commission in _commissions)...[
-            const SizedBox(height:AppSpacing.sm),
-            Card(child:ListTile(
-              leading:const Icon(LucideIcons.userRound),
-              title:Text(commission.name),
-              subtitle:Text('Commission: Rs. ${Money.format(commission.amount)}'),
-              trailing:IconButton(icon:const Icon(LucideIcons.trash2),
-                onPressed:()=>setState(()=>_commissions.remove(commission))),
-            )),
+          for (final commission in _commissions) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Card(
+              child: ListTile(
+                leading: const Icon(LucideIcons.userRound),
+                title: Text(commission.name),
+                subtitle: Text(
+                  'Commission: Rs. ${Money.format(commission.amount)}',
+                ),
+                trailing: IconButton(
+                  icon: const Icon(LucideIcons.trash2),
+                  onPressed: () =>
+                      setState(() => _commissions.remove(commission)),
+                ),
+              ),
+            ),
           ],
-          if(_commissions.length<20)
-            Align(alignment:Alignment.centerLeft,child:TextButton.icon(
-              onPressed:_addCommission,
-              icon:const Icon(LucideIcons.plus),
-              label:const Text('Painter Commission'),
-            )),
+          if (_commissions.length < 20)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _addCommission,
+                icon: const Icon(LucideIcons.plus),
+                label: const Text('Painter Commission'),
+              ),
+            ),
           const SizedBox(height: AppSpacing.lg),
           AppButton(
             label: 'Bill Save Karein',
