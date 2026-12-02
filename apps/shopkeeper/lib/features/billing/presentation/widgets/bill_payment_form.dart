@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/bill.dart';
+import '../../../khata/models/khata.dart';
 import 'painter_commission_form.dart';
 
 class BillPaymentForm extends StatefulWidget {
@@ -14,12 +15,14 @@ class BillPaymentForm extends StatefulWidget {
     required this.accounts,
     this.initial,
     required this.searchPainters,
+    required this.searchCustomers,
   });
 
   final int subtotal;
   final List<BillAccount> accounts;
   final BillPaymentInput? initial;
   final Future<List<BillPainter>> Function(String) searchPainters;
+  final Future<List<KhataPerson>> Function(String) searchCustomers;
 
   @override
   State<BillPaymentForm> createState() => _BillPaymentFormState();
@@ -48,6 +51,15 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       _PaymentField(p.accountId, Money.format(p.amount)),
   ];
   bool _editedAmount = false;
+  late KhataPerson? _customer = widget.initial?.customerId == null ? null : KhataPerson(widget.initial!.customerId!,widget.initial!.customerName,widget.initial!.customerPhone,widget.initial!.previousDue,widget.initial!.advanceUsed);
+  late bool _useAdvance = (widget.initial?.advanceUsed ?? 0) > 0;
+  int get _advance => !_useAdvance || _customer == null || _total <= 0 ? 0 : (_customer!.advance < _total ? _customer!.advance : _total);
+  int get _maximum => _total - _advance + (_customer?.balance ?? 0);
+  Future<void> _selectCustomer() async {
+    final customer = await showAppBottomSheet<KhataPerson>(context,title:'Customer Select Karein',builder:(_)=>_CustomerPicker(search:widget.searchCustomers));
+    if(customer==null||!mounted){return;}
+    setState((){_customer=customer;_name.text=customer.name;_phone.text=customer.phone;_showCustomer=true;_useAdvance=false;_validationError=null;});
+  }
   String? _validationError;
   late final _commissions = <PainterCommissionInput>[
     ...?widget.initial?.commissions,
@@ -160,7 +172,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           .map((a) => AppSelectionOption(a.id, a.name))
           .toList();
 
-  int get _due => _total - (_received ?? 0);
+  int get _due => _total - _advance - (_received ?? 0);
   bool get _needsCustomer => _due > 0;
 
   @override
@@ -184,10 +196,10 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
 
   void _submit() {
     final valid = _form.currentState!.validate();
-    if (!valid || _received == null || _received! > _total || _total <= 0) {
+    if (!valid || _received == null || _received! > _maximum || _total <= 0) {
       setState(
-        () => _validationError = _received != null && _received! > _total
-            ? 'Bill Rs. ${Money.format(_total)} ka hai. Rs. ${Money.format(_received! - _total)} extra hain. Purana udhaar filhal is bill mein wasool nahi ho sakta.'
+        () => _validationError = _received != null && _received! > _maximum
+            ? 'Bill Rs. ${Money.format(_total)} ka hai. Rs. ${Money.format(_received! - _total)} extra hain. Customer ka available udhaar check karein.'
             : 'Payment, discount aur customer ki maloomat check karein.',
       );
       return;
@@ -199,6 +211,9 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
     Navigator.pop(
       context,
       BillPaymentInput(
+        customerId: _customer?.id,
+        previousDue: _customer?.balance ?? 0,
+        advanceUsed: _advance,
         accountId: _account,
         paid: _received!,
         extraPayments: [
@@ -255,7 +270,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             validator: (v) {
               final amount = _money(v ?? '');
               return amount == null ||
-                      amount > _total ||
+                      amount > _maximum ||
                       (v ?? '').trim().isEmpty
                   ? 'Sahi wasool raqam likhein.'
                   : null;
@@ -306,7 +321,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                       onChanged: (_) => setState(() => _validationError = null),
                       validator: (value) {
                         final amount = _money(value ?? '');
-                        return amount == null || amount <= 0 || amount > _total
+                        return amount == null || amount <= 0 || amount > _maximum
                             ? 'Sahi raqam likhein.'
                             : null;
                       },
@@ -388,7 +403,13 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                 label: const Text('Customer (optional)'),
               ),
             ),
-          if (_needsCustomer || _showCustomer) ...[
+          if (_needsCustomer || _showCustomer || _customer != null || (_received ?? 0) > _total) ...[
+            TextButton.icon(onPressed:_selectCustomer,icon:const Icon(LucideIcons.search),label:const Text('Existing customer select karein')),
+            if(_customer != null) ...[
+              Card(child:ListTile(title:Text('Purana udhaar: Rs. ${Money.format(_customer!.balance)}'),subtitle:Text('Advance: Rs. ${Money.format(_customer!.advance)}'),trailing:IconButton(icon:const Icon(LucideIcons.x),onPressed:()=>setState((){_customer=null;_useAdvance=false;})))),
+              if(_customer!.advance>0) SwitchListTile(title:const Text('Advance adjust karein'),value:_useAdvance,onChanged:(v)=>setState((){_useAdvance=v;if(!_editedAmount&&_extra.isEmpty){_paid.text=Money.format(_total-_advance);}})),
+              if((_received??0)>_total-_advance) Text('Purana udhaar wasooli: Rs. ${Money.format((_received??0)-_total+_advance)}'),
+            ],
             const SizedBox(height: AppSpacing.md),
             Text(
               _needsCustomer ? 'Udhaar ke liye customer' : 'Customer',
@@ -398,6 +419,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             AppTextField(
               label: 'Naam',
               controller: _name,
+              onChanged: (_) => setState((){_customer=null;_useAdvance=false;}),
               validator: (v) =>
                   (_needsCustomer || _phone.text.trim().isNotEmpty) &&
                       (v ?? '').trim().isEmpty
@@ -408,6 +430,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
             AppTextField(
               label: 'Mobile',
               controller: _phone,
+              onChanged: (_) => setState((){_customer=null;_useAdvance=false;}),
               keyboardType: TextInputType.phone,
               validator: (v) {
                 final phone = (v ?? '').trim().replaceAll(RegExp(r'[\s-]'), '');
@@ -447,7 +470,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               ),
             ),
           if (_validationError != null ||
-              (_received != null && _received! > _total)) ...[
+              (_received != null && _received! > _maximum)) ...[
             const SizedBox(height: AppSpacing.md),
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -466,8 +489,8 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      _received != null && _received! > _total
-                          ? 'Rs. ${Money.format(_received! - _total)} extra received. Wasool raqam bill total se zyada hai.'
+                      _received != null && _received! > _maximum
+                          ? 'Rs. ${Money.format(_received! - _total)} extra received. Wasool raqam kul hisaab se zyada hai.'
                           : _validationError!,
                       style: TextStyle(color: colors.onErrorContainer),
                     ),
@@ -556,4 +579,30 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
       ],
     ),
   );
+}
+
+class _CustomerPicker extends StatefulWidget {
+  const _CustomerPicker({required this.search});
+  final Future<List<KhataPerson>> Function(String) search;
+  @override
+  State<_CustomerPicker> createState()=>_CustomerPickerState();
+}
+class _CustomerPickerState extends State<_CustomerPicker>{
+  late Future<List<KhataPerson>> _future=widget.search('');
+  @override
+  Widget build(BuildContext context)=>Column(mainAxisSize:MainAxisSize.min,children:[
+    AppTextField(label:'Naam ya mobile',prefixIcon:LucideIcons.search,onChanged:(v){
+      final result=widget.search(v);
+      setState((){_future=result;});
+    }),
+    FutureBuilder<List<KhataPerson>>(future:_future,builder:(context,snapshot){
+      if(snapshot.connectionState!=ConnectionState.done){return const AppLoading();}
+      if(snapshot.hasError){return const AppErrorState(message:'Customer load nahi hua.');}
+      final rows=snapshot.data??[];
+      if(rows.isEmpty){return const AppEmptyState(message:'Customer nahi mila.');}
+      return Column(children:[for(final p in rows) Card(child:ListTile(
+        leading:const Icon(LucideIcons.userRound),title:Text(p.name),subtitle:Text(p.phone),
+        trailing:Text('Rs. ${Money.format(p.balance)}'),onTap:()=>Navigator.pop(context,p)))]);
+    }),
+  ]);
 }

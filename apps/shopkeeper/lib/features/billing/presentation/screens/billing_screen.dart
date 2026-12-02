@@ -9,6 +9,7 @@ import '../../../products/models/product_item.dart';
 import '../../../products/data/products_repository.dart';
 import '../../controllers/billing_controller.dart';
 import '../../data/billing_repository.dart';
+import '../../../khata/data/khata_repository.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_line_form.dart';
 import 'bill_details_screen.dart';
@@ -109,6 +110,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           accounts: options.accounts,
           initial: _lastPayment,
           searchPainters: _controller.painters,
+          searchCustomers: (query) => ref.read(khataRepositoryProvider).people(false,query),
         ),
       );
       if (payment == null || !mounted) {

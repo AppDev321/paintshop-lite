@@ -61,6 +61,9 @@ class BillPaymentInput {
     required this.accountId,
     required this.paid,
     this.extraPayments = const [],
+    this.customerId,
+    this.previousDue = 0,
+    this.advanceUsed = 0,
     this.commissions = const [],
     required this.discount,
     required this.customerName,
@@ -68,6 +71,9 @@ class BillPaymentInput {
   });
 
   final String? accountId;
+  final String? customerId;
+  final int previousDue;
+  final int advanceUsed;
   final int paid;
   final List<BillPaymentPart> extraPayments;
   final List<PainterCommissionInput> commissions;
