@@ -37,9 +37,11 @@ class BillingController extends Notifier<List<BillLine>> {
     }
   }
 
-  Future<List<BillSummary>> heldBills() => ref.read(billingRepositoryProvider).heldBills();
+  Future<List<BillSummary>> heldBills() =>
+      ref.read(billingRepositoryProvider).heldBills();
 
-  Future<void> deleteHeld(String id) => ref.read(billingRepositoryProvider).deleteHeld(id);
+  Future<void> deleteHeld(String id) =>
+      ref.read(billingRepositoryProvider).deleteHeld(id);
 
   void add(BillLine line) => state = [...state, line];
 
@@ -61,7 +63,9 @@ class BillingController extends Notifier<List<BillLine>> {
       ref.read(billingRepositoryProvider).openDay(amounts);
 
   Future<BillSummary> save(BillPaymentInput input) async {
-    final result = await ref.read(billingRepositoryProvider).save(state, input, heldId: heldId);
+    final result = await ref
+        .read(billingRepositoryProvider)
+        .save(state, input, heldId: heldId);
     if (ref.mounted) {
       heldId = null;
       state = [];

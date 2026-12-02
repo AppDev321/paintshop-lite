@@ -312,9 +312,7 @@ class _SelectionTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final icon = multiple
         ? (selected ? LucideIcons.squareCheck : LucideIcons.square)
-        : (selected
-              ? LucideIcons.circleDot
-              : LucideIcons.circle);
+        : (selected ? LucideIcons.circleDot : LucideIcons.circle);
 
     return Semantics(
       checked: selected,
