@@ -85,7 +85,9 @@ class AppMultiSelectionField extends StatelessWidget {
                 values,
                 multiple: true,
               );
-              if (context.mounted && result != null) onChanged(result);
+              if (context.mounted && result != null) {
+                onChanged(result);
+              }
             },
     );
   }
@@ -124,6 +126,7 @@ class _SelectionInputState extends State<_SelectionInput> {
           isEmpty: widget.text == null,
           decoration: InputDecoration(
             labelText: widget.label,
+            floatingLabelBehavior: FloatingLabelBehavior.always,
             enabled: widget.onTap != null,
             suffixIcon: const Icon(Icons.arrow_drop_down),
           ),
