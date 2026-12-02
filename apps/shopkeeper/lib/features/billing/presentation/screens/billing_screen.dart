@@ -19,6 +19,7 @@ class BillingScreen extends ConsumerStatefulWidget {
 
 class _BillingScreenState extends ConsumerState<BillingScreen> {
   bool _busy = false;
+  BillPaymentInput? _lastPayment;
   BillingController get _controller =>
       ref.read(billingControllerProvider.notifier);
 
@@ -40,6 +41,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       builder: (_) => BillLineForm(product: product),
     );
     if (line != null && mounted) {
+      _lastPayment = null;
       _controller.add(line);
     }
   }
@@ -51,6 +53,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       builder: (_) => BillLineForm(line: old),
     );
     if (line != null && mounted) {
+      _lastPayment = null;
       _controller.edit(index, line);
     }
   }
@@ -91,21 +94,23 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
         context,
         title: 'Payment',
         builder: (_) =>
-            BillPaymentForm(subtotal: subtotal, accounts: options.accounts),
+            BillPaymentForm(subtotal: subtotal, accounts: options.accounts, initial: _lastPayment),
       );
       if (payment == null || !mounted) {
         return;
       }
+      _lastPayment = payment;
       final bill = await runAppProgress<BillSummary>(
         context,
         message: 'Bill save ho raha hai...',
         action: () => _controller.save(payment),
       );
+      _lastPayment = null;
       if (mounted) {
         await showAppBottomSheet<void>(
           context,
           title: 'Bill Ban Gaya',
-          builder: (_) => _BillSummaryView(bill: bill),
+          builder: (_) => _BillSummaryView(bill: bill, saved: true),
         );
       }
     } catch (error) {
@@ -145,7 +150,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
               for (final bill in snapshot.data!)
                 ListTile(
                   title: Text(bill.number),
-                  subtitle: Text('${bill.date} · ${bill.customer}'),
+                  subtitle: Text([bill.date, bill.customer].where((v) => v.isNotEmpty).join(' · ')),
                   trailing: Text('Rs. ${Money.format(bill.total)}'),
                   onTap: () => showAppBottomSheet<void>(
                     context,
@@ -202,11 +207,11 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                   )
                 : ListView.separated(
                     itemCount: lines.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                     itemBuilder: (context, index) {
                       final line = lines[index];
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
+                      return Card(child: ListTile(
+                        contentPadding: const EdgeInsets.only(left: AppSpacing.md, right: AppSpacing.xs),
                         title: Text(line.product.name),
                         subtitle: Text(
                           '${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)}',
@@ -214,25 +219,38 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('Rs. ${Money.format(line.total)}'),
+                            Text('Rs. ${Money.format(line.total)}', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                             IconButton(
-                              icon: const Icon(Icons.close),
+                              icon: const Icon(Icons.delete_outline, size: 20),
                               tooltip: 'Maal hatayein',
                               onPressed: _busy
                                   ? null
-                                  : () => _controller.remove(index),
+                                  : () {
+                                    _lastPayment = null;
+                                    _controller.remove(index);
+                                  },
                             ),
                           ],
                         ),
                         onTap: _busy ? null : () => _edit(index, line),
-                      );
+                      ));
                     },
                   ),
           ),
           const Divider(),
-          Text(
-            'Total: Rs. ${Money.format(subtotal)}',
-            style: Theme.of(context).textTheme.titleLarge,
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Kul raqam', style: Theme.of(context).textTheme.titleSmall),
+                  Text('${lines.length} items', style: Theme.of(context).textTheme.bodySmall),
+                ],
+              )),
+              Text('Rs. ${Money.format(subtotal)}',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
           AppButton(
@@ -248,27 +266,68 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
 }
 
 class _BillSummaryView extends StatelessWidget {
-  const _BillSummaryView({required this.bill});
+  const _BillSummaryView({required this.bill, this.saved = false});
   final BillSummary bill;
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(bill.number, style: Theme.of(context).textTheme.titleLarge),
-      Text(bill.date),
-      if (bill.customer.isNotEmpty) Text(bill.customer),
-      const Divider(),
-      Text('Total: Rs. ${Money.format(bill.total)}'),
-      Text('Wasool: Rs. ${Money.format(bill.paid)}'),
-      Text('Udhaar: Rs. ${Money.format(bill.due)}'),
-      const SizedBox(height: AppSpacing.lg),
-      AppButton(
-        label: 'Theek Hai',
-        icon: Icons.check,
-        fullWidth: true,
-        onPressed: () => Navigator.pop(context),
+  final bool saved;
+
+  Widget _amount(BuildContext context, String label, int amount, {bool due = false}) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          Text('Rs. ${Money.format(amount)}',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: due && amount > 0 ? theme.colorScheme.error : null,
+            )),
+        ],
       ),
-    ],
-  );
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (saved)
+          Center(child: CircleAvatar(
+            radius: 28,
+            backgroundColor: theme.colorScheme.primaryContainer,
+            child: Icon(Icons.check, size: 32, color: theme.colorScheme.primary),
+          )),
+        const SizedBox(height: AppSpacing.md),
+        Text(bill.number, textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge),
+        Text(bill.date, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+        if (bill.customer.isNotEmpty)
+          Text(bill.customer, textAlign: TextAlign.center),
+        const SizedBox(height: AppSpacing.lg),
+        Card(child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(children: [
+            Text('Kul raqam', style: theme.textTheme.bodyMedium),
+            const SizedBox(height: AppSpacing.xs),
+            Text('Rs. ${Money.format(bill.total)}',
+              style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: AppSpacing.md),
+            const Divider(),
+            _amount(context, 'Wasool', bill.paid),
+            _amount(context, 'Baqi udhaar', bill.due, due: true),
+          ]),
+        )),
+        const SizedBox(height: AppSpacing.lg),
+        AppButton(
+          label: saved ? 'Agla Bill' : 'Band Karein',
+          icon: saved ? Icons.add : Icons.check,
+          fullWidth: true,
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
+    );
+  }
 }

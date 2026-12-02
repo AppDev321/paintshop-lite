@@ -94,6 +94,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         fillColor: AppColors.surface,
         isDense: compact,
         contentPadding: EdgeInsets.symmetric(

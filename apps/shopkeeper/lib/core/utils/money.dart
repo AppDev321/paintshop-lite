@@ -3,6 +3,8 @@ class Money {
 
   static int parse(String input) {
     final value = input.trim();
+    if (value.contains(',')) {
+      if (!RegExp(r'^\d{1,3}(,\d{3})+(\.\d{1,2})?
     if (!RegExp(r'^\d{1,9}(\.\d{1,2})?$').hasMatch(value)) {
       throw const FormatException('Sahi raqam likhein.');
     }
@@ -13,6 +15,12 @@ class Money {
 
   static String format(int value) {
     final amount = value.abs();
-    return '${value < 0 ? '-' : ''}${amount ~/ 100}.${(amount % 100).toString().padLeft(2, '0')}';
+    final digits = (amount ~/ 100).toString();
+    final grouped = digits.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',',
+    );
+    final fraction = amount % 100;
+    return '${value < 0 ? '-' : ''}$grouped'
+        '${fraction == 0 ? '' : '.${fraction.toString().padLeft(2, '0')}'}';
   }
 }
