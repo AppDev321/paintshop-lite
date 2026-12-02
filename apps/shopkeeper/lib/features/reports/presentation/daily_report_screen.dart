@@ -576,11 +576,13 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           const SizedBox(height: AppSpacing.xs),
           Text('Cash, bank, wallet aur worker cash shamil hain.', style: theme.textTheme.bodySmall),
           const Divider(height: 24),
-          _row('Period se pehle balance', report.businessOpening),
+          _row('Kul sale', report.sales, strong: true),
+          Text('${report.billCount} bills', style: theme.textTheme.bodySmall),
+          const Divider(height: 24),
+          _row('Pehle se mojood raqam', report.businessOpening),
           _row('Raqam aayi', report.cashIn, color: colors.primary, strong: true),
           _row('Raqam gayi', report.cashOut, color: colors.error, strong: true),
-          const Divider(height: 24),
-          _row('Period mein raqam ka farq', report.cashIn - report.cashOut, strong: true),
+
         ]),
       ),
     );
@@ -593,7 +595,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     for (final movement in report.cashMovements) {
       if (incoming ? movement.amount <= 0 : movement.amount >= 0) continue;
       final name = _cashLabel(movement.type);
-      final label = movement.person.isEmpty ? name : '$name · ${movement.person}';
+      final label = name;
       grouped.update(label, (value) => value + movement.amount.abs(), ifAbsent: () => movement.amount.abs());
     }
     return Card(margin: EdgeInsets.zero, child: Padding(
@@ -678,38 +680,20 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              _periodChip('Aaj', _ReportPeriod.today),
-              _periodChip('Kal', _ReportPeriod.yesterday),
-              _periodChip('Hafta', _ReportPeriod.week),
-              _periodChip('Mahina', _ReportPeriod.month),
-              _periodChip('Saal', _ReportPeriod.year),
-              ActionChip(
-                avatar: const Icon(LucideIcons.calendarDays, size: 16),
-                label: const Text('Custom'),
-                onPressed: _customRange,
-                backgroundColor: _period == _ReportPeriod.custom
-                    ? colors.primaryContainer
-                    : null,
-              ),
-            ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final item in [( 'Aaj', _ReportPeriod.today), ('Kal', _ReportPeriod.yesterday), ('Hafta', _ReportPeriod.week), ('Mahina', _ReportPeriod.month), ('Saal', _ReportPeriod.year)]) ...[
+                _periodChip(item.$1, item.$2),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              ActionChip(avatar: const Icon(LucideIcons.calendarDays, size: 16), label: const Text('Custom'), onPressed: _customRange),
+            ]),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: Text(_rangeLabel, style: theme.textTheme.bodySmall),
-              ),
-              IconButton(
-                tooltip: 'Refresh',
-                onPressed: _refresh,
-                icon: const Icon(LucideIcons.refreshCw),
-              ),
-            ],
-          ),
+          Row(children: [
+            Expanded(child: Text(_rangeLabel, style: theme.textTheme.bodySmall)),
+            IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(LucideIcons.refreshCw)),
+          ]),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: FutureBuilder<DailyReport>(
@@ -725,7 +709,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                   );
                 }
                 final report = snapshot.data!;
-                return ListView(
+                return Column(children: [
+                  Expanded(child: ListView(
+                  key: ValueKey('${report.startDate}:${report.endDate}'),
                   children: [
                     if (report.sync.incomplete)
                       Card(
@@ -772,20 +758,6 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     _cashDirection(report, true),
                     const SizedBox(height: AppSpacing.md),
                     _cashDirection(report, false),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(context, title: 'Worker ke paas raqam', icon: LucideIcons.users, rows: [
-                      for (final worker in report.workers) _row(worker.name, worker.balance, strong: true),
-                      if (report.workers.isEmpty) const Text('Koi worker nahi.'),
-                    ]),
-                    const SizedBox(height: AppSpacing.md),
-                    _section(context, title: 'Sale aur udhaar (cash se alag)', icon: LucideIcons.receiptText, rows: [
-                      _row('Kul sale', report.sales, strong: true),
-                      _row('Kul maal wapsi', report.returnTotal),
-                      _row('Udhaar mein adjust', report.returnOffset),
-                      _row('Commission bana', report.painterCommission),
-                      _row('Baqi kharcha', report.expensesPending),
-                      Text('Total bills: ${report.billCount}'),
-                    ]),
                     const SizedBox(height: AppSpacing.md),
                     Card(
                       child: ExpansionTile(
@@ -836,25 +808,6 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                         ],
                       ),
                     ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _print(report),
-                            icon: const Icon(LucideIcons.printer),
-                            label: const Text('Print'),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _share(report),
-                            icon: const Icon(LucideIcons.share2),
-                            label: const Text('Share PDF'),
-                          ),
-                        ),
-                      ],
-                    ),
                     const SizedBox(height: AppSpacing.md),
                     _section(
                       context,
@@ -896,6 +849,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       icon: LucideIcons.undo2,
                       rows: [
                         _row('Kul wapsi', report.returnTotal, strong: true),
+                        _row('Udhaar mein adjust', report.returnOffset),
                         _row(
                           'Refund ada kiya',
                           report.refundPaid,
@@ -950,17 +904,6 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                         ),
                         _row('Painter ko ada kiya', report.painterPaid),
                         _row('Painter se wasool', report.painterRecovery),
-                        for (final painter in report.painters) ...[
-                          const Divider(),
-                          Text(painter.name, style: theme.textTheme.titleSmall),
-                          _row(
-                            '${painter.billCount} bills · Commission',
-                            painter.commission,
-                          ),
-                          _row('Paid', painter.paid),
-                          _row('Recovery', painter.recovery),
-                          _row('Balance', painter.balance, strong: true),
-                        ],
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -1023,7 +966,29 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       ),
                     ),
                   ],
-                );
+                )),
+                const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _print(report),
+                            icon: const Icon(LucideIcons.printer),
+                            label: const Text('Print'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _share(report),
+                            icon: const Icon(LucideIcons.share2),
+                            label: const Text('Share PDF'),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                ]);
               },
             ),
           ),

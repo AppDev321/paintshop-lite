@@ -850,12 +850,12 @@ class BillingRepository {
     });
   }
 
-  Future<List<BillSummary>> recent({String search = '', int offset = 0}) async {
+  Future<List<BillSummary>> recent({String search = '', int offset = 0, String startDate = '', String endDate = '', String status = 'all'}) async {
     final d = await _setup.details();
     await _actor(d);
     final term = search.trim().toLowerCase();
     final rows = await _query(
-      '''SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.confirmed_at,b.created_at,
+      '''SELECT * FROM (SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.confirmed_at,b.created_at,
          coalesce((SELECT sum(p.total_amount) FROM bill_purchases p
            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id),0) AS total,
          coalesce((SELECT sum(p.amount) FROM bill_payments p
@@ -865,9 +865,11 @@ class BillingRepository {
            OR instr(lower(coalesce(b.customer_name,'')), ?) > 0
            OR instr(coalesce(b.customer_phone,''), ?) > 0
            OR instr(b.business_date, ?) > 0)
-         ORDER BY coalesce(b.confirmed_at,b.created_at) DESC,b.id DESC
+         AND (?='' OR b.business_date>=?) AND (?='' OR b.business_date<=?)) AS results
+         WHERE (?='all' OR (?='paid' AND paid>=total) OR (?='due' AND paid<total))
+         ORDER BY coalesce(confirmed_at,created_at) DESC,id DESC
          LIMIT 30 OFFSET CAST(? AS INTEGER)''',
-      [d.shopId, term, term, term, term, term, offset.toString()],
+      [d.shopId, term, term, term, term, term, startDate,startDate,endDate,endDate,status,status,status,offset.toString()],
     );
     return rows
         .map(

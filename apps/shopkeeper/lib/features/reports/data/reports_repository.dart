@@ -220,14 +220,13 @@ class ReportsRepository {
     final corrections = await _corrections(shopId, startDate, endDate);
     final sync = await _syncStatus(shopId);
 
-    final cashRows = await _query('''SELECT t.transaction_type AS kind,
-      coalesce((SELECT max(c.name) FROM ledger_entries x JOIN customers c ON c.shop_id=x.shop_id AND c.id=x.customer_id WHERE x.shop_id=t.shop_id AND x.transaction_id=t.id),
-      (SELECT max(p.name) FROM ledger_entries x JOIN painters p ON p.shop_id=x.shop_id AND p.id=x.painter_id WHERE x.shop_id=t.shop_id AND x.transaction_id=t.id),'') AS person,
-      sum(l.debit_amount-l.credit_amount) AS amount
+    final cashRows = await _query('''SELECT kind, '' AS person, sum(amount) AS amount FROM (
+      SELECT t.transaction_type AS kind, sum(l.debit_amount-l.credit_amount) AS amount
       FROM financial_transactions t JOIN ledger_entries l ON l.shop_id=t.shop_id AND l.transaction_id=t.id
       JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
       WHERE t.shop_id=? AND t.business_date BETWEEN ? AND ? AND a.account_category IN ('cash','bank','wallet')
-      GROUP BY t.id HAVING sum(l.debit_amount-l.credit_amount)<>0''', dates);
+      GROUP BY t.id,t.transaction_type HAVING sum(l.debit_amount-l.credit_amount)<>0
+      ) GROUP BY kind, CASE WHEN amount>0 THEN 1 ELSE 0 END ORDER BY kind''', dates);
     final cashMovements = cashRows.map((x) => CashMovement(x.read<String>('kind'),x.read<String>('person'),x.read<int>('amount'))).toList();
     final balances = (await _query('''SELECT coalesce(sum(CASE WHEN t.business_date < ? THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
       coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance FROM ledger_entries l JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id WHERE l.shop_id=? AND t.business_date<=? AND a.account_category IN ('cash','bank','wallet')''',[startDate,shopId,endDate])).single;
