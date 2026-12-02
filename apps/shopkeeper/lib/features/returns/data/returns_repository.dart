@@ -171,7 +171,7 @@ class ReturnsRepository {
         coalesce((SELECT sum(s.amount) FROM return_settlements s WHERE s.shop_id=r.shop_id AND s.return_id=r.id AND s.status='confirmed' AND s.settlement_type IN ('cash_refund','account_refund')),0) AS refund
         FROM returns r LEFT JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
         WHERE r.shop_id=? AND r.status='confirmed' AND (?='' OR r.id=?)
-        AND (instr(lower(coalesce(b.bill_number,'')),?)>0 OR instr(lower(coalesce(r.reason,'')),?)>0 OR instr(r.business_date,?)>0)
+        AND (instr(lower(coalesce(b.bill_number,'')),?)>0 OR instr(lower(coalesce(r.reason,'')),?)>0 OR instr(r.business_date,?)>0 OR instr(lower('WAP-' || replace(r.business_date,'-','') || '-' || upper(substr(replace(r.id,'-',''),1,6))),?)>0)
         AND (?='' OR r.business_date>=?) AND (?='' OR r.business_date<=?)
         ORDER BY r.business_date DESC,r.created_at DESC,r.id DESC LIMIT 40 OFFSET CAST(? AS INTEGER)''',
       [
@@ -181,6 +181,7 @@ class ReturnsRepository {
         search.toLowerCase(),
         search.toLowerCase(),
         search,
+        search.toLowerCase(),
         startDate,
         startDate,
         endDate,
