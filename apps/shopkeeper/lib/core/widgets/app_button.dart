@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_spacing.dart';
+import '../theme/app_dimensions.dart';
 
 enum AppButtonStyle { primary, secondary, text }
 
@@ -36,10 +37,10 @@ class AppButton extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
         ] else if (icon != null) ...[
-          Icon(icon),
+          Icon(icon, size: AppDimensions.smallIconSize),
           const SizedBox(width: AppSpacing.sm),
         ],
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
+        Flexible(child: Text(label, textAlign: TextAlign.center, softWrap: true, maxLines: 2, overflow: TextOverflow.ellipsis)),
       ],
     );
     final Widget button = switch (style) {

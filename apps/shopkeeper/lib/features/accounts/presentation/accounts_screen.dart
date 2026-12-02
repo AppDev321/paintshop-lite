@@ -61,8 +61,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   }
 
   Future<void> _add() async {
-    final result=await showModalBottomSheet<Map<String,String>>(context:context,isScrollControlled:true,
-      builder:(_)=>const _AccountForm());
+    final result = await showAppBottomSheet<Map<String, String>>(context,
+      title: 'Naya Account', builder: (_) => const _AccountForm());
     if(result==null || !mounted) return;
     await _run(()=>service.add(result['name']!,result['category']!,AccountsService.parseMoney(result['amount']!)));
   }
@@ -73,29 +73,57 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       showAppMessage(context, 'Transfer ke liye kam az kam do accounts chahiye.', type: AppMessageType.warning);
       return;
     }
-    final result=await showModalBottomSheet<Map<String,String>>(context:context,isScrollControlled:true,
-      builder:(_)=>_TransferForm(rows:choices));
+    final result = await showAppBottomSheet<Map<String, String>>(context,
+      title: 'Raqam Transfer', builder: (_) => _TransferForm(rows: choices));
     if(result==null || !mounted) return;
     await _run(()=>service.transfer(result['from']!,result['to']!,AccountsService.parseMoney(result['amount']!),result['notes']!,allowNegative:result['negative']=='yes'));
   }
 
   Future<void> _history(QueryRow account) async {
-    final future=service.history(account.read<String>('id'));
-    await showModalBottomSheet<void>(context:context,isScrollControlled:true,builder:(context)=>SafeArea(
-      child:SizedBox(height:MediaQuery.sizeOf(context).height*.7,child:Column(children:[
-        Padding(padding:const EdgeInsets.all(16),child:Text(account.read<String>('name'),style:Theme.of(context).textTheme.titleLarge)),
-        Expanded(child:FutureBuilder<List<QueryRow>>(future:future,builder:(context,snapshot){
-          if(snapshot.hasError) return const AppErrorState(message: 'Hisaab load nahi hua.');
-          if(!snapshot.hasData) return const AppLoading();
-          final rows=snapshot.data!;
-          if(rows.isEmpty) return const Center(child:Text('Abhi koi entry nahi hai.'));
-          return ListView.builder(itemCount:rows.length,itemBuilder:(context,i){
-            final row=rows[i];
-            return ListTile(title:Text(row.read<String>('description')),subtitle:Text(row.read<String>('business_date')),
-              trailing:Text('Rs. ${AccountsService.money(row.read<int>('debit_amount')-row.read<int>('credit_amount'))}'));
-          });
-        }))
-      ]))));
+    final future = service.history(account.read<String>('id'));
+    await showAppBottomSheet<void>(
+      context,
+      title: account.read<String>('name'),
+      builder: (context) => FutureBuilder<List<QueryRow>>(
+        future: future,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const AppErrorState(message: 'Hisaab load nahi hua.');
+          }
+          if (!snapshot.hasData) return const AppLoading();
+          final rows = snapshot.data!;
+          final balance = account.read<int>('balance');
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Mojooda balance'),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text('Rs. ${AccountsService.money(balance)}',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: balance < 0 ? AppColors.error : AppColors.primary)),
+                ]),
+              )),
+              const SizedBox(height: AppSpacing.md),
+              if (rows.isEmpty)
+                const AppEmptyState(message: 'Abhi koi entry nahi hai.',
+                  icon: Icons.receipt_long_outlined)
+              else
+                for (final row in rows)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(row.read<String>('description')),
+                    subtitle: Text(row.read<String>('business_date')),
+                    trailing: Text('Rs. ${AccountsService.money(row.read<int>('debit_amount') - row.read<int>('credit_amount'))}'),
+                  ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -104,13 +132,36 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
     final rows=snapshot.data!;
     return ListView(padding:const EdgeInsets.all(AppSpacing.lg),children:[
-      Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children:[
-        FilledButton(onPressed:_busy?null:()=>_run(service.initializeCashAccounts),child:const Text('Cash Accounts Tayyar Karein')),
-        OutlinedButton(onPressed:_busy?null:_add,child:const Text('Naya Account')),
-        OutlinedButton(onPressed:_busy?null:()=>_transfer(rows),child:const Text('Raqam Transfer')),
+      if (!rows.any((row) => row.read<String>('account_category') == 'cash') ||
+          !rows.any((row) => row.read<String>('account_category') == 'personal')) ...[
+        AppButton(label: 'Cash accounts tayyar karein',
+          icon: Icons.account_balance_wallet_outlined, fullWidth: true,
+          style: AppButtonStyle.secondary,
+          onPressed: _busy ? null : () => _run(service.initializeCashAccounts)),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      Row(children: [
+        Expanded(child: AppButton(label: 'Naya Account', icon: Icons.add,
+          fullWidth: true, onPressed: _busy ? null : _add)),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(child: AppButton(label: 'Raqam Transfer', icon: Icons.swap_horiz,
+          style: AppButtonStyle.secondary, fullWidth: true,
+          onPressed: _busy ? null : () => _transfer(rows))),
       ]),
+      if (rows.any((row) => row.read<String>('account_category') == 'cash') &&
+          rows.any((row) => row.read<String>('account_category') == 'personal'))
+        Align(alignment: Alignment.centerRight, child: AppButton(
+          label: 'Cash accounts check karein', icon: Icons.refresh,
+          style: AppButtonStyle.text,
+          onPressed: _busy ? null : () => _run(service.initializeCashAccounts))),
       const SizedBox(height: AppSpacing.lg),
       for(final row in rows) Padding(padding: const EdgeInsets.only(bottom: AppSpacing.sm), child: Card(child:ListTile(
+        leading: Icon(switch (row.read<String>('account_category')) {
+          'bank' => Icons.account_balance_outlined,
+          'wallet' => Icons.phone_android,
+          'personal' => Icons.savings_outlined,
+          _ => Icons.account_balance_wallet_outlined,
+        }, color: AppColors.primary),
         title:Text(row.read<String>('name')),
         subtitle:Text(row.read<int>('is_active')==1?'Active':'Band', style: TextStyle(color: row.read<int>('is_active')==1 ? AppColors.success : AppColors.textSecondary)),
         trailing:Text('Rs. ${AccountsService.money(row.read<int>('balance'))}', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: row.read<int>('balance') < 0 ? AppColors.error : AppColors.textPrimary)),
@@ -136,11 +187,7 @@ class _AccountFormState extends State<_AccountForm> {
   @override
   void dispose(){name.dispose();amount.dispose();super.dispose();}
   @override
-  Widget build(BuildContext context)=>SafeArea(child:Padding(
-    padding:EdgeInsets.fromLTRB(16,16,16,16+MediaQuery.viewInsetsOf(context).bottom),
-    child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Text('Naya Account', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: AppSpacing.lg),
+  Widget build(BuildContext context)=>Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children:[
       AppTextField(controller: name, label: 'Account ka naam'),
       const SizedBox(height: AppSpacing.md),
       AppSelectionField(label: 'Account ki qisam', value: category, options: const [
@@ -150,8 +197,8 @@ class _AccountFormState extends State<_AccountForm> {
       const SizedBox(height: AppSpacing.md),
       AppTextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal:true), label: 'Shuru ki raqam'),
       const SizedBox(height: AppSpacing.lg),
-      FilledButton(onPressed:()=>Navigator.pop(context,{'name':name.text,'category':category,'amount':amount.text}),child:const Text('Save Karein'))
-    ]))));
+      AppButton(label: 'Save Karein', icon: Icons.check, fullWidth: true, onPressed:()=>Navigator.pop(context,{'name':name.text,'category':category,'amount':amount.text}))
+    ]);
 }
 class _TransferForm extends StatefulWidget {
   const _TransferForm({required this.rows});
@@ -169,11 +216,7 @@ class _TransferFormState extends State<_TransferForm> {
   void dispose(){amount.dispose();notes.dispose();super.dispose();}
   List<AppSelectionOption> get items => widget.rows.map((r) => AppSelectionOption(r.read<String>('id'), r.read<String>('name'), subtitle: 'Rs. ${AccountsService.money(r.read<int>('balance'))}')).toList();
   @override
-  Widget build(BuildContext context)=>SafeArea(child:Padding(
-    padding:EdgeInsets.fromLTRB(16,16,16,16+MediaQuery.viewInsetsOf(context).bottom),
-    child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Text('Raqam Transfer', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: AppSpacing.lg),
+  Widget build(BuildContext context)=>Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children:[
       AppSelectionField(label: 'Kis account se', value: from, options: items.where((item) => item.value != to).toList(), onChanged: (value) => setState(() => from = value)),
       const SizedBox(height: AppSpacing.md),
       AppSelectionField(label: 'Kis account mein', value: to, options: items.where((item) => item.value != from).toList(), onChanged: (value) => setState(() => to = value)),
@@ -184,6 +227,6 @@ class _TransferFormState extends State<_TransferForm> {
       const SizedBox(height: AppSpacing.sm),
       CheckboxListTile(value:negative,onChanged:(v)=>setState(()=>negative=v??false),title:const Text('Kam balance ho to bhi transfer karein')),
       const SizedBox(height: AppSpacing.md),
-      FilledButton(onPressed:from==null||to==null||from==to?null:()=>Navigator.pop(context,{'from':from!,'to':to!,'amount':amount.text,'notes':notes.text,'negative':negative?'yes':'no'}),child:const Text('Transfer Karein'))
-    ]))));
+      AppButton(label: 'Transfer Karein', icon: Icons.swap_horiz, fullWidth: true, onPressed:from==null||to==null||from==to?null:()=>Navigator.pop(context,{'from':from!,'to':to!,'amount':amount.text,'notes':notes.text,'negative':negative?'yes':'no'}))
+    ]);
 }
