@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+
 Future<bool> showAppConfirmation(
   BuildContext context, {
   required String title,
@@ -40,21 +43,101 @@ Future<bool> showAppConfirmation(
       false;
 }
 
+enum AppMessageType { info, success, warning, error }
+
 void showAppMessage(
   BuildContext context,
   String message, {
   bool isError = false,
+  AppMessageType type = AppMessageType.info,
 }) {
   final messenger = ScaffoldMessenger.of(context);
-  final colors = Theme.of(context).colorScheme;
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
-    SnackBar(
-      content: Text(
-        message,
-        style: isError ? TextStyle(color: colors.onError) : null,
+  final effective = isError ? AppMessageType.error : type;
+  final color = switch (effective) {
+    AppMessageType.success => AppColors.success,
+    AppMessageType.warning => AppColors.warning,
+    AppMessageType.error => AppColors.error,
+    AppMessageType.info => AppColors.primary,
+  };
+  final icon = switch (effective) {
+    AppMessageType.success => Icons.check_circle_outline,
+    AppMessageType.warning => Icons.warning_amber_rounded,
+    AppMessageType.error => Icons.error_outline,
+    AppMessageType.info => Icons.info_outline,
+  };
+  final foreground = effective == AppMessageType.warning
+      ? AppColors.textPrimary : Colors.white;
+  messenger.clearSnackBars();
+  messenger.showSnackBar(SnackBar(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: color,
+    content: Row(
+      children: [
+        Icon(icon, color: foreground),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(child: Text(message, style: TextStyle(color: foreground))),
+      ],
+    ),
+  ));
+}
+
+/// The dialog owns the operation and closes after either success or failure.
+Future<T> runAppProgress<T>(
+  BuildContext context, {
+  required String message,
+  required Future<T> Function() action,
+}) async {
+  final future = Future<T>.sync(action);
+  // Attach an error handler immediately, even before the dialog is built.
+  final result = future.then<(T?, Object?, StackTrace?)>(
+    (value) => (value, null, null),
+    onError: (Object error, StackTrace stack) => (null, error, stack),
+  );
+  final outcome = await showDialog<(T?, Object?, StackTrace?)>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _AppProgressDialog<T>(message: message, result: result),
+  );
+  if (outcome == null) {
+    throw StateError('Operation ka natija check karein.');
+  }
+  if (outcome.$2 != null) {
+    Error.throwWithStackTrace(outcome.$2!, outcome.$3!);
+  }
+  return outcome.$1 as T;
+}
+
+class _AppProgressDialog<T> extends StatefulWidget {
+  const _AppProgressDialog({required this.message, required this.result});
+  final String message;
+  final Future<(T?, Object?, StackTrace?)> result;
+
+  @override
+  State<_AppProgressDialog<T>> createState() => _AppProgressDialogState<T>();
+}
+
+class _AppProgressDialogState<T> extends State<_AppProgressDialog<T>> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final result = await widget.result;
+      if (mounted) Navigator.of(context).pop(result);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    child: AlertDialog(
+      content: Row(
+        children: [
+          const SizedBox(width: 24, height: 24,
+            child: CircularProgressIndicator(strokeWidth: 3)),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(child: Text(widget.message)),
+        ],
       ),
-      backgroundColor: isError ? colors.error : null,
     ),
   );
 }

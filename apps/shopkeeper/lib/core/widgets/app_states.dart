@@ -28,12 +28,14 @@ class AppEmptyState extends StatelessWidget {
     super.key,
     required this.message,
     this.icon = Icons.inbox_outlined,
+    this.iconColor,
     this.description,
     this.actionLabel,
     this.onAction,
   });
   final String message;
   final IconData icon;
+  final Color? iconColor;
   final String? description;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -48,7 +50,7 @@ class AppEmptyState extends StatelessWidget {
           Icon(
             icon,
             size: 40,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            color: iconColor ?? Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
@@ -85,6 +87,7 @@ class AppErrorState extends StatelessWidget {
   Widget build(BuildContext context) => AppEmptyState(
     message: message,
     icon: Icons.error_outline,
+    iconColor: Theme.of(context).colorScheme.error,
     actionLabel: retryLabel,
     onAction: onRetry,
   );

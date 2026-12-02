@@ -2,6 +2,9 @@ import 'package:drift/drift.dart' show QueryRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../subscription/data/license_write_guard.dart';
+import '../../../core/theme/app_colors.dart';
+
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../data/accounts_service.dart';
@@ -23,16 +26,37 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     _rows=service.list();
   }
 
-  Future<void> _run(Future<void> Function() action) async {
-    if(_busy) return;
-    setState(()=>_busy=true);
+  void _refresh() {
+    final future = service.list();
+    setState(() {
+      _rows = future;
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action, {
+    String success = 'Record save ho gaya.',
+  }) async {
+    if (_busy) return;
+    setState(() { _busy = true; });
     try {
-      await action();
-      if(mounted) setState(()=>_rows=service.list());
-    } catch(e) {
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e is StateError ? e.message.toString() : e is FormatException ? e.message : e.toString())));
+      await runAppProgress<bool>(context, message: 'Save ho raha hai...', action: () async {
+        await action();
+        return true;
+      });
+      if (!mounted) return;
+      _refresh();
+      showAppMessage(context, success, type: AppMessageType.success);
+    } catch (error) {
+      if (!mounted) return;
+      final message = switch (error) {
+        LicenseWriteDenied e => e.message,
+        FormatException e => e.message,
+        StateError e => e.message.toString(),
+        _ => 'Record save nahi ho saka. Dobara koshish karein.',
+      };
+      showAppMessage(context, message, type: AppMessageType.error);
     } finally {
-      if(mounted) setState(()=>_busy=false);
+      if (mounted) setState(() { _busy = false; });
     }
   }
 
@@ -45,7 +69,10 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 
   Future<void> _transfer(List<QueryRow> rows) async {
     final choices=rows.where((r)=>r.read<int>('is_active')==1 && r.read<String>('account_category')!='personal').toList();
-    if(choices.length<2) return;
+    if (choices.length < 2) {
+      showAppMessage(context, 'Transfer ke liye kam az kam do accounts chahiye.', type: AppMessageType.warning);
+      return;
+    }
     final result=await showModalBottomSheet<Map<String,String>>(context:context,isScrollControlled:true,
       builder:(_)=>_TransferForm(rows:choices));
     if(result==null || !mounted) return;
@@ -58,8 +85,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       child:SizedBox(height:MediaQuery.sizeOf(context).height*.7,child:Column(children:[
         Padding(padding:const EdgeInsets.all(16),child:Text(account.read<String>('name'),style:Theme.of(context).textTheme.titleLarge)),
         Expanded(child:FutureBuilder<List<QueryRow>>(future:future,builder:(context,snapshot){
-          if(snapshot.hasError) return const Center(child:Text('Hisaab load nahi hua.'));
-          if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
+          if(snapshot.hasError) return const AppErrorState(message: 'Hisaab load nahi hua.');
+          if(!snapshot.hasData) return const AppLoading();
           final rows=snapshot.data!;
           if(rows.isEmpty) return const Center(child:Text('Abhi koi entry nahi hai.'));
           return ListView.builder(itemCount:rows.length,itemBuilder:(context,i){
@@ -73,30 +100,26 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<QueryRow>>(future:_rows,builder:(context,snapshot){
-    if(snapshot.hasError) return Center(child:OutlinedButton(onPressed:()=>setState(()=>_rows=service.list()),child:const Text('Dobara check karein')));
+    if(snapshot.hasError) return AppErrorState(message: 'Accounts load nahi huay.', onRetry: _refresh);
     if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
     final rows=snapshot.data!;
-    return ListView(padding:const EdgeInsets.all(16),children:[
-      Wrap(spacing:8,runSpacing:8,children:[
+    return ListView(padding:const EdgeInsets.all(AppSpacing.lg),children:[
+      Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children:[
         FilledButton(onPressed:_busy?null:()=>_run(service.initializeCashAccounts),child:const Text('Cash Accounts Tayyar Karein')),
         OutlinedButton(onPressed:_busy?null:_add,child:const Text('Naya Account')),
         OutlinedButton(onPressed:_busy?null:()=>_transfer(rows),child:const Text('Raqam Transfer')),
       ]),
-      if(_busy) const LinearProgressIndicator(),
-      const SizedBox(height:12),
-      for(final row in rows) Card(child:ListTile(
+      const SizedBox(height: AppSpacing.lg),
+      for(final row in rows) Padding(padding: const EdgeInsets.only(bottom: AppSpacing.sm), child: Card(child:ListTile(
         title:Text(row.read<String>('name')),
-        subtitle:Text(row.read<int>('is_active')==1?'Active':'Band'),
-        trailing:Text('Rs. ${AccountsService.money(row.read<int>('balance'))}'),
-        onTap:()=>_history(row),
+        subtitle:Text(row.read<int>('is_active')==1?'Active':'Band', style: TextStyle(color: row.read<int>('is_active')==1 ? AppColors.success : AppColors.textSecondary)),
+        trailing:Text('Rs. ${AccountsService.money(row.read<int>('balance'))}', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: row.read<int>('balance') < 0 ? AppColors.error : AppColors.textPrimary)),
+        onTap:_busy ? null : ()=>_history(row),
         onLongPress:_busy || row.read<int>('is_active')!=1 || !['bank','wallet'].contains(row.read<String>('account_category'))?null:() async {
-          final yes=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(title:const Text('Account band karein?'),actions:[
-            TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Nahi')),
-            TextButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Haan'))
-          ]));
+          final yes=await showAppConfirmation(context, title: 'Account band karein?', message: 'Sirf zero balance wala account band ho sakta hai.', destructive: true);
           if(yes==true && mounted) await _run(()=>service.deactivate(row.read<String>('id')));
         },
-      )),
+      ))),
     ]);
   });
 }
@@ -126,7 +149,7 @@ class _AccountFormState extends State<_AccountForm> {
       ], onChanged: (value) => setState(() => category = value)),
       const SizedBox(height: AppSpacing.md),
       AppTextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal:true), label: 'Shuru ki raqam'),
-      const SizedBox(height:16),
+      const SizedBox(height: AppSpacing.lg),
       FilledButton(onPressed:()=>Navigator.pop(context,{'name':name.text,'category':category,'amount':amount.text}),child:const Text('Save Karein'))
     ]))));
 }
@@ -158,7 +181,9 @@ class _TransferFormState extends State<_TransferForm> {
       AppTextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal:true), label: 'Raqam'),
       const SizedBox(height: AppSpacing.md),
       AppTextField(controller: notes, label: 'Note (optional)'),
+      const SizedBox(height: AppSpacing.sm),
       CheckboxListTile(value:negative,onChanged:(v)=>setState(()=>negative=v??false),title:const Text('Kam balance ho to bhi transfer karein')),
+      const SizedBox(height: AppSpacing.md),
       FilledButton(onPressed:from==null||to==null||from==to?null:()=>Navigator.pop(context,{'from':from!,'to':to!,'amount':amount.text,'notes':notes.text,'negative':negative?'yes':'no'}),child:const Text('Transfer Karein'))
     ]))));
 }
