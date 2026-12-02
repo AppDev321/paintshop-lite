@@ -108,15 +108,9 @@ class _AccountActionFormState extends State<AccountActionForm> {
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
-            label: _adjustment ? 'Wajah (zaroori)' : 'Note (optional)',
+            label: _adjustment ? 'Wajah (optional)' : 'Note (optional)',
             controller: _reason,
             maxLines: 2,
-            validator: (value) {
-              if (_adjustment && (value ?? '').trim().isEmpty) {
-                return 'Wajah likhna zaroori hai.';
-              }
-              return null;
-            },
           ),
           const SizedBox(height: AppSpacing.sm),
           CheckboxListTile(

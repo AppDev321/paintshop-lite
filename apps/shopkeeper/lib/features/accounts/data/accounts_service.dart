@@ -388,8 +388,8 @@ class AccountsService {
     String reason, {
     bool allowNegative = false,
   }) => _mutate((details, actor, now, operation) async {
-    if (amount == 0 || amount.abs() > 99999999999 || reason.trim().isEmpty) {
-      throw const FormatException('Raqam aur wajah zaroor likhein.');
+    if (amount == 0 || amount.abs() > 99999999999) {
+      throw const FormatException('Sahi raqam likhein.');
     }
     final account = await _account(details, accountId);
     final balance = account.read<int>('balance');
@@ -411,7 +411,7 @@ class AccountsService {
         businessDate(now),
         accountId,
         amount,
-        note,
+        note.isEmpty ? 'Wajah nahi di gayi' : note,
         now,
         now,
       ],
@@ -438,11 +438,11 @@ class AccountsService {
       {
         'account_id': accountId,
         'amount': amount,
-        'reason': note,
+        'reason': note.isEmpty ? 'Wajah nahi di gayi' : note,
         'ledger': ledger,
       },
       before: {'balance': balance},
-      reason: note,
+      reason: note.isEmpty ? null : note,
     );
   });
 
