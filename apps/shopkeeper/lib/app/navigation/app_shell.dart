@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -147,7 +148,7 @@ class AppShell extends StatelessWidget {
                           label: item.label,
                         ),
                       const NavigationDestination(
-                        icon: Icon(Icons.more_horiz),
+                        icon: Icon(LucideIcons.ellipsis),
                         label: 'More',
                       ),
                     ],

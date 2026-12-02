@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -148,7 +149,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => setState(() => _showDiscount = true),
-                icon: const Icon(Icons.add),
+                icon: const Icon(LucideIcons.plus),
                 label: const Text('Discount'),
               ),
             ),
@@ -171,7 +172,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => setState(() => _showCustomer = true),
-                icon: const Icon(Icons.person_add_alt_1_outlined),
+                icon: const Icon(LucideIcons.userRoundPlus),
                 label: const Text('Customer (optional)'),
               ),
             ),
@@ -204,7 +205,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           const SizedBox(height: AppSpacing.lg),
           AppButton(
             label: 'Bill Save Karein',
-            icon: Icons.check,
+            icon: LucideIcons.check,
             fullWidth: true,
             onPressed: _submit,
           ),
@@ -259,7 +260,7 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
         ],
         AppButton(
           label: 'Opening Save Karein',
-          icon: Icons.check,
+          icon: LucideIcons.check,
           fullWidth: true,
           onPressed: () {
             if (_form.currentState!.validate()) {

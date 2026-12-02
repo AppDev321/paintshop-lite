@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
@@ -60,10 +61,10 @@ void showAppMessage(
     AppMessageType.info => AppColors.primary,
   };
   final icon = switch (effective) {
-    AppMessageType.success => Icons.check_circle_outline,
-    AppMessageType.warning => Icons.warning_amber_rounded,
-    AppMessageType.error => Icons.error_outline,
-    AppMessageType.info => Icons.info_outline,
+    AppMessageType.success => LucideIcons.circleCheck,
+    AppMessageType.warning => LucideIcons.triangleAlert,
+    AppMessageType.error => LucideIcons.circleAlert,
+    AppMessageType.info => LucideIcons.info,
   };
   final foreground = effective == AppMessageType.warning
       ? AppColors.textPrimary

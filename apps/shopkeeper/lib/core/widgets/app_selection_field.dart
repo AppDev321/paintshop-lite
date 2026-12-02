@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_spacing.dart';
@@ -128,7 +129,7 @@ class _SelectionInputState extends State<_SelectionInput> {
             labelText: widget.label,
             floatingLabelBehavior: FloatingLabelBehavior.always,
             enabled: widget.onTap != null,
-            suffixIcon: const Icon(Icons.arrow_drop_down),
+            suffixIcon: const Icon(LucideIcons.chevronDown),
           ),
           child: Text(
             widget.text ?? 'Select karein',
@@ -217,7 +218,7 @@ class _SelectionDialogState extends State<_SelectionDialog> {
                   IconButton(
                     tooltip: 'Band karein',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(LucideIcons.x),
                   ),
                 ],
               ),
@@ -225,7 +226,7 @@ class _SelectionDialogState extends State<_SelectionDialog> {
               if (showSearch) ...[
                 AppTextField(
                   label: 'Talash karein',
-                  prefixIcon: Icons.search,
+                  prefixIcon: LucideIcons.search,
                   onChanged: (value) => setState(() {
                     _search = value.trim().toLowerCase();
                   }),
@@ -267,7 +268,7 @@ class _SelectionDialogState extends State<_SelectionDialog> {
                 FilledButton.icon(
                   onPressed: () =>
                       Navigator.pop(context, Set<String>.of(_selected)),
-                  icon: const Icon(Icons.check),
+                  icon: const Icon(LucideIcons.check),
                   label: const Text('Select Karein'),
                 ),
               ],
@@ -310,10 +311,10 @@ class _SelectionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final icon = multiple
-        ? (selected ? Icons.check_box : Icons.check_box_outline_blank)
+        ? (selected ? LucideIcons.squareCheck : LucideIcons.square)
         : (selected
-              ? Icons.radio_button_checked
-              : Icons.radio_button_unchecked);
+              ? LucideIcons.circleDot
+              : LucideIcons.circle);
 
     return Semantics(
       checked: selected,

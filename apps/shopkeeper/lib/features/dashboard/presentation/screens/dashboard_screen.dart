@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,14 +16,14 @@ class DashboardScreen extends StatelessWidget {
       children: [
         AppButton(
           label: 'Naya Bill',
-          icon: Icons.receipt_long_outlined,
+          icon: LucideIcons.receiptText,
           fullWidth: true,
           onPressed: () => context.go('/bills'),
         ),
         const SizedBox(height: AppSpacing.md),
         AppButton(
           label: 'Maal Aur Rate',
-          icon: Icons.inventory_2_outlined,
+          icon: LucideIcons.package,
           style: AppButtonStyle.secondary,
           fullWidth: true,
           onPressed: () => context.go('/products'),

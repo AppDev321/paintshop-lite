@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -161,7 +162,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             for(final bill in snapshot.data!)ListTile(
               title:Text('Rs. ${Money.format(bill.total)}'),
               subtitle:Text(bill.date),
-              trailing:const Icon(Icons.chevron_right),
+              trailing:const Icon(LucideIcons.chevronRight),
               onTap:()=>Navigator.pop(context,bill.id),
             ),
           ]);
@@ -225,7 +226,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
               Expanded(
                 child: AppButton(
                   label: 'Maal Add',
-                  icon: Icons.add,
+                  icon: LucideIcons.plus,
                   onPressed: _busy ? null : () => _add(),
                 ),
               ),
@@ -239,7 +240,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
               ),
               IconButton(
                 tooltip: 'Purane Bills',
-                icon: const Icon(Icons.history),
+                icon: const Icon(LucideIcons.history),
                 onPressed: _busy ? null : _history,
               ),
             ],
@@ -248,7 +249,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           Align(alignment:Alignment.centerLeft,
             child:TextButton.icon(
               onPressed:_busy?null:_held,
-              icon:const Icon(Icons.pause_circle_outline),
+              icon:const Icon(LucideIcons.circlePause),
               label:const Text('Hold Bills'),
             )),
           const SizedBox(height: AppSpacing.sm),
@@ -256,7 +257,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             child: lines.isEmpty
                 ? const AppEmptyState(
                     message: 'Bill mein maal add karein.',
-                    icon: Icons.receipt_long_outlined,
+                    icon: LucideIcons.receiptText,
                   )
                 : ListView.separated(
                     itemCount: lines.length,
@@ -274,7 +275,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                           children: [
                             Text('Rs. ${Money.format(line.total)}', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 20),
+                              icon: const Icon(LucideIcons.trash2, size: 20),
                               tooltip: 'Maal hatayein',
                               onPressed: _busy
                                   ? null
@@ -308,12 +309,12 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           const SizedBox(height: AppSpacing.md),
           Row(children:[
             if(lines.isNotEmpty)...[
-              AppButton(label:'Hold',icon:Icons.pause,
+              AppButton(label:'Hold',icon:LucideIcons.pause,
                 style:AppButtonStyle.secondary,onPressed:_busy?null:_hold),
               const SizedBox(width:AppSpacing.sm),
             ],
             Expanded(child:AppButton(
-              label:'Payment',icon:Icons.payments_outlined,fullWidth:true,
+              label:'Payment',icon:LucideIcons.wallet,fullWidth:true,
               onPressed:_busy||lines.isEmpty?null:()=>_pay(subtotal),
             )),
           ]),
@@ -356,7 +357,7 @@ class _BillSummaryView extends StatelessWidget {
           Center(child: CircleAvatar(
             radius: 28,
             backgroundColor: theme.colorScheme.primaryContainer,
-            child: Icon(Icons.check, size: 32, color: theme.colorScheme.primary),
+            child: Icon(LucideIcons.check, size: 32, color: theme.colorScheme.primary),
           )),
         const SizedBox(height: AppSpacing.md),
         Text(bill.number, textAlign: TextAlign.center,
@@ -380,14 +381,14 @@ class _BillSummaryView extends StatelessWidget {
         )),
         const SizedBox(height: AppSpacing.lg),
         if (saved) ...[
-          AppButton(label: 'Bill Details', icon: Icons.receipt_long_outlined,
+          AppButton(label: 'Bill Details', icon: LucideIcons.receiptText,
             style: AppButtonStyle.secondary, fullWidth: true,
             onPressed: () => openBillDetails(context, bill.id)),
           const SizedBox(height: AppSpacing.sm),
         ],
         AppButton(
           label: saved ? 'Agla Bill' : 'Band Karein',
-          icon: saved ? Icons.add : Icons.check,
+          icon: saved ? LucideIcons.plus : LucideIcons.check,
           fullWidth: true,
           onPressed: () => Navigator.pop(context),
         ),

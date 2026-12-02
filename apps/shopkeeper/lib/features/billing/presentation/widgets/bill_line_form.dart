@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -112,7 +113,7 @@ class _BillLineFormState extends State<BillLineForm> {
         const SizedBox(height: AppSpacing.lg),
         AppButton(
           label: 'Save Karein',
-          icon: Icons.check,
+          icon: LucideIcons.check,
           fullWidth: true,
           onPressed: _submit,
         ),

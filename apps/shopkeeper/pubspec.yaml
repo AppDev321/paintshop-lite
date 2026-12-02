@@ -29,6 +29,7 @@ environment:
 # versions available, run `flutter pub outdated`.
 dependencies:
   material_ui: ^1.1.0
+  lucide_icons_flutter: ^4.0.5
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.5.0

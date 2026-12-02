@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +46,7 @@ class _BillProductPickerState extends State<BillProductPicker> {
     children: [
       AppTextField(
         label: 'Maal talash karein',
-        prefixIcon: Icons.search,
+        prefixIcon: LucideIcons.search,
         onChanged: _search,
       ),
       const SizedBox(height: AppSpacing.sm),

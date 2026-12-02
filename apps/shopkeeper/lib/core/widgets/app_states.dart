@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_spacing.dart';
@@ -27,7 +28,7 @@ class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
     super.key,
     required this.message,
-    this.icon = Icons.inbox_outlined,
+    this.icon = LucideIcons.inbox,
     this.iconColor,
     this.description,
     this.actionLabel,
@@ -86,7 +87,7 @@ class AppErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppEmptyState(
     message: message,
-    icon: Icons.error_outline,
+    icon: LucideIcons.circleAlert,
     iconColor: Theme.of(context).colorScheme.error,
     actionLabel: retryLabel,
     onAction: onRetry,

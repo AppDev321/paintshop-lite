@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_spacing.dart';
@@ -48,7 +49,7 @@ Future<T?> showAppBottomSheet<T>(
                       IconButton(
                         tooltip: 'Band karein',
                         onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(LucideIcons.x),
                       ),
                     ],
                   ),
