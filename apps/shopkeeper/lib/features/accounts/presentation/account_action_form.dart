@@ -117,13 +117,13 @@ class _AccountActionFormState extends State<AccountActionForm> {
           const SizedBox(height: AppSpacing.sm),
           if (!_adjustment || !_increase)
             CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _allowNegative,
-            title: const Text('Kam balance ho to bhi save karein'),
-            onChanged: (value) => setState(() {
-              _allowNegative = value ?? false;
-            }),
-          ),
+              contentPadding: EdgeInsets.zero,
+              value: _allowNegative,
+              title: const Text('Kam balance ho to bhi save karein'),
+              onChanged: (value) => setState(() {
+                _allowNegative = value ?? false;
+              }),
+            ),
           const SizedBox(height: AppSpacing.md),
           AppButton(
             label: 'Save Karein',

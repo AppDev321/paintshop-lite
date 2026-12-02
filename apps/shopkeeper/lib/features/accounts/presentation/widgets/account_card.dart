@@ -6,11 +6,7 @@ import '../../../../core/utils/money.dart';
 import '../../models/account.dart';
 
 class AccountCard extends StatelessWidget {
-  const AccountCard({
-    super.key,
-    required this.account,
-    this.onTap,
-  });
+  const AccountCard({super.key, required this.account, this.onTap});
 
   final Account account;
   final VoidCallback? onTap;

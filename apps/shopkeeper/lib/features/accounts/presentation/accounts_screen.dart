@@ -96,10 +96,7 @@ class _AccountsContent extends StatelessWidget {
       builder: (_) => TransferForm(rows: accounts),
     );
     if (values != null && context.mounted) {
-      await _run(
-        context,
-        () => controller.transfer(values),
-      );
+      await _run(context, () => controller.transfer(values));
     }
   }
 

@@ -57,12 +57,17 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         },
       );
       if (mounted) {
-        showAppMessage(context, 'Maal save ho gaya.', type: AppMessageType.success);
+        showAppMessage(
+          context,
+          'Maal save ho gaya.',
+          type: AppMessageType.success,
+        );
       }
     } catch (error) {
       if (mounted) {
         showAppMessage(
-          context, ProductsController.errorMessage(error),
+          context,
+          ProductsController.errorMessage(error),
           type: AppMessageType.error,
         );
       }
@@ -106,9 +111,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                   : _ProductList(
                       key: ObjectKey(items),
                       initial: items,
-                      load: (offset) => ref.read(
-                        productsControllerProvider.notifier,
-                      ).next(query, offset),
+                      load: (offset) => ref
+                          .read(productsControllerProvider.notifier)
+                          .next(query, offset),
                       onEdit: _saving ? null : (product) => _edit(product),
                     ),
             ),
@@ -185,11 +190,11 @@ class _ProductListState extends State<_ProductList> {
       return ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         title: Text(product.name),
-        subtitle: Text(
-          '${product.details}${product.active ? '' : ' · Band'}',
-        ),
+        subtitle: Text('${product.details}${product.active ? '' : ' · Band'}'),
         trailing: Text(
-          product.rate == null ? 'Rate nahi' : 'Rs. ${Money.format(product.rate!)}',
+          product.rate == null
+              ? 'Rate nahi'
+              : 'Rs. ${Money.format(product.rate!)}',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         onTap: widget.onEdit == null ? null : () => widget.onEdit!(product),

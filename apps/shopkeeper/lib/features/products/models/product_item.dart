@@ -23,9 +23,13 @@ class ProductItem {
   final String color;
   final String grade;
 
-  String get details => [brand, size, color, grade, unit]
-      .where((value) => value.isNotEmpty)
-      .join(' · ');
+  String get details => [
+    brand,
+    size,
+    color,
+    grade,
+    unit,
+  ].where((value) => value.isNotEmpty).join(' · ');
 }
 
 class ProductInput {

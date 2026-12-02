@@ -72,7 +72,7 @@ class TransfersRepository {
             fromName: row.read<String>('from_name'),
             toName: row.read<String>('to_name'),
             amount: row.read<int>('amount'),
-                  notes: row.readNullable<String>('notes') ?? '',
+            notes: row.readNullable<String>('notes') ?? '',
             date: row.read<String>('business_date'),
             cancelled: row.read<String>('status') == 'cancelled',
             version: row.read<int>('version'),
@@ -80,5 +80,4 @@ class TransfersRepository {
         )
         .toList();
   }
-
 }

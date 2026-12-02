@@ -17,9 +17,13 @@ class ProductForm extends StatefulWidget {
 class _ProductFormState extends State<ProductForm> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.product?.name);
-  late final _unit = TextEditingController(text: widget.product?.unit ?? 'Piece');
+  late final _unit = TextEditingController(
+    text: widget.product?.unit ?? 'Piece',
+  );
   late final _rate = TextEditingController(
-    text: widget.product?.rate == null ? '' : Money.format(widget.product!.rate!),
+    text: widget.product?.rate == null
+        ? ''
+        : Money.format(widget.product!.rate!),
   );
   late final _brand = TextEditingController(text: widget.product?.brand);
   late final _category = TextEditingController(text: widget.product?.category);
@@ -31,7 +35,14 @@ class _ProductFormState extends State<ProductForm> {
   @override
   void dispose() {
     for (final controller in [
-      _name, _unit, _rate, _brand, _category, _size, _color, _grade,
+      _name,
+      _unit,
+      _rate,
+      _brand,
+      _category,
+      _size,
+      _color,
+      _grade,
     ]) {
       controller.dispose();
     }
@@ -45,17 +56,20 @@ class _ProductFormState extends State<ProductForm> {
     if (!_form.currentState!.validate()) {
       return;
     }
-    Navigator.pop(context, ProductInput(
-      name: _name.text,
-      unit: _unit.text,
-      rate: _rate.text.trim().isEmpty ? null : Money.parse(_rate.text),
-      brand: _brand.text,
-      category: _category.text,
-      size: _size.text,
-      color: _color.text,
-      grade: _grade.text,
-      active: _active,
-    ));
+    Navigator.pop(
+      context,
+      ProductInput(
+        name: _name.text,
+        unit: _unit.text,
+        rate: _rate.text.trim().isEmpty ? null : Money.parse(_rate.text),
+        brand: _brand.text,
+        category: _category.text,
+        size: _size.text,
+        color: _color.text,
+        grade: _grade.text,
+        active: _active,
+      ),
+    );
   }
 
   @override
@@ -65,7 +79,11 @@ class _ProductFormState extends State<ProductForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppTextField(label: 'Maal ka naam', controller: _name, validator: _required),
+        AppTextField(
+          label: 'Maal ka naam',
+          controller: _name,
+          validator: _required,
+        ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(label: 'Unit', controller: _unit, validator: _required),
         const SizedBox(height: AppSpacing.md),

@@ -329,13 +329,21 @@ class AccountsService {
       from,
       amount,
     );
-    await _recorder.record(d, actor.read<String>('id'), now, op, 'account_transfer', id, {
-      'from': from,
-      'to': to,
-      'amount': amount,
-      'notes': notes,
-      'ledger': ledger,
-    });
+    await _recorder.record(
+      d,
+      actor.read<String>('id'),
+      now,
+      op,
+      'account_transfer',
+      id,
+      {
+        'from': from,
+        'to': to,
+        'amount': amount,
+        'notes': notes,
+        'ledger': ledger,
+      },
+    );
   });
 
   Future<void> deactivate(String id) => _mutate((d, actor, now, op) async {

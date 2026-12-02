@@ -28,13 +28,18 @@ class ProductsRepository {
   final OperationRecorder _recorder;
   static const _uuid = Uuid();
 
-  Future<List<QueryRow>> _query(String sql, List<Object?> args) =>
-      _db.customSelect(
+  Future<List<QueryRow>> _query(String sql, List<Object?> args) => _db
+      .customSelect(
         sql,
-        variables: args.map((value) => value is int
-            ? Variable<int>(value)
-            : Variable<String>(value as String?)).toList(),
-      ).get();
+        variables: args
+            .map(
+              (value) => value is int
+                  ? Variable<int>(value)
+                  : Variable<String>(value as String?),
+            )
+            .toList(),
+      )
+      .get();
 
   Future<String> _actor(ActivationDetails d) async {
     final rows = await _query(
@@ -59,14 +64,22 @@ class ProductsRepository {
   }) async {
     final d = await _setup.details();
     await _actor(d);
-    final words = search.trim().toLowerCase().split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty).take(8).toList();
-    final conditions = words.map((_) =>
-      "instr(lower(p.name || ' ' || u.name || ' ' || "
-      "coalesce(b.name,'') || ' ' || coalesce(c.name,'') || ' ' || "
-      "coalesce(v.size,'') || ' ' || coalesce(v.color,'') || ' ' || "
-      "coalesce(v.grade,'')), ?) > 0"
-    ).join(' AND ');
+    final words = search
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(8)
+        .toList();
+    final conditions = words
+        .map(
+          (_) =>
+              "instr(lower(p.name || ' ' || u.name || ' ' || "
+              "coalesce(b.name,'') || ' ' || coalesce(c.name,'') || ' ' || "
+              "coalesce(v.size,'') || ' ' || coalesce(v.color,'') || ' ' || "
+              "coalesce(v.grade,'')), ?) > 0",
+        )
+        .join(' AND ');
     final rows = await _query(
       '''SELECT v.id, p.name, u.name AS unit, v.sale_rate,
          v.is_active AND p.is_active AS active,
@@ -83,23 +96,30 @@ class ProductsRepository {
          LIMIT 40 OFFSET ?''',
       [d.shopId, ...words, offset],
     );
-    return rows.map((row) => ProductItem(
-      id: row.read<String>('id'),
-      name: row.read<String>('name'),
-      unit: row.read<String>('unit'),
-      rate: row.readNullable<int>('sale_rate'),
-      active: row.read<int>('active') == 1,
-      brand: row.readNullable<String>('brand') ?? '',
-      category: row.readNullable<String>('category') ?? '',
-      size: row.readNullable<String>('size') ?? '',
-      color: row.readNullable<String>('color') ?? '',
-      grade: row.readNullable<String>('grade') ?? '',
-    )).toList();
+    return rows
+        .map(
+          (row) => ProductItem(
+            id: row.read<String>('id'),
+            name: row.read<String>('name'),
+            unit: row.read<String>('unit'),
+            rate: row.readNullable<int>('sale_rate'),
+            active: row.read<int>('active') == 1,
+            brand: row.readNullable<String>('brand') ?? '',
+            category: row.readNullable<String>('category') ?? '',
+            size: row.readNullable<String>('size') ?? '',
+            color: row.readNullable<String>('color') ?? '',
+            grade: row.readNullable<String>('grade') ?? '',
+          ),
+        )
+        .toList();
   }
 
   // Table names are internal constants, never user input.
   Future<String?> _lookup(
-    String table, String shop, String name, String now,
+    String table,
+    String shop,
+    String name,
+    String now,
   ) async {
     name = name.trim();
     if (name.isEmpty) {
@@ -123,10 +143,19 @@ class ProductsRepository {
   Future<void> save(ProductInput input, {String? id}) async {
     final name = input.name.trim();
     final unit = input.unit.trim();
-    if (name.isEmpty || unit.isEmpty ||
-        [name, unit, input.brand, input.category, input.size, input.color,
-          input.grade].any((value) => value.trim().length > 120) ||
-        (input.rate != null && (input.rate! <= 0 || input.rate! > 99999999999))) {
+    if (name.isEmpty ||
+        unit.isEmpty ||
+        [
+          name,
+          unit,
+          input.brand,
+          input.category,
+          input.size,
+          input.color,
+          input.grade,
+        ].any((value) => value.trim().length > 120) ||
+        (input.rate != null &&
+            (input.rate! <= 0 || input.rate! > 99999999999))) {
       throw const FormatException('Maal ki maloomat sahi likhein.');
     }
     final d = await _setup.details();
@@ -149,9 +178,17 @@ class ProductsRepository {
         previous = rows.single;
       }
       final unitId = (await _lookup('product_units', d.shopId, unit, now))!;
-      final brandId = await _lookup('product_brands', d.shopId, input.brand, now);
+      final brandId = await _lookup(
+        'product_brands',
+        d.shopId,
+        input.brand,
+        now,
+      );
       final categoryId = await _lookup(
-        'product_categories', d.shopId, input.category, now,
+        'product_categories',
+        d.shopId,
+        input.category,
+        now,
       );
       final parents = await _query(
         '''SELECT id FROM products WHERE shop_id = ?
@@ -160,7 +197,8 @@ class ProductsRepository {
         [d.shopId, name, brandId, categoryId],
       );
       final productId = parents.isEmpty
-          ? _uuid.v4() : parents.single.read<String>('id');
+          ? _uuid.v4()
+          : parents.single.read<String>('id');
       if (parents.isEmpty) {
         await _db.customStatement(
           '''INSERT INTO products
@@ -182,8 +220,17 @@ class ProductsRepository {
            AND lower(trim(coalesce(color,''))) = lower(?)
            AND lower(trim(coalesce(grade,''))) = lower(?)
            AND packing_value_milli IS ? AND packing_unit_id IS ?''',
-        [d.shopId, productId, unitId, variantId, size, color, grade,
-         packing, packingUnit],
+        [
+          d.shopId,
+          productId,
+          unitId,
+          variantId,
+          size,
+          color,
+          grade,
+          packing,
+          packingUnit,
+        ],
       );
       if (duplicate.isNotEmpty) {
         throw StateError('Yeh maal pehle se mojood hai.');
@@ -195,40 +242,75 @@ class ProductsRepository {
              (id,shop_id,product_id,unit_id,size,color,grade,sale_rate,
               is_active,created_at,updated_at)
              VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-          [variantId, d.shopId, productId, unitId, size, color, grade,
-           input.rate, active, now, now],
+          [
+            variantId,
+            d.shopId,
+            productId,
+            unitId,
+            size,
+            color,
+            grade,
+            input.rate,
+            active,
+            now,
+            now,
+          ],
         );
       } else {
         await _db.customStatement(
           '''UPDATE product_variants SET product_id = ?, unit_id = ?,
              size = ?, color = ?, grade = ?, sale_rate = ?, is_active = ?,
              updated_at = ?, version = version + 1 WHERE shop_id = ? AND id = ?''',
-          [productId, unitId, size, color, grade, input.rate, active,
-           now, d.shopId, variantId],
+          [
+            productId,
+            unitId,
+            size,
+            color,
+            grade,
+            input.rate,
+            active,
+            now,
+            d.shopId,
+            variantId,
+          ],
         );
       }
       await _recorder.record(
-        d, actor, now, _uuid.v4(),
+        d,
+        actor,
+        now,
+        _uuid.v4(),
         previous == null ? 'create_product' : 'edit_product',
         variantId,
         {
-          'id': variantId, 'product_id': productId, 'name': name,
-          'unit_id': unitId, 'unit': unit, 'brand_id': brandId,
-          'brand': input.brand.trim(), 'category_id': categoryId,
-          'category': input.category.trim(), 'size': size, 'color': color,
-          'grade': grade, 'sale_rate': input.rate, 'is_active': input.active,
+          'id': variantId,
+          'product_id': productId,
+          'name': name,
+          'unit_id': unitId,
+          'unit': unit,
+          'brand_id': brandId,
+          'brand': input.brand.trim(),
+          'category_id': categoryId,
+          'category': input.category.trim(),
+          'size': size,
+          'color': color,
+          'grade': grade,
+          'sale_rate': input.rate,
+          'is_active': input.active,
           'version': (previous?.read<int>('version') ?? 0) + 1,
         },
-        before: previous == null ? null : {
-          'product_id': previous.read<String>('product_id'),
-          'unit_id': previous.read<String>('unit_id'),
-          'sale_rate': previous.readNullable<int>('sale_rate'),
-          'size': previous.readNullable<String>('size'),
-          'color': previous.readNullable<String>('color'),
-          'grade': previous.readNullable<String>('grade'),
-          'is_active': previous.read<int>('is_active') == 1,
-          'version': previous.read<int>('version'),
-        },
+        before: previous == null
+            ? null
+            : {
+                'product_id': previous.read<String>('product_id'),
+                'unit_id': previous.read<String>('unit_id'),
+                'sale_rate': previous.readNullable<int>('sale_rate'),
+                'size': previous.readNullable<String>('size'),
+                'color': previous.readNullable<String>('color'),
+                'grade': previous.readNullable<String>('grade'),
+                'is_active': previous.read<int>('is_active') == 1,
+                'version': previous.read<int>('version'),
+              },
       );
     });
   }

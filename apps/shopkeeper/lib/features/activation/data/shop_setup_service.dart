@@ -162,7 +162,14 @@ class ShopSetupService {
         '''INSERT INTO accounts
            (id,shop_id,name,account_type,account_category,worker_id,
             created_at,updated_at) VALUES (?,?,?,'asset','cash',?,?,?)''',
-        [const Uuid().v4(), details.shopId, '$ownerName Cash', ownerId, now, now],
+        [
+          const Uuid().v4(),
+          details.shopId,
+          '$ownerName Cash',
+          ownerId,
+          now,
+          now,
+        ],
       );
       await _db.customStatement(
         '''INSERT INTO accounts
