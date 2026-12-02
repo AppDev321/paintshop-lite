@@ -64,20 +64,49 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
   int get _advance => !_useAdvance || _customer == null || _total <= 0
       ? 0
       : (_customer!.advance < _total ? _customer!.advance : _total);
-  int get _oldDue => (_customer?.balance ?? 0).clamp(0,99999999999).toInt();
+  int get _oldDue => (_customer?.balance ?? 0).clamp(0, 99999999999).toInt();
   int get _maximum => _total - _advance + _oldDue;
-  int get _salePaid => (_received??0).clamp(0,(_total-_advance).clamp(0,99999999999)).toInt();
-  int get _recovered => ((_received??0)-_salePaid).clamp(0,_oldDue).toInt();
-  int get _newDue => (_total-_advance-_salePaid).clamp(0,99999999999).toInt();
+  int get _salePaid => (_received ?? 0)
+      .clamp(0, (_total - _advance).clamp(0, 99999999999))
+      .toInt();
+  int get _recovered =>
+      ((_received ?? 0) - _salePaid).clamp(0, _oldDue).toInt();
+  int get _newDue =>
+      (_total - _advance - _salePaid).clamp(0, 99999999999).toInt();
 
-  Widget _amountRow(String label,int amount,{bool strong=false,bool warning=false}){
-    final theme=Theme.of(context);
-    return Padding(padding:const EdgeInsets.symmetric(vertical:AppSpacing.xs),child:Row(children:[
-      Expanded(child:Text(label,style:strong?theme.textTheme.titleMedium:null)),
-      Text('Rs. ${Money.format(amount)}',style:theme.textTheme.titleSmall?.copyWith(
-        fontWeight:FontWeight.w700,color:warning?theme.colorScheme.error:strong?theme.colorScheme.primary:null)),
-    ]));
+  Widget _amountRow(
+    String label,
+    int amount, {
+    bool strong = false,
+    bool warning = false,
+  }) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: strong ? theme.textTheme.titleMedium : null,
+            ),
+          ),
+          Text(
+            'Rs. ${Money.format(amount)}',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: warning
+                  ? theme.colorScheme.error
+                  : strong
+                  ? theme.colorScheme.primary
+                  : null,
+            ),
+          ),
+        ],
+      ),
+    );
   }
+
   Future<void> _selectCustomer() async {
     final customer = await showAppBottomSheet<KhataPerson>(
       context,
@@ -278,115 +307,179 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children:[
-                Row(children:[
-                  CircleAvatar(backgroundColor:colors.primaryContainer,child:Icon(LucideIcons.userRound,color:colors.primary)),
-                  const SizedBox(width:AppSpacing.md),
-                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Text(_customer?.name ?? 'Cash customer',style:theme.textTheme.titleMedium),
-                    Text(_customer?.phone ?? 'Customer select karein (optional)',style:theme.textTheme.bodySmall),
-                  ])),
-                  if(_customer!=null) IconButton(tooltip:'Customer hatayein',icon:const Icon(LucideIcons.x),onPressed:(){
-                    setState((){
-                      _customer=null;_name.clear();_phone.clear();_useAdvance=false;_showCustomer=false;_validationError=null;
-                      if(!_editedAmount&&_extra.isEmpty){_paid.text=Money.format(_total);}
-                    });
-                  }),
-                ]),
-                const SizedBox(height:AppSpacing.sm),
-                OutlinedButton.icon(onPressed:_selectCustomer,icon:const Icon(LucideIcons.search),
-                  label:Text(_customer==null?'Customer Select Karein':'Customer Badlein')),
-                if(_customer==null) TextButton.icon(
-                  onPressed:()=>setState(()=>_showCustomer=!_showCustomer),
-                  icon:const Icon(LucideIcons.userRoundPlus),label:const Text('Naya Customer')),
-                if(_customer==null&&(_showCustomer||_needsCustomer))...[
-            AppTextField(
-              label: 'Naam',
-              controller: _name,
-              onChanged: (_) => setState(() {
-                _customer = null;
-                _useAdvance = false;
-              }),
-              validator: (v) =>
-                  (_needsCustomer || _phone.text.trim().isNotEmpty) &&
-                      (v ?? '').trim().isEmpty
-                  ? 'Naam zaroori hai.'
-                  : null,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Mobile',
-              controller: _phone,
-              onChanged: (_) => setState(() {
-                _customer = null;
-                _useAdvance = false;
-              }),
-              keyboardType: TextInputType.phone,
-              validator: (v) {
-                final phone = (v ?? '').trim().replaceAll(RegExp(r'[\s-]'), '');
-                if (phone.isEmpty && !_needsCustomer) {
-                  return null;
-                }
-                return RegExp(r'^(03\d{9}|\+923\d{9})$').hasMatch(phone)
-                    ? null
-                    : 'Sahi mobile likhein.';
-              },
-            ),
-
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: colors.primaryContainer,
+                        child: Icon(
+                          LucideIcons.userRound,
+                          color: colors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _customer?.name ?? 'Cash customer',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            Text(
+                              _customer?.phone ??
+                                  'Customer select karein (optional)',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_customer != null)
+                        IconButton(
+                          tooltip: 'Customer hatayein',
+                          icon: const Icon(LucideIcons.x),
+                          onPressed: () {
+                            setState(() {
+                              _customer = null;
+                              _name.clear();
+                              _phone.clear();
+                              _useAdvance = false;
+                              _showCustomer = false;
+                              _validationError = null;
+                              if (!_editedAmount && _extra.isEmpty) {
+                                _paid.text = Money.format(_total);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  OutlinedButton.icon(
+                    onPressed: _selectCustomer,
+                    icon: const Icon(LucideIcons.search),
+                    label: Text(
+                      _customer == null
+                          ? 'Customer Select Karein'
+                          : 'Customer Badlein',
+                    ),
+                  ),
+                  if (_customer == null)
+                    TextButton.icon(
+                      onPressed: () =>
+                          setState(() => _showCustomer = !_showCustomer),
+                      icon: const Icon(LucideIcons.userRoundPlus),
+                      label: const Text('Naya Customer'),
+                    ),
+                  if (_customer == null &&
+                      (_showCustomer || _needsCustomer)) ...[
+                    AppTextField(
+                      label: 'Naam',
+                      controller: _name,
+                      onChanged: (_) => setState(() {
+                        _customer = null;
+                        _useAdvance = false;
+                      }),
+                      validator: (v) =>
+                          (_needsCustomer || _phone.text.trim().isNotEmpty) &&
+                              (v ?? '').trim().isEmpty
+                          ? 'Naam zaroori hai.'
+                          : null,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Mobile',
+                      controller: _phone,
+                      onChanged: (_) => setState(() {
+                        _customer = null;
+                        _useAdvance = false;
+                      }),
+                      keyboardType: TextInputType.phone,
+                      validator: (v) {
+                        final phone = (v ?? '').trim().replaceAll(
+                          RegExp(r'[\s-]'),
+                          '',
+                        );
+                        if (phone.isEmpty && !_needsCustomer) {
+                          return null;
+                        }
+                        return RegExp(r'^(03\d{9}|\+923\d{9})$').hasMatch(phone)
+                            ? null
+                            : 'Sahi mobile likhein.';
+                      },
+                    ),
+                  ],
                 ],
-              ]),
+              ),
             ),
           ),
-          const SizedBox(height:AppSpacing.md),
-          Card(child:Padding(padding:const EdgeInsets.all(AppSpacing.md),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Text('Bill ka hisaab',style:theme.textTheme.titleMedium),
-              const SizedBox(height:AppSpacing.sm),
-              _amountRow('Naya bill',widget.subtotal),
-          if (!_showDiscount)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(() => _showDiscount = true),
-                icon: const Icon(LucideIcons.plus),
-                label: const Text('Discount'),
-              ),
-            ),
-          if (_showDiscount) ...[
-            const SizedBox(height: AppSpacing.sm),
-            AppTextField(
-              label: 'Discount (Rs.)',
-              controller: _discount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              onChanged: (_) => _changeDiscount(),
-              validator: (v) {
-                final amount = _money(v ?? '');
-                return amount == null || amount >= widget.subtotal
-                    ? 'Discount total se kam ho.'
-                    : null;
-              },
-            ),
-          ],
+          const SizedBox(height: AppSpacing.md),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Bill ka hisaab', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.sm),
+                  _amountRow('Naya bill', widget.subtotal),
+                  if (!_showDiscount)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() => _showDiscount = true),
+                        icon: const Icon(LucideIcons.plus),
+                        label: const Text('Discount'),
+                      ),
+                    ),
+                  if (_showDiscount) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    AppTextField(
+                      label: 'Discount (Rs.)',
+                      controller: _discount,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (_) => _changeDiscount(),
+                      validator: (v) {
+                        final amount = _money(v ?? '');
+                        return amount == null || amount >= widget.subtotal
+                            ? 'Discount total se kam ho.'
+                            : null;
+                      },
+                    ),
+                  ],
 
-              if((_money(_discount.text)??0)>0) _amountRow('Discount',-(_money(_discount.text)??0)),
-              if(_customer!=null) _amountRow('Purana udhaar',_oldDue,warning:_oldDue>0),
-              if(_customer!=null&&_customer!.advance>0)...[
-                _amountRow('Available advance',_customer!.advance),
-                SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Advance adjust karein'),
-                  value:_useAdvance,onChanged:(v)=>setState((){
-                    _useAdvance=v;
-                    if(!_editedAmount&&_extra.isEmpty){_paid.text=Money.format(_total-_advance);}
-                  })),
-                if(_advance>0)_amountRow('Advance adjust',-_advance),
-              ],
-              const Divider(),
-              _amountRow('Kul hisaab',_maximum,strong:true),
-            ]))),
-          const SizedBox(height:AppSpacing.lg),
-          Text('Payment accounts',style:theme.textTheme.titleMedium),
-          const SizedBox(height:AppSpacing.sm),
+                  if ((_money(_discount.text) ?? 0) > 0)
+                    _amountRow('Discount', -(_money(_discount.text) ?? 0)),
+                  if (_customer != null)
+                    _amountRow('Purana udhaar', _oldDue, warning: _oldDue > 0),
+                  if (_customer != null && _customer!.advance > 0) ...[
+                    _amountRow('Available advance', _customer!.advance),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Advance adjust karein'),
+                      value: _useAdvance,
+                      onChanged: (v) => setState(() {
+                        _useAdvance = v;
+                        if (!_editedAmount && _extra.isEmpty) {
+                          _paid.text = Money.format(_total - _advance);
+                        }
+                      }),
+                    ),
+                    if (_advance > 0) _amountRow('Advance adjust', -_advance),
+                  ],
+                  const Divider(),
+                  _amountRow('Kul hisaab', _maximum, strong: true),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text('Payment accounts', style: theme.textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.sm),
           AppTextField(
             label: 'Wasool raqam (Rs.)',
             controller: _paid,
@@ -471,22 +564,40 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               ),
             ),
 
-          const SizedBox(height:AppSpacing.md),
-          Card(color:colors.primaryContainer,child:Padding(padding:const EdgeInsets.all(AppSpacing.md),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Text('Payment summary',style:theme.textTheme.titleMedium),
-              _amountRow('Total wasool',_received??0,strong:true),
-              _amountRow('Naye bill ki payment',_salePaid),
-              if(_advance>0)_amountRow('Advance adjustment',_advance),
-              if(_oldDue>0)_amountRow('Purana udhaar wasooli',_recovered),
-              const Divider(),
-              _amountRow('Is bill ka baqi',_newDue,warning:_newDue>0),
-              if(_customer!=null)...[
-                _amountRow('Purana baqi',_oldDue-_recovered,warning:_oldDue>_recovered),
-                _amountRow('Kul baqi udhaar',_newDue+_oldDue-_recovered,strong:true,warning:_newDue+_oldDue-_recovered>0),
-              ],
-            ]))),
-          const SizedBox(height:AppSpacing.md),
+          const SizedBox(height: AppSpacing.md),
+          Card(
+            color: colors.primaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Payment summary', style: theme.textTheme.titleMedium),
+                  _amountRow('Total wasool', _received ?? 0, strong: true),
+                  _amountRow('Naye bill ki payment', _salePaid),
+                  if (_advance > 0) _amountRow('Advance adjustment', _advance),
+                  if (_oldDue > 0)
+                    _amountRow('Purana udhaar wasooli', _recovered),
+                  const Divider(),
+                  _amountRow('Is bill ka baqi', _newDue, warning: _newDue > 0),
+                  if (_customer != null) ...[
+                    _amountRow(
+                      'Purana baqi',
+                      _oldDue - _recovered,
+                      warning: _oldDue > _recovered,
+                    ),
+                    _amountRow(
+                      'Kul baqi udhaar',
+                      _newDue + _oldDue - _recovered,
+                      strong: true,
+                      warning: _newDue + _oldDue - _recovered > 0,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
           for (final commission in _commissions) ...[
             const SizedBox(height: AppSpacing.sm),
             Card(

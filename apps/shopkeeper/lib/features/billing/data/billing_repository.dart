@@ -942,18 +942,22 @@ class BillingRepository {
           allocated.single.read<int>('amount');
       final audit = await _query(
         "SELECT after_data FROM audit_history WHERE shop_id=? AND entity_id=? AND action='confirm_bill' ORDER BY created_at LIMIT 1",
-        [d.shopId,id]);
-      final snapshot = audit.isEmpty ? <String,dynamic>{} :
-        (jsonDecode(audit.single.read<String>('after_data')) as Map<String,dynamic>);
+        [d.shopId, id],
+      );
+      final snapshot = audit.isEmpty
+          ? <String, dynamic>{}
+          : (jsonDecode(audit.single.read<String>('after_data'))
+                as Map<String, dynamic>);
       final customerId = bill.readNullable<String>('customer_id');
       int? currentDue;
-      if(customerId!=null){
-        final balance=(await _query(
+      if (customerId != null) {
+        final balance = (await _query(
           '''SELECT coalesce(sum(e.debit_amount-e.credit_amount),0) AS due
              FROM ledger_entries e JOIN accounts a ON a.shop_id=e.shop_id AND a.id=e.account_id
              WHERE e.shop_id=? AND e.customer_id=? AND a.system_code='customer_receivable' ''',
-          [d.shopId,customerId])).single;
-        currentDue=balance.read<int>('due');
+          [d.shopId, customerId],
+        )).single;
+        currentDue = balance.read<int>('due');
       }
       return BillReceipt(
         customerCurrentDue: currentDue,

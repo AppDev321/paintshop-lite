@@ -357,19 +357,37 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             _amount(context, 'Is bill ka baqi', 0),
         ]),
         if (bill.customerCurrentDue != null) ...[
-          const SizedBox(height:AppSpacing.md),
+          const SizedBox(height: AppSpacing.md),
           _card([
-            Row(children:[
-              Icon(LucideIcons.wallet,color:theme.colorScheme.primary),
-              const SizedBox(width:AppSpacing.sm),
-              Expanded(child:Text('Customer Khata',style:theme.textTheme.titleMedium)),
-            ]),
-            if(s.previousDue!=null)_amount(context,'Bill se pehle udhaar',s.previousDue!),
-            if(s.oldRecovery>0)_amount(context,'Purana udhaar wasooli',s.oldRecovery),
-            if(s.advanceApplied>0)_amount(context,'Advance adjustment',s.advanceApplied),
+            Row(
+              children: [
+                Icon(LucideIcons.wallet, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Customer Khata',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            if (s.previousDue != null)
+              _amount(context, 'Bill se pehle udhaar', s.previousDue!),
+            if (s.oldRecovery > 0)
+              _amount(context, 'Purana udhaar wasooli', s.oldRecovery),
+            if (s.advanceApplied > 0)
+              _amount(context, 'Advance adjustment', s.advanceApplied),
             const Divider(),
-            _highlight(context,'Abhi kul baqi udhaar',bill.customerCurrentDue!,warning:false),
-            Text('Customer ke tamam bills ka current hisaab',style:theme.textTheme.bodySmall),
+            _highlight(
+              context,
+              'Abhi kul baqi udhaar',
+              bill.customerCurrentDue!,
+              warning: false,
+            ),
+            Text(
+              'Customer ke tamam bills ka current hisaab',
+              style: theme.textTheme.bodySmall,
+            ),
           ]),
         ],
         if (bill.commissions.isNotEmpty) ...[

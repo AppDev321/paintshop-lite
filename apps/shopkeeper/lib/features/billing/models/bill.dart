@@ -126,7 +126,8 @@ class BillSummary {
   final int oldRecovery;
   final int advanceApplied;
   int get totalReceived => paid - advanceApplied + oldRecovery;
-  int? get customerDue => previousDue == null ? null : previousDue! - oldRecovery + due;
+  int? get customerDue =>
+      previousDue == null ? null : previousDue! - oldRecovery + due;
 
   int get due => total - paid;
 }
