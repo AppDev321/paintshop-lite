@@ -55,6 +55,7 @@ class BillPaymentInput {
   const BillPaymentInput({
     required this.accountId,
     required this.paid,
+    this.extraPayments = const [],
     required this.discount,
     required this.customerName,
     required this.customerPhone,
@@ -62,9 +63,24 @@ class BillPaymentInput {
 
   final String? accountId;
   final int paid;
+  final List<BillPaymentPart> extraPayments;
+
+  int get primaryAmount => paid - extraPayments.fold<int>(0, (sum, p) => sum + p.amount);
+
+  List<BillPaymentPart> get payments => [
+    if (primaryAmount > 0 && accountId != null) BillPaymentPart(accountId!, primaryAmount),
+    ...extraPayments,
+  ];
   final int discount;
   final String customerName;
   final String customerPhone;
+}
+
+class BillPaymentPart {
+  const BillPaymentPart(this.accountId, this.amount);
+
+  final String accountId;
+  final int amount;
 }
 
 class BillSummary {

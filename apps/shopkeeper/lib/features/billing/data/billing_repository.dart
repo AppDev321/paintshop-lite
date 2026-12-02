@@ -236,14 +236,26 @@ class BillingRepository {
         )) {
       throw const FormatException('Maal ki quantity aur rate sahi likhein.');
     }
-    final subtotal = lines.fold<int>(0, (sum, line) => sum + line.total);
+    var subtotal = 0;
+    for (final line in lines) {
+      subtotal += line.total;
+      if (subtotal > 99999999999) {
+        throw const FormatException('Bill ki raqam zyada hai.');
+      }
+    }
     final total = subtotal - input.discount;
+    final payments = input.payments;
     if (subtotal > 99999999999 ||
         input.discount < 0 ||
         total <= 0 ||
         input.paid < 0 ||
         input.paid > total ||
-        (input.paid > 0 && input.accountId == null)) {
+        input.primaryAmount < 0 ||
+        (input.primaryAmount > 0 && input.accountId == null) ||
+        payments.length > 20 ||
+        payments.any((p) => p.amount <= 0 || p.amount > total) ||
+        payments.map((p) => p.accountId).toSet().length != payments.length ||
+        payments.fold<int>(0, (sum, p) => sum + p.amount) != input.paid) {
       throw const FormatException('Bill aur payment ki raqam sahi likhein.');
     }
     final d = await _setup.details();
@@ -256,11 +268,11 @@ class BillingRepository {
       if ((await _missing(d, date)).isNotEmpty) {
         throw StateError('Pehle aaj ka opening balance likhein.');
       }
-      if (input.paid > 0) {
+      for (final payment in payments) {
         final accounts = await _query(
           '''SELECT id FROM accounts WHERE shop_id = ? AND id = ?
              AND is_active = 1 AND account_category IN ('cash','bank','wallet')''',
-          [d.shopId, input.accountId!],
+          [d.shopId, payment.accountId],
         );
         if (accounts.length != 1) {
           throw StateError('Sahi payment account select karein.');
@@ -424,60 +436,35 @@ class BillingRepository {
             debitCustomerId: customer,
           ),
         );
-        if (input.paid > 0) {
-          postings.add(
-            await _ledger.post(
-              d,
-              actor,
-              now,
-              op,
-              id,
-              'bill_payment',
-              'Bill $number payment',
-              input.accountId!,
-              receivable,
-              input.paid,
-              creditCustomerId: customer,
-            ),
-          );
+        for (final payment in payments) {
+          postings.add(await _ledger.post(
+            d, actor, now, op, id, 'bill_payment',
+            'Bill $number payment', payment.accountId, receivable,
+            payment.amount, creditCustomerId: customer,
+          ));
         }
       } else {
-        postings.add(
-          await _ledger.post(
-            d,
-            actor,
-            now,
-            op,
-            id,
-            'bill_sale',
-            'Bill $number',
-            input.accountId!,
-            sales,
-            total,
-          ),
-        );
+        for (final payment in payments) {
+          postings.add(await _ledger.post(
+            d, actor, now, op, id, 'bill_sale',
+            'Bill $number', payment.accountId, sales, payment.amount,
+          ));
+        }
       }
-      String? paymentId;
-      if (input.paid > 0) {
-        paymentId = _uuid.v4();
+      final paymentRecords = <Map<String, Object?>>[];
+      for (final payment in payments) {
+        final paymentId = _uuid.v4();
         await _db.customStatement(
           '''INSERT INTO bill_payments
              (id,shop_id,worker_id,device_id,business_date,bill_id,account_id,
               amount,verified_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-          [
-            paymentId,
-            d.shopId,
-            actor,
-            d.deviceId,
-            date,
-            id,
-            input.accountId,
-            input.paid,
-            now,
-            now,
-            now,
-          ],
+          [paymentId,d.shopId,actor,d.deviceId,date,id,payment.accountId,
+           payment.amount,now,now,now],
         );
+        paymentRecords.add({
+          'id':paymentId, 'account_id':payment.accountId, 'amount':payment.amount,
+          'status':'confirmed',
+        });
       }
       await _db.customStatement(
         'UPDATE local_device_state SET next_bill_sequence = ? WHERE device_id = ?',
@@ -494,8 +481,7 @@ class BillingRepository {
         'discount': input.discount,
         'total': total,
         'paid': input.paid,
-        'payment_id': paymentId,
-        'account_id': input.accountId,
+        'payments': paymentRecords,
         'items': items,
         'ledger': postings,
       });
