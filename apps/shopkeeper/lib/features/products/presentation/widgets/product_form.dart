@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
@@ -6,7 +7,9 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../models/product_item.dart';
 
 class ProductForm extends StatefulWidget {
-  const ProductForm({super.key, this.product});
+  const ProductForm({super.key, this.product, this.initialName = ''});
+
+  final String initialName;
 
   final ProductItem? product;
 
@@ -16,7 +19,7 @@ class ProductForm extends StatefulWidget {
 
 class _ProductFormState extends State<ProductForm> {
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.product?.name);
+  late final _name = TextEditingController(text: widget.product?.name ?? widget.initialName);
   late final _unit = TextEditingController(
     text: widget.product?.unit ?? 'Piece',
   );
@@ -129,7 +132,7 @@ class _ProductFormState extends State<ProductForm> {
         const SizedBox(height: AppSpacing.md),
         AppButton(
           label: 'Save Karein',
-          icon: Icons.check,
+          icon: LucideIcons.check,
           fullWidth: true,
           onPressed: _submit,
         ),

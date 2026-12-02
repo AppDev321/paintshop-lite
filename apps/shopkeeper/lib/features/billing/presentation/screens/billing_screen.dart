@@ -6,6 +6,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../products/models/product_item.dart';
+import '../../../products/data/products_repository.dart';
 import '../../controllers/billing_controller.dart';
 import '../../data/billing_repository.dart';
 import '../../models/bill.dart';
@@ -32,10 +33,14 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   Future<void> _add({bool custom = false}) async {
     ProductItem? product;
     if (!custom) {
+      final repository = ref.read(productsRepositoryProvider);
       product = await showAppBottomSheet<ProductItem>(
         context,
         title: 'Maal Select Karein',
-        builder: (_) => BillProductPicker(search: _controller.search),
+        builder: (_) => BillProductPicker(
+          search: (query) => repository.search(query, activeOnly: true),
+          create: (input) => repository.save(input),
+        ),
       );
       if (product == null || !mounted) {
         return;
