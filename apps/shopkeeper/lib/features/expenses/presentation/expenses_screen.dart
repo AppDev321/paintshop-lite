@@ -1,0 +1,180 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/money.dart';
+import '../../../core/widgets/app_widgets.dart';
+import '../../../core/widgets/app_amount_row.dart';
+import '../../../core/finance/ledger_repository.dart';
+import '../../billing/data/billing_repository.dart';
+import '../../billing/models/bill.dart';
+import '../data/expenses_repository.dart';
+import '../models/expense.dart';
+
+class ExpensesScreen extends ConsumerStatefulWidget {
+  const ExpensesScreen({super.key});
+  @override
+  ConsumerState<ExpensesScreen> createState()=>_ExpensesScreenState();
+}
+class _ExpensesScreenState extends ConsumerState<ExpensesScreen>{
+  final _search=TextEditingController();
+  late Future<List<Expense>> _future=ref.read(expensesRepositoryProvider).list('');
+  bool _busy=false;
+  int _limit=40;
+  @override
+  void dispose(){_search.dispose();super.dispose();}
+  void _reload(){
+    _limit=40;
+    final future=ref.read(expensesRepositoryProvider).list(_search.text.trim());
+    setState((){_future=future;});
+  }
+  Future<void> _more()async{
+    if(_busy){return;}
+    setState(()=>_busy=true);
+    try{
+      final current=await _future;
+      final next=await ref.read(expensesRepositoryProvider).list(_search.text.trim(),offset:current.length);
+      if(mounted){setState((){_limit=current.length+40;_future=Future.value([...current,...next]);});}
+    }finally{if(mounted){setState(()=>_busy=false);}}
+  }
+  Future<void> _form([Expense? expense])async{
+    if(_busy){return;}
+    setState(()=>_busy=true);
+    try{
+      final accounts=(await ref.read(billingRepositoryProvider).options()).accounts;
+      if(!mounted){return;}
+      final input=await showAppBottomSheet<ExpenseInput>(context,title:expense==null?'Naya Kharcha':'Kharcha Payment',
+        builder:(_)=>_ExpenseForm(accounts:accounts,expense:expense));
+      if(input==null||!mounted){return;}
+      final repo=ref.read(expensesRepositoryProvider);
+      if(expense==null){await repo.save(input);}else{await repo.pay(expense.id,input.account!,input.paid);}
+      if(mounted){_reload();}
+    }catch(e){if(mounted){showAppMessage(context,e is StateError?e.message.toString():e is FormatException?e.message:'Kharcha save nahi hua.',isError:true);}}
+    finally{if(mounted){setState(()=>_busy=false);}}
+  }
+  Future<void> _cancel(Expense expense)async{
+    final yes=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+      title:const Text('Kharcha cancel karein?'),content:Text(expense.name),actions:[
+        TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Nahi')),
+        TextButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Cancel karein')),
+      ]));
+    if(yes!=true||!mounted){return;}
+    try{await ref.read(expensesRepositoryProvider).cancel(expense.id);if(mounted){_reload();}}
+    catch(e){if(mounted){showAppMessage(context,e is StateError?e.message.toString():'Cancel nahi hua.',isError:true);}}
+  }
+  @override
+  Widget build(BuildContext context){
+    final theme=Theme.of(context);
+    final colors=theme.colorScheme;
+    return Padding(padding:const EdgeInsets.all(AppSpacing.lg),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        AppButton(label:'Naya Kharcha',icon:LucideIcons.plus,onPressed:_busy?null:()=>_form()),
+        const SizedBox(height:AppSpacing.md),
+        AppTextField(label:'Naam, category ya tareekh',controller:_search,prefixIcon:LucideIcons.search,onChanged:(_)=>_reload()),
+        const SizedBox(height:AppSpacing.lg),
+        Expanded(child:FutureBuilder<List<Expense>>(future:_future,builder:(context,snapshot){
+          if(snapshot.connectionState!=ConnectionState.done){return const AppLoading();}
+          if(snapshot.hasError){return AppErrorState(message:'Kharchay load nahi huay.',onRetry:_reload);}
+          final rows=snapshot.data??[];
+          if(rows.isEmpty){return const AppEmptyState(message:'Abhi koi kharcha nahi.');}
+          return ListView.separated(itemCount:rows.length+(rows.length==_limit?1:0),
+            separatorBuilder:(_,_)=>const SizedBox(height:AppSpacing.md),
+            itemBuilder:(context,i){
+              if(i==rows.length){return TextButton(onPressed:_busy?null:_more,child:const Text('Aur dekhein'));}
+              final e=rows[i];
+              final status=e.cancelled?'Cancelled':e.due==0?'Paid':e.paid>0?'Partial':'Pending';
+              final color=e.cancelled?colors.onSurfaceVariant:e.due==0?colors.primary:e.paid>0?const Color(0xFF92400E):colors.error;
+              return Card(margin:EdgeInsets.zero,child:Padding(padding:const EdgeInsets.all(AppSpacing.lg),
+                child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  Row(children:[
+                    Icon(LucideIcons.wallet,color:colors.primary),
+                    const SizedBox(width:AppSpacing.sm),
+                    Expanded(child:Text(e.name,style:theme.textTheme.titleMedium)),
+                    const SizedBox(width:AppSpacing.sm),
+                    Container(padding:const EdgeInsets.symmetric(horizontal:AppSpacing.sm,vertical:AppSpacing.xs),
+                      decoration:BoxDecoration(color:color.withValues(alpha:.10),borderRadius:BorderRadius.circular(20)),
+                      child:Text(status,style:TextStyle(color:color))),
+                  ]),
+                  const SizedBox(height:AppSpacing.sm),
+                  Text(e.category.isEmpty?e.date:'${e.date} · ${e.category}',style:theme.textTheme.bodySmall),
+                  const Divider(height:24),
+                  AppAmountRow(label:'Kul kharcha',amount:e.amount,strong:true),
+                  if(!e.cancelled)...[
+                    AppAmountRow(label:'Paid',amount:e.paid),
+                    AppAmountRow(label:'Baqi',amount:e.due,color:e.due>0?colors.error:colors.primary),
+                  ],
+                  if(e.notes.isNotEmpty)Text(e.notes,style:theme.textTheme.bodySmall),
+                  if(!e.cancelled&&e.due>0)...[
+                    const SizedBox(height:AppSpacing.md),
+                    Wrap(alignment:WrapAlignment.spaceBetween,spacing:AppSpacing.md,children:[
+                      if(e.paid==0)TextButton.icon(onPressed:_busy?null:()=>_cancel(e),icon:Icon(LucideIcons.x,color:colors.error),label:Text('Cancel',style:TextStyle(color:colors.error))),
+                      FilledButton.icon(onPressed:_busy?null:()=>_form(e),icon:const Icon(LucideIcons.wallet),label:const Text('Payment')),
+                    ]),
+                  ],
+                ])));
+            });
+        })),
+      ],
+    ));
+  }
+}
+
+class _ExpenseForm extends StatefulWidget{
+  const _ExpenseForm({required this.accounts,this.expense});
+  final List<BillAccount> accounts;
+  final Expense? expense;
+  @override
+  State<_ExpenseForm> createState()=>_ExpenseFormState();
+}
+class _ExpenseFormState extends State<_ExpenseForm>{
+  final _key=GlobalKey<FormState>();
+  final _name=TextEditingController(),_amount=TextEditingController(),_category=TextEditingController(),_notes=TextEditingController();
+  late final _paid=TextEditingController(text:widget.expense==null?'':Money.format(widget.expense!.due));
+  late String _date=businessDate(DateTime.now().toUtc().toIso8601String());
+  late String? _account=widget.accounts.where((a)=>a.defaultCash).firstOrNull?.id??widget.accounts.firstOrNull?.id;
+  bool _full=true;
+  int? _money(String v){try{return Money.parse(v.trim().isEmpty?'0':v);}on FormatException{return null;}}
+  @override
+  void dispose(){for(final c in [_name,_amount,_category,_notes,_paid]){c.dispose();}super.dispose();}
+  @override
+  Widget build(BuildContext context){
+    final existing=widget.expense;
+    final amount=existing?.due??_money(_amount.text)??0;
+    final paid=existing==null&&_full?amount:_money(_paid.text)??0;
+    return Form(key:_key,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      if(existing==null)...[
+        AppTextField(label:'Kharcha ka naam',controller:_name,validator:(v)=>(v??'').trim().isEmpty?'Naam likhein.':null),
+        const SizedBox(height:AppSpacing.md),
+        AppTextField(label:'Category (optional)',controller:_category),
+        const SizedBox(height:AppSpacing.md),
+        AppTextField(label:'Kul raqam',controller:_amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),
+          onChanged:(_)=>setState((){}),validator:(v)=>(_money(v??'')??0)<=0?'Sahi raqam likhein.':null),
+        const SizedBox(height:AppSpacing.md),
+        OutlinedButton.icon(onPressed:()async{
+          final today=DateTime.parse(businessDate(DateTime.now().toUtc().toIso8601String()));
+          final date=await showDatePicker(context:context,initialDate:DateTime.parse(_date),firstDate:DateTime(2000),lastDate:today);
+          if(date!=null&&mounted){setState(()=>_date=date.toIso8601String().substring(0,10));}
+        },icon:const Icon(LucideIcons.calendarDays),label:Text(_date)),
+        SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Pura paid'),value:_full,onChanged:(v)=>setState(()=>_full=v)),
+      ]else AppAmountRow(label:'Baqi kharcha',amount:existing.due,strong:true),
+      if(existing!=null||!_full) AppTextField(label:'Abhi paid (Rs.)',controller:_paid,keyboardType:const TextInputType.numberWithOptions(decimal:true),
+        onChanged:(_)=>setState((){}),validator:(v){final n=_money(v??'');return n==null||n>amount||(existing!=null&&n<=0)?'Sahi payment likhein.':null;}),
+      if(paid>0)...[
+        const SizedBox(height:AppSpacing.md),
+        AppSelectionField(label:'Payment account',value:_account,options:widget.accounts.map((a)=>AppSelectionOption(a.id,a.name)).toList(),onChanged:(v)=>setState(()=>_account=v)),
+      ],
+      if(existing==null)...[
+        const SizedBox(height:AppSpacing.md),
+        AppTextField(label:'Note (optional)',controller:_notes),
+        AppAmountRow(label:'Baqi',amount:amount-paid),
+      ],
+      const SizedBox(height:AppSpacing.lg),
+      AppButton(label:'Save Karein',icon:LucideIcons.check,fullWidth:true,onPressed:paid>0&&_account==null?null:(){
+        if(_key.currentState!.validate()){
+          Navigator.pop(context,ExpenseInput(_name.text,_date,amount,paid,_account,_category.text,_notes.text));
+        }
+      }),
+    ]));
+  }
+}

@@ -6,6 +6,7 @@ import '../../features/workers/presentation/screens/workers_screen.dart';
 import '../../features/products/presentation/screens/products_screen.dart';
 import '../../features/billing/presentation/screens/billing_screen.dart';
 import '../../features/khata/presentation/khata_screen.dart';
+import '../../features/expenses/presentation/expenses_screen.dart';
 import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
@@ -34,6 +35,8 @@ ShellRoute buildAppShellRoute(
               ? const BillingScreen()
               : destination.path == '/khata'
               ? const KhataScreen()
+              : destination.path == '/expenses'
+              ? const ExpensesScreen()
               : const ModulePlaceholder(),
         ),
     ],
