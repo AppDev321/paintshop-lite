@@ -61,9 +61,13 @@ class WorkerLedgerEntry {
     required this.outgoing,
     required this.type,
     required this.canCorrect,
+    required this.worker,
+    required this.counterpart,
+    required this.runningBalance,
     this.sourceId,
   });
-  final String date, description, type;
+  final String date, description, type, worker, counterpart;
+  final int runningBalance;
   final String? sourceId;
   final bool canCorrect;
   final int incoming, outgoing;

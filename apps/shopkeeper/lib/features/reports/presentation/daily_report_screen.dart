@@ -242,11 +242,13 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   );
 
   Future<Uint8List> _pdf(DailyReport report) async {
+    final expenses = await ref.read(reportsRepositoryProvider).expenseDetails(report.startDate, report.endDate);
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
+        footer: (context) => pw.Align(alignment: pw.Alignment.centerRight, child: pw.Text('Page ${context.pageNumber} / ${context.pagesCount}', style: const pw.TextStyle(fontSize: 9))),
         build: (_) => [
           pw.Text(
             'Paint Shop - Business Report',
@@ -271,6 +273,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           ),
           _pdfRow('Total sales', report.sales),
           _pdfRow('Received against bills', report.billReceived),
+          _pdfRow('Net sales after returns', report.sales - report.returnTotal),
           pw.SizedBox(height: 10),
           pw.Text(
             'Customer & Returns',
@@ -340,6 +343,20 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
             cellStyle: const pw.TextStyle(fontSize: 8),
           ),
+          for (final account in report.accounts) ...[
+            pw.SizedBox(height: 8),
+            pw.Text(account.name, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+            _pdfRow('Ledger balance at period end', account.ledgerBalance),
+            _pdfRow('Full period incoming', account.fullIncoming),
+            _pdfRow('Full period outgoing', account.fullOutgoing),
+            if (account.hasOpening) _pdfRow('Ledger less expected closing', account.ledgerBalance - account.expected),
+            if (!account.hasOpening) pw.Text('Opening not recorded'),
+          ],
+          if (expenses.isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            pw.Text('Individual Expenses', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+            pw.TableHelper.fromTextArray(headers: ['Date','Expense','Total','Paid','Pending','Status'], data: expenses.map((e) => [e.date,e.name,Money.format(e.amount),Money.format(e.paid),Money.format(e.pending),e.cancelled ? 'Cancelled' : e.pending == 0 ? 'Paid' : 'Pending']).toList(), cellStyle: const pw.TextStyle(fontSize: 8)),
+          ],
           if (report.expenseCategories.isNotEmpty) ...[
             pw.SizedBox(height: 14),
             pw.Text(
@@ -399,7 +416,12 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               'Worker-held Business Funds (separate from shop cash)',
               style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
             ),
-            ...report.workers.map((w) => _pdfRow(w.name, w.balance)),
+            for (final worker in report.workers) ...[
+              pw.Text(worker.name, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+              _pdfRow('Total incoming', worker.incoming),
+              _pdfRow('Total outgoing', worker.outgoing),
+              _pdfRow('Current balance', worker.balance),
+            ],
           ],
           if (report.corrections.isNotEmpty) ...[
             pw.SizedBox(height: 14),
@@ -409,7 +431,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
             ),
             ...report.corrections.map(
               (c) => pw.Text(
-                '${c.date} · ${c.action} · ${c.entity} · ${c.worker}',
+                '${c.date} | ${c.action} | ${c.entity} | ${c.worker} | ${c.reason}',
               ),
             ),
           ],

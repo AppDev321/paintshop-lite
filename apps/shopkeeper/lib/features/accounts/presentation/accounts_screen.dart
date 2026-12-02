@@ -174,7 +174,7 @@ class _AccountsContent extends StatelessWidget {
       builder: (_) => AccountHistory(
         account: account,
         history: history,
-        canManage: state.isOwner && account.canManage,
+        canManage: state.isOwner && (account.canManage || account.canRemove),
       ),
     );
     if (!context.mounted) {

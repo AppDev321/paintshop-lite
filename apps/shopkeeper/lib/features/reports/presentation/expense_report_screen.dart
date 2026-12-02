@@ -162,13 +162,13 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                           child: Column(
                             children: [
                               AppAmountRow(
-                                label: 'Total expenses',
+                                label: 'Kul kharchay',
                                 amount: total,
                                 strong: true,
                               ),
-                              AppAmountRow(label: 'Paid', amount: paid),
+                              AppAmountRow(label: 'Ada kiya', amount: paid),
                               AppAmountRow(
-                                label: 'Pending',
+                                label: 'Baqi',
                                 amount: pending,
                                 color: pending > 0
                                     ? colors.error
@@ -200,8 +200,7 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                                         style: theme.textTheme.titleSmall,
                                       ),
                                     ),
-                                    if (expense.cancelled)
-                                      const Chip(label: Text('Cancelled')),
+                                    Container(padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs), decoration: BoxDecoration(color: (expense.cancelled ? colors.onSurfaceVariant : expense.pending > 0 ? colors.error : colors.primary).withValues(alpha: .1), borderRadius: BorderRadius.circular(20)), child: Text(expense.cancelled ? 'Cancelled' : expense.pending == 0 ? 'Paid' : expense.paid == 0 ? 'Pending' : 'Partial', style: TextStyle(color: expense.cancelled ? colors.onSurfaceVariant : expense.pending > 0 ? colors.error : colors.primary))),
                                   ],
                                 ),
                                 Text(
@@ -210,7 +209,8 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                                 ),
                                 const SizedBox(height: AppSpacing.sm),
                                 AppAmountRow(
-                                  label: 'Total',
+                                  label: 'Kul raqam',
+                                  strong: true,
                                   amount: expense.amount,
                                 ),
                                 if (!expense.cancelled) ...[

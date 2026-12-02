@@ -419,38 +419,50 @@ class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
       if (entries.isEmpty) {
         return const AppEmptyState(message: 'Abhi koi entry nahi.');
       }
-      return SizedBox(
-        height: MediaQuery.sizeOf(context).height * .55,
-        child: ListView(
-          children: [
-            for (final entry in entries)
-              ListTile(
-                title: Text(entry.description),
-                subtitle: Text(entry.date),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      entry.incoming > 0
-                          ? '+ Rs. ${Money.format(entry.incoming)}'
-                          : '- Rs. ${Money.format(entry.outgoing)}',
-                      style: TextStyle(
-                        color: entry.incoming > 0
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+      final theme = Theme.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Card(child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Mojooda hisaab'),
+              Text('Rs. ${Money.format(widget.worker.balance)}',style: theme.textTheme.headlineSmall),
+            ],
+          ))),
+          const SizedBox(height: AppSpacing.md),
+          for (final entry in entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Icon(entry.incoming > 0 ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight, color: entry.incoming > 0 ? theme.colorScheme.primary : theme.colorScheme.error),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: Text(entry.description, style: theme.textTheme.titleSmall)),
+                    ]),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(entry.date, style: theme.textTheme.bodySmall),
+                    const Divider(height: 24),
+                    Row(children: [
+                      Expanded(child: Text(entry.incoming > 0 ? 'Raqam aayi' : 'Raqam gayi')),
+                      Text('Rs. ${Money.format(entry.incoming > 0 ? entry.incoming : entry.outgoing)}',style: theme.textTheme.titleMedium?.copyWith(color: entry.incoming > 0 ? theme.colorScheme.primary : theme.colorScheme.error)),
+                    ]),
+                    const SizedBox(height: AppSpacing.sm),
+                    if (entry.counterpart.isNotEmpty) Text('Doosra account: ${entry.counterpart}'),
+                    if (entry.worker.isNotEmpty) Text('Darj kiya: ${entry.worker}'),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text('Entry ke baad balance: Rs. ${Money.format(entry.runningBalance)}'),
                     if (entry.canCorrect && entry.sourceId != null)
-                      IconButton(
-                        tooltip: 'Ghalat entry correct karein',
-                        onPressed: () => _cancel(entry),
-                        icon: const Icon(LucideIcons.undo2, size: 18),
-                      ),
-                  ],
+                      TextButton.icon(onPressed: () => _cancel(entry), icon: const Icon(LucideIcons.undo2), label: const Text('Ghalat entry correct karein')),
+                  ]),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       );
     },
   );

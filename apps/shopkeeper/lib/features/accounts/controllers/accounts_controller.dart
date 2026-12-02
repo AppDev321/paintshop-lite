@@ -135,7 +135,7 @@ class AccountsController extends AsyncNotifier<AccountsState> {
   Future<void> rename(String id, String name) =>
       _run(() => _service.rename(id, name));
 
-  Future<void> deactivate(String id) => _run(() => _service.deactivate(id));
+  Future<void> deactivate(String id) => _run(() => _service.removeUnused(id));
 
   Future<List<AccountTransaction>> history(String id) => _service.history(id);
 

@@ -14,6 +14,7 @@ class Account {
   final int balance;
 
   bool get isPersonal => category == 'personal';
+  bool get canRemove => balance == 0 && (category == 'bank' || category == 'wallet');
   bool get canManage => active && (category == 'bank' || category == 'wallet');
 }
 
