@@ -504,6 +504,7 @@ class BillingRepository {
         number: number,
         date: date,
         customer: input.customerName.trim(),
+        customerPhone: input.customerPhone.trim(),
         total: total,
         paid: input.paid,
         confirmedAt: DateTime.parse(now),
@@ -516,7 +517,7 @@ class BillingRepository {
     await _actor(d);
     final term = search.trim().toLowerCase();
     final rows = await _query(
-      '''SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.confirmed_at,b.created_at,
+      '''SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.confirmed_at,b.created_at,
          coalesce((SELECT sum(p.total_amount) FROM bill_purchases p
            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id),0) AS total,
          coalesce((SELECT sum(p.amount) FROM bill_payments p
@@ -537,6 +538,7 @@ class BillingRepository {
             number: r.read<String>('bill_number'),
             date: r.read<String>('business_date'),
             customer: r.readNullable<String>('customer_name') ?? '',
+            customerPhone: r.readNullable<String>('customer_phone') ?? '',
             total: r.read<int>('total'),
             paid: r.read<int>('paid'),
             confirmedAt: DateTime.tryParse(r.readNullable<String>('confirmed_at') ?? r.read<String>('created_at')),
@@ -590,6 +592,7 @@ class BillingRepository {
           number: bill.read<String>('bill_number'),
           date: bill.read<String>('business_date'),
           customer: bill.readNullable<String>('customer_name') ?? '',
+          customerPhone: bill.readNullable<String>('customer_phone') ?? '',
           total: purchases.single.read<int>('total'),
           paid: paid,
           confirmedAt: DateTime.tryParse(bill.readNullable<String>('confirmed_at') ?? bill.read<String>('created_at')),

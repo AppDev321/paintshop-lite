@@ -76,6 +76,7 @@ class BillSummary {
     required this.total,
     required this.paid,
     this.confirmedAt,
+    this.customerPhone = '',
   });
 
   final String id;
@@ -86,6 +87,7 @@ class BillSummary {
   final int paid;
 
   final DateTime? confirmedAt;
+  final String customerPhone;
 
   int get due => total - paid;
 }

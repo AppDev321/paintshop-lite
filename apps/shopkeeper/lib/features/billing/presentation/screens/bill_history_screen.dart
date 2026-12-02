@@ -147,7 +147,10 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                                 final bill = _bills[index];
                                 return _HistoryCard(
                                   bill: bill,
-                                  onTap: () => openBillDetails(context, bill.id),
+                                  onTap: () {
+                                    FocusScope.of(context).unfocus();
+                                    openBillDetails(context, bill.id);
+                                  },
                                 );
                               },
                             ),
@@ -161,12 +164,32 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
 
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({required this.bill, required this.onTap});
+
   final BillSummary bill;
   final VoidCallback onTap;
+
+  Widget _metadata(BuildContext context, IconData icon, String value) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: color),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            value,
+            style: theme.textTheme.bodySmall?.copyWith(color: color),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -176,26 +199,83 @@ class _HistoryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                Expanded(child: Text(bill.number, style: theme.textTheme.titleSmall)),
-                BillStatusChip(bill: bill),
-              ]),
-              const SizedBox(height: AppSpacing.xs),
-              Text(billDateTime(bill), style: theme.textTheme.bodySmall),
+              Row(
+                children: [
+                  Icon(LucideIcons.receiptText, size: 18, color: colors.primary),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(bill.number, style: theme.textTheme.titleSmall),
+                  ),
+                  BillStatusChip(bill: bill),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _metadata(context, LucideIcons.history, billDateTime(bill)),
               const SizedBox(height: AppSpacing.md),
-              Row(children: [
-                Expanded(child: Text(bill.customer.isEmpty ? 'Cash customer' : bill.customer,
-                  style: theme.textTheme.titleMedium)),
-                Text('Rs. ${Money.format(bill.total)}', style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                )),
-                const SizedBox(width: AppSpacing.xs),
-                const Icon(LucideIcons.chevronRight, size: 18),
-              ]),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(LucideIcons.userRound, size: 17,
+                              color: colors.onSurfaceVariant),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: Text(
+                                bill.customer.isEmpty ? 'Cash customer' : bill.customer,
+                                style: theme.textTheme.titleMedium,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (bill.customerPhone.trim().isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          _metadata(context, LucideIcons.phone, bill.customerPhone),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    'Rs. ${Money.format(bill.total)}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(LucideIcons.chevronRight, size: 18,
+                    color: colors.onSurfaceVariant),
+                ],
+              ),
               if (bill.due > 0) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text('Baqi udhaar: Rs. ${Money.format(bill.due)}',
-                  style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.error)),
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm, vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.error.withValues(alpha: .07),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.wallet, size: 16, color: colors.error),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text('Baqi udhaar', style: theme.textTheme.labelLarge
+                          ?.copyWith(color: colors.error)),
+                      ),
+                      Text('Rs. ${Money.format(bill.due)}',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: colors.error, fontWeight: FontWeight.w700,
+                        )),
+                    ],
+                  ),
+                ),
               ],
             ],
           ),
