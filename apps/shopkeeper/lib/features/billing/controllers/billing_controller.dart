@@ -56,6 +56,8 @@ class BillingController extends Notifier<List<BillLine>> {
   Future<List<ProductItem>> search(String query) =>
       ref.read(productsRepositoryProvider).search(query, activeOnly: true);
 
+  Future<List<BillPainter>> painters(String query) => ref.read(billingRepositoryProvider).painters(query);
+
   Future<BillPaymentOptions> options() =>
       ref.read(billingRepositoryProvider).options();
 

@@ -30,6 +30,8 @@ class LedgerRepository {
     String? date,
     String? debitCustomerId,
     String? creditCustomerId,
+    String? debitPainterId,
+    String? creditPainterId,
   }) async {
     if (amount <= 0 || debit == credit) {
       throw StateError('Ghalat raqam ya account.');
@@ -61,18 +63,20 @@ class LedgerRepository {
       final entry = _uuid.v4();
       final account = isDebit ? debit : credit;
       final customer = isDebit ? debitCustomerId : creditCustomerId;
+      final painter = isDebit ? debitPainterId : creditPainterId;
       final dr = isDebit ? amount : 0;
       final cr = isDebit ? 0 : amount;
       await db.customStatement(
         '''INSERT INTO ledger_entries
-        (id,shop_id,transaction_id,account_id,customer_id,debit_amount,credit_amount,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?)''',
-        [entry, d.shopId, id, account, customer, dr, cr, now, now],
+        (id,shop_id,transaction_id,account_id,customer_id,painter_id,debit_amount,credit_amount,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?)''',
+        [entry, d.shopId, id, account, customer, painter, dr, cr, now, now],
       );
       entries.add({
         'id': entry,
         'account_id': account,
         'customer_id': customer,
+        'painter_id': painter,
         'debit_amount': dr,
         'credit_amount': cr,
       });

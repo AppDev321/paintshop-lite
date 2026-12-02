@@ -45,10 +45,11 @@ class BillAccount {
 }
 
 class BillPaymentOptions {
-  const BillPaymentOptions(this.accounts, this.missingOpenings);
+  const BillPaymentOptions(this.accounts, this.missingOpenings, {this.painters = const []});
 
   final List<BillAccount> accounts;
   final List<BillAccount> missingOpenings;
+  final List<BillPainter> painters;
 }
 
 class BillPaymentInput {
@@ -56,6 +57,7 @@ class BillPaymentInput {
     required this.accountId,
     required this.paid,
     this.extraPayments = const [],
+    this.commissions = const [],
     required this.discount,
     required this.customerName,
     required this.customerPhone,
@@ -64,6 +66,7 @@ class BillPaymentInput {
   final String? accountId;
   final int paid;
   final List<BillPaymentPart> extraPayments;
+  final List<PainterCommissionInput> commissions;
 
   int get primaryAmount =>
       paid - extraPayments.fold<int>(0, (sum, p) => sum + p.amount);
@@ -120,6 +123,7 @@ class BillReceipt {
     required this.payments,
     required this.subtotal,
     required this.discount,
+    this.commissions = const [],
   });
 
   final BillSummary summary;
@@ -128,6 +132,7 @@ class BillReceipt {
   final String phone;
   final List<BillLine> lines;
   final List<ReceiptPayment> payments;
+  final List<ReceiptCommission> commissions;
   final int subtotal;
   final int discount;
 }
@@ -163,4 +168,32 @@ class HeldBillSummary {
   final int total;
   final int itemCount;
   final String firstItem;
+}
+
+class BillPainter {
+  const BillPainter(this.id, this.name, this.phone);
+
+  final String id;
+  final String name;
+  final String phone;
+}
+
+class PainterCommissionInput {
+  const PainterCommissionInput({
+    this.painterId,
+    required this.name,
+    required this.phone,
+    required this.amount,
+  });
+
+  final String? painterId;
+  final String name;
+  final String phone;
+  final int amount;
+}
+
+class ReceiptCommission {
+  const ReceiptCommission(this.name, this.amount);
+  final String name;
+  final int amount;
 }

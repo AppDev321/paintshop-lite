@@ -102,6 +102,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           subtotal: subtotal,
           accounts: options.accounts,
           initial: _lastPayment,
+          searchPainters: _controller.painters,
         ),
       );
       if (payment == null || !mounted) {

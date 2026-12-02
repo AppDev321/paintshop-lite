@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/bill.dart';
+import 'painter_commission_form.dart';
 
 class BillPaymentForm extends StatefulWidget {
   const BillPaymentForm({
@@ -12,11 +13,13 @@ class BillPaymentForm extends StatefulWidget {
     required this.subtotal,
     required this.accounts,
     this.initial,
+    required this.searchPainters,
   });
 
   final int subtotal;
   final List<BillAccount> accounts;
   final BillPaymentInput? initial;
+  final Future<List<BillPainter>> Function(String) searchPainters;
 
   @override
   State<BillPaymentForm> createState() => _BillPaymentFormState();
@@ -45,6 +48,16 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       _PaymentField(p.accountId, Money.format(p.amount)),
   ];
   bool _editedAmount = false;
+  late final _commissions = <PainterCommissionInput>[...?widget.initial?.commissions];
+
+  Future<void> _addCommission() async {
+    final result = await showAppBottomSheet<PainterCommissionInput>(context,
+      title: 'Painter Commission', builder: (_) => PainterCommissionForm(
+        search: widget.searchPainters, total: _total > 0 ? _total : 0,
+        excludedIds: _commissions.map((p)=>p.painterId).whereType<String>().toSet(),
+      ));
+    if(result!=null && mounted){setState(()=>_commissions.add(result));}
+  }
 
   late bool _showCustomer = _name.text.isNotEmpty || _phone.text.isNotEmpty;
   late bool _showDiscount = _discount.text.isNotEmpty;
@@ -165,6 +178,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           for (final field in _extra)
             BillPaymentPart(field.accountId, _money(field.amount.text)!),
         ],
+        commissions: List.of(_commissions),
         discount: _money(_discount.text)!,
         customerName: _name.text,
         customerPhone: _phone.text,
@@ -376,6 +390,22 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               },
             ),
           ],
+          for(final commission in _commissions)...[
+            const SizedBox(height:AppSpacing.sm),
+            Card(child:ListTile(
+              leading:const Icon(LucideIcons.userRound),
+              title:Text(commission.name),
+              subtitle:Text('Commission: Rs. ${Money.format(commission.amount)}'),
+              trailing:IconButton(icon:const Icon(LucideIcons.trash2),
+                onPressed:()=>setState(()=>_commissions.remove(commission))),
+            )),
+          ],
+          if(_commissions.length<20)
+            Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+              onPressed:_addCommission,
+              icon:const Icon(LucideIcons.plus),
+              label:const Text('Painter Commission'),
+            )),
           const SizedBox(height: AppSpacing.lg),
           AppButton(
             label: 'Bill Save Karein',
