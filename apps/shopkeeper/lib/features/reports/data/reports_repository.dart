@@ -148,7 +148,7 @@ class ReportsRepository {
 
     final painterRows = await _query(
       '''SELECT p.id, p.name,
-           count(DISTINCT bp.bill_id) AS bill_count,
+           count(DISTINCT CASE WHEN c.id IS NOT NULL THEN bp.bill_id END) AS bill_count,
            coalesce(sum(c.amount), 0) - coalesce((
              SELECT sum(a.amount) FROM return_commission_adjustments a
              JOIN painter_commissions pc ON pc.shop_id = a.shop_id
@@ -273,13 +273,18 @@ class ReportsRepository {
            JOIN financial_transactions t ON t.shop_id=l.shop_id
              AND t.id=l.transaction_id
            WHERE l.shop_id=? AND t.business_date BETWEEN ? AND ?
+             AND t.created_at > coalesce((
+               SELECT o.created_at FROM daily_openings o
+               WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id
+                 AND o.business_date=?
+             ), '0000')
            GROUP BY l.account_id
-         ) m ON m.account_id=a.id
+         ) m ON m.account_id=a.id AND m.shop_id=a.shop_id
          WHERE a.shop_id=? AND a.is_active=1
            AND (a.account_category IN ('bank','wallet')
              OR (a.account_category='cash' AND w.role='owner'))
          ORDER BY a.account_category,a.name COLLATE NOCASE''',
-      [startDate, endDate, shopId, startDate, endDate, shopId],
+      [startDate, endDate, shopId, startDate, endDate, startDate, shopId],
     );
     return rows.map((r) {
       final opening = r.read<int>('opening');
@@ -354,7 +359,11 @@ class ReportsRepository {
     final (details, _) = await _actor();
     final date = businessDate(DateTime.now().toUtc().toIso8601String());
     final rows = await _query(
-      '''SELECT a.id,a.name FROM accounts a
+      '''SELECT a.id,a.name,
+           (SELECT c.actual_amount FROM daily_closings c
+             WHERE c.shop_id=a.shop_id AND c.account_id=a.id
+               AND c.business_date=date(?,'-1 day')) AS previous_closing
+         FROM accounts a
          LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
          WHERE a.shop_id=? AND a.is_active=1
            AND (a.account_category IN ('bank','wallet')
@@ -363,11 +372,12 @@ class ReportsRepository {
              WHERE o.shop_id=a.shop_id AND o.account_id=a.id
                AND o.business_date=?)
          ORDER BY a.name COLLATE NOCASE''',
-      [details.shopId, date],
+      [date, details.shopId, date],
     );
     return rows.map((r) => {
       'id': r.read<String>('id'),
       'name': r.read<String>('name'),
+      'previous': r.readNullable<int>('previous_closing') ?? 0,
     }).toList();
   }
 

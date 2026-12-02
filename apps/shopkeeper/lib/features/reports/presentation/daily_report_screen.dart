@@ -116,7 +116,13 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         context,
         title: 'Opening Balance',
         builder: (_) => _BalanceForm(
-          accounts: accounts,
+          accounts: accounts.map((account) => {
+            ...account,
+            'name': (account['previous'] as int? ?? 0) > 0
+                ? '${account['name']} · Kal closing: Rs. ${Money.format(account['previous'] as int)}'
+                : account['name']!,
+            'initial': '0',
+          }).toList(),
           buttonLabel: 'Opening Save Karein',
         ),
       );
