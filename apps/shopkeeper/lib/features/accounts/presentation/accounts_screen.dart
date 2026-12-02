@@ -2,6 +2,8 @@ import 'package:drift/drift.dart' show QueryRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/app_widgets.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../data/accounts_service.dart';
 
 class AccountsScreen extends ConsumerStatefulWidget {
@@ -114,13 +116,16 @@ class _AccountFormState extends State<_AccountForm> {
   Widget build(BuildContext context)=>SafeArea(child:Padding(
     padding:EdgeInsets.fromLTRB(16,16,16,16+MediaQuery.viewInsetsOf(context).bottom),
     child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      const Text('Naya Account'),
-      TextField(controller:name,decoration:const InputDecoration(labelText:'Account ka naam')),
-      DropdownButton<String>(value:category,items:const [
-        DropdownMenuItem(value:'bank',child:Text('Bank')),
-        DropdownMenuItem(value:'wallet',child:Text('JazzCash / Easypaisa'))
-      ],onChanged:(v)=>setState(()=>category=v!)),
-      TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Shuru ki raqam')),
+      Text('Naya Account', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: AppSpacing.lg),
+      AppTextField(controller: name, label: 'Account ka naam'),
+      const SizedBox(height: AppSpacing.md),
+      AppSelectionField(label: 'Account ki qisam', value: category, options: const [
+        AppSelectionOption('bank', 'Bank'),
+        AppSelectionOption('wallet', 'JazzCash / Easypaisa'),
+      ], onChanged: (value) => setState(() => category = value)),
+      const SizedBox(height: AppSpacing.md),
+      AppTextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal:true), label: 'Shuru ki raqam'),
       const SizedBox(height:16),
       FilledButton(onPressed:()=>Navigator.pop(context,{'name':name.text,'category':category,'amount':amount.text}),child:const Text('Save Karein'))
     ]))));
@@ -139,16 +144,20 @@ class _TransferFormState extends State<_TransferForm> {
   bool negative=false;
   @override
   void dispose(){amount.dispose();notes.dispose();super.dispose();}
-  List<DropdownMenuItem<String>> get items=>widget.rows.map((r)=>DropdownMenuItem(value:r.read<String>('id'),child:Text(r.read<String>('name')))).toList();
+  List<AppSelectionOption> get items => widget.rows.map((r) => AppSelectionOption(r.read<String>('id'), r.read<String>('name'), subtitle: 'Rs. ${AccountsService.money(r.read<int>('balance'))}')).toList();
   @override
   Widget build(BuildContext context)=>SafeArea(child:Padding(
     padding:EdgeInsets.fromLTRB(16,16,16,16+MediaQuery.viewInsetsOf(context).bottom),
     child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      const Text('Raqam Transfer'),
-      DropdownButton<String>(isExpanded:true,value:from,hint:const Text('Kis account se'),items:items,onChanged:(v)=>setState(()=>from=v)),
-      DropdownButton<String>(isExpanded:true,value:to,hint:const Text('Kis account mein'),items:items,onChanged:(v)=>setState(()=>to=v)),
-      TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Raqam')),
-      TextField(controller:notes,decoration:const InputDecoration(labelText:'Note (optional)')),
+      Text('Raqam Transfer', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: AppSpacing.lg),
+      AppSelectionField(label: 'Kis account se', value: from, options: items.where((item) => item.value != to).toList(), onChanged: (value) => setState(() => from = value)),
+      const SizedBox(height: AppSpacing.md),
+      AppSelectionField(label: 'Kis account mein', value: to, options: items.where((item) => item.value != from).toList(), onChanged: (value) => setState(() => to = value)),
+      const SizedBox(height: AppSpacing.md),
+      AppTextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal:true), label: 'Raqam'),
+      const SizedBox(height: AppSpacing.md),
+      AppTextField(controller: notes, label: 'Note (optional)'),
       CheckboxListTile(value:negative,onChanged:(v)=>setState(()=>negative=v??false),title:const Text('Kam balance ho to bhi transfer karein')),
       FilledButton(onPressed:from==null||to==null||from==to?null:()=>Navigator.pop(context,{'from':from!,'to':to!,'amount':amount.text,'notes':notes.text,'negative':negative?'yes':'no'}),child:const Text('Transfer Karein'))
     ]))));
