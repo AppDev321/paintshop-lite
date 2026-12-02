@@ -210,10 +210,14 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
               style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
             ),
             pw.Text(record.date),
-            pw.Text('Reference: ${record.id}'),
+            pw.Text('Wapsi Reference: ${record.displayReference}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             if (record.number.isNotEmpty)
               pw.Text('Original bill: ${record.number}'),
-            if (record.reason.isNotEmpty) pw.Text(record.reason),
+            if (record.reason.isNotEmpty) ...[
+              pw.SizedBox(height: 6),
+              pw.Text('Wapsi ki wajah:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+              pw.Text(record.reason),
+            ],
             pw.Divider(),
             for (final item in items)
               pw.Padding(
@@ -438,11 +442,57 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                   ),
                                 ],
                               ),
-                              if (r.reason.isNotEmpty)
-                                Text(
-                                  r.reason,
-                                  style: theme.textTheme.bodySmall,
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                'Wapsi No.  ${r.displayReference}',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w700,
                                 ),
+                              ),
+                              if (r.reason.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(AppSpacing.md),
+                                  decoration: BoxDecoration(
+                                    color: colors.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: colors.secondary.withValues(alpha: .25),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            LucideIcons.messageSquareText,
+                                            size: 16,
+                                            color: colors.onSecondaryContainer,
+                                          ),
+                                          const SizedBox(width: AppSpacing.xs),
+                                          Text(
+                                            'Wapsi ki wajah',
+                                            style: theme.textTheme.labelMedium?.copyWith(
+                                              color: colors.onSecondaryContainer,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(
+                                        r.reason,
+                                        style: theme.textTheme.bodyMedium?.copyWith(
+                                          color: colors.onSecondaryContainer,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                               const Divider(height: 24),
                               AppAmountRow(
                                 label: 'Kul wapsi',
