@@ -29,10 +29,12 @@ class WorkersRepository {
   static const _uuid = Uuid();
 
   Future<List<QueryRow>> _query(String sql, List<String> values) {
-    return _db.customSelect(
-      sql,
-      variables: values.map((value) => Variable<String>(value)).toList(),
-    ).get();
+    return _db
+        .customSelect(
+          sql,
+          variables: values.map((value) => Variable<String>(value)).toList(),
+        )
+        .get();
   }
 
   Future<QueryRow> _actor(ActivationDetails details) async {
@@ -68,15 +70,19 @@ class WorkersRepository {
       [details.shopId],
     );
     final selected = actor.read<String>('id');
-    return rows.map((row) => WorkerSummary(
-      id: row.read<String>('id'),
-      name: row.read<String>('name'),
-      phone: row.readNullable<String>('phone'),
-      isOwner: row.read<String>('role') == 'owner',
-      active: row.read<String>('status') == 'active',
-      selected: row.read<String>('id') == selected,
-      balance: row.read<int>('balance'),
-    )).toList();
+    return rows
+        .map(
+          (row) => WorkerSummary(
+            id: row.read<String>('id'),
+            name: row.read<String>('name'),
+            phone: row.readNullable<String>('phone'),
+            isOwner: row.read<String>('role') == 'owner',
+            active: row.read<String>('status') == 'active',
+            selected: row.read<String>('id') == selected,
+            balance: row.read<int>('balance'),
+          ),
+        )
+        .toList();
   }
 
   Future<void> select(String id) => _setup.selectWorker(id);
@@ -101,7 +107,8 @@ class WorkersRepository {
   }
 
   WorkerDetails _validate(WorkerDetails input) {
-    final error = WorkerDetails.validateName(input.name) ??
+    final error =
+        WorkerDetails.validateName(input.name) ??
         WorkerDetails.validatePhone(input.phone);
     if (error != null) {
       throw FormatException(error);
@@ -146,8 +153,12 @@ class WorkersRepository {
              (id,shop_id,name,phone,role,created_at,updated_at)
              VALUES (?,?,?,?,'worker',?,?)''',
           [
-            id, details.shopId, worker.name,
-            worker.phone.isEmpty ? null : worker.phone, now, now,
+            id,
+            details.shopId,
+            worker.name,
+            worker.phone.isEmpty ? null : worker.phone,
+            now,
+            now,
           ],
         );
         await _db.customStatement(
@@ -158,7 +169,12 @@ class WorkersRepository {
           [accountId, details.shopId, '${worker.name} Cash', id, now, now],
         );
         await _recorder.record(
-          details, actor, now, operation, 'create_worker', id,
+          details,
+          actor,
+          now,
+          operation,
+          'create_worker',
+          id,
           {
             'id': id,
             'name': worker.name,
@@ -175,97 +191,119 @@ class WorkersRepository {
         );
       });
 
-  Future<void> edit(String id, WorkerDetails input) =>
-      _mutate((details, actor, now, operation) async {
-        final old = await _worker(details, id);
-        final worker = _validate(input);
-        await _uniqueName(details, worker.name, id);
-        await _db.customStatement(
-          '''UPDATE workers SET name = ?, phone = ?, updated_at = ?,
+  Future<void> edit(String id, WorkerDetails input) => _mutate((
+    details,
+    actor,
+    now,
+    operation,
+  ) async {
+    final old = await _worker(details, id);
+    final worker = _validate(input);
+    await _uniqueName(details, worker.name, id);
+    await _db.customStatement(
+      '''UPDATE workers SET name = ?, phone = ?, updated_at = ?,
              version = version + 1 WHERE shop_id = ? AND id = ?''',
-          [
-            worker.name, worker.phone.isEmpty ? null : worker.phone,
-            now, details.shopId, id,
-          ],
-        );
-        await _db.customStatement(
-          '''UPDATE accounts SET name = ?, updated_at = ?, version = version + 1
+      [
+        worker.name,
+        worker.phone.isEmpty ? null : worker.phone,
+        now,
+        details.shopId,
+        id,
+      ],
+    );
+    await _db.customStatement(
+      '''UPDATE accounts SET name = ?, updated_at = ?, version = version + 1
              WHERE shop_id = ? AND worker_id = ? AND account_category = 'cash'
                AND name <> ?''',
-          [
-            '${worker.name} Cash', now, details.shopId, id,
-            '${worker.name} Cash',
-          ],
-        );
-        await _recorder.record(
-          details, actor, now, operation, 'edit_worker', id,
-          {
-            'name': worker.name,
-            'phone': worker.phone.isEmpty ? null : worker.phone,
-            'version': old.read<int>('version') + 1,
-          },
-          before: {
-            'name': old.read<String>('name'),
-            'phone': old.readNullable<String>('phone'),
-            'version': old.read<int>('version'),
-          },
-        );
-      });
+      ['${worker.name} Cash', now, details.shopId, id, '${worker.name} Cash'],
+    );
+    await _recorder.record(
+      details,
+      actor,
+      now,
+      operation,
+      'edit_worker',
+      id,
+      {
+        'name': worker.name,
+        'phone': worker.phone.isEmpty ? null : worker.phone,
+        'version': old.read<int>('version') + 1,
+      },
+      before: {
+        'name': old.read<String>('name'),
+        'phone': old.readNullable<String>('phone'),
+        'version': old.read<int>('version'),
+      },
+    );
+  });
 
-  Future<void> setActive(String id, bool active) =>
-      _mutate((details, actor, now, operation) async {
-        final old = await _worker(details, id);
-        final status = active ? 'active' : 'inactive';
-        if (old.read<String>('status') == status) {
-          return;
-        }
-        final cash = await _query(
-          '''SELECT a.id, COALESCE(SUM(l.debit_amount-l.credit_amount),0)
+  Future<void> setActive(String id, bool active) => _mutate((
+    details,
+    actor,
+    now,
+    operation,
+  ) async {
+    final old = await _worker(details, id);
+    final status = active ? 'active' : 'inactive';
+    if (old.read<String>('status') == status) {
+      return;
+    }
+    final cash = await _query(
+      '''SELECT a.id, COALESCE(SUM(l.debit_amount-l.credit_amount),0)
              AS balance FROM accounts a LEFT JOIN ledger_entries l
              ON l.shop_id = a.shop_id AND l.account_id = a.id
              WHERE a.shop_id = ? AND a.worker_id = ?
              AND a.account_category = 'cash' GROUP BY a.id''',
-          [details.shopId, id],
-        );
-        if (!active && cash.any((row) => row.read<int>('balance') != 0)) {
-          throw StateError('Pehle worker ke cash account ka balance zero karein.');
-        }
-        await _db.customStatement(
-          '''UPDATE workers SET status = ?, deactivated_at = ?, updated_at = ?,
+      [details.shopId, id],
+    );
+    if (!active && cash.any((row) => row.read<int>('balance') != 0)) {
+      throw StateError('Pehle worker ke cash account ka balance zero karein.');
+    }
+    await _db.customStatement(
+      '''UPDATE workers SET status = ?, deactivated_at = ?, updated_at = ?,
              version = version + 1 WHERE shop_id = ? AND id = ?''',
-          [status, active ? null : now, now, details.shopId, id],
-        );
-        if (active && cash.isEmpty) {
-          await _db.customStatement(
-            '''INSERT INTO accounts
+      [status, active ? null : now, now, details.shopId, id],
+    );
+    if (active && cash.isEmpty) {
+      await _db.customStatement(
+        '''INSERT INTO accounts
                (id,shop_id,name,account_type,account_category,worker_id,
                 created_at,updated_at)
                VALUES (?,?,?,'asset','cash',?,?,?)''',
-            [
-              _uuid.v4(), details.shopId, '${old.read<String>('name')} Cash',
-              id, now, now,
-            ],
-          );
-        } else {
-          await _db.customStatement(
-            '''UPDATE accounts SET is_active = ?, updated_at = ?,
+        [
+          _uuid.v4(),
+          details.shopId,
+          '${old.read<String>('name')} Cash',
+          id,
+          now,
+          now,
+        ],
+      );
+    } else {
+      await _db.customStatement(
+        '''UPDATE accounts SET is_active = ?, updated_at = ?,
                version = version + 1 WHERE shop_id = ? AND worker_id = ?
                AND account_category = 'cash' ''',
-            [active ? 1 : 0, now, details.shopId, id],
-          );
-        }
-        if (!active) {
-          await _db.customStatement(
-            '''UPDATE local_device_state SET last_selected_worker_id = NULL
+        [active ? 1 : 0, now, details.shopId, id],
+      );
+    }
+    if (!active) {
+      await _db.customStatement(
+        '''UPDATE local_device_state SET last_selected_worker_id = NULL
                WHERE last_selected_worker_id = ? AND device_id IN
                (SELECT id FROM shop_devices WHERE shop_id = ?)''',
-            [id, details.shopId],
-          );
-        }
-        await _recorder.record(
-          details, actor, now, operation, 'worker_status', id,
-          {'status': status, 'version': old.read<int>('version') + 1},
-          before: {'status': old.read<String>('status')},
-        );
-      });
+        [id, details.shopId],
+      );
+    }
+    await _recorder.record(
+      details,
+      actor,
+      now,
+      operation,
+      'worker_status',
+      id,
+      {'status': status, 'version': old.read<int>('version') + 1},
+      before: {'status': old.read<String>('status')},
+    );
+  });
 }

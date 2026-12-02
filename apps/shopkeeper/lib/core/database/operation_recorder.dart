@@ -43,10 +43,12 @@ class OperationRecorder {
         now,
       ],
     );
-    final shop = await db.customSelect(
-      'SELECT connectivity_mode FROM shops WHERE id = ?',
-      variables: [Variable<String>(d.shopId)],
-    ).getSingle();
+    final shop = await db
+        .customSelect(
+          'SELECT connectivity_mode FROM shops WHERE id = ?',
+          variables: [Variable<String>(d.shopId)],
+        )
+        .getSingle();
     if (shop.read<String>('connectivity_mode') == 'online_offline') {
       await db.customStatement(
         '''INSERT INTO sync_outbox

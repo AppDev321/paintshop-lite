@@ -9,9 +9,8 @@ class WorkersState {
   final List<WorkerSummary> workers;
   final bool busy;
 
-  bool get isOwner => workers.any(
-    (worker) => worker.selected && worker.isOwner,
-  );
+  bool get isOwner =>
+      workers.any((worker) => worker.selected && worker.isOwner);
 }
 
 final workersControllerProvider =

@@ -48,10 +48,13 @@ class WorkerCard extends StatelessWidget {
                     Text(
                       worker.selected
                           ? 'Selected'
-                          : worker.active ? 'Active' : 'Band',
+                          : worker.active
+                          ? 'Active'
+                          : 'Band',
                       style: TextStyle(
                         color: worker.active
-                            ? AppColors.success : AppColors.textSecondary,
+                            ? AppColors.success
+                            : AppColors.textSecondary,
                       ),
                     ),
                     if (worker.phone != null) Text(worker.phone!),
@@ -59,7 +62,8 @@ class WorkerCard extends StatelessWidget {
                       'Cash: Rs. ${Money.format(worker.balance)}',
                       style: TextStyle(
                         color: worker.balance < 0
-                            ? AppColors.error : AppColors.textPrimary,
+                            ? AppColors.error
+                            : AppColors.textPrimary,
                       ),
                     ),
                   ],

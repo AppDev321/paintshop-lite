@@ -48,7 +48,9 @@ class _WorkersContent extends StatelessWidget {
       );
       if (context.mounted) {
         showAppMessage(
-          context, 'Record save ho gaya.', type: AppMessageType.success,
+          context,
+          'Record save ho gaya.',
+          type: AppMessageType.success,
         );
       }
     } catch (error) {
@@ -93,7 +95,9 @@ class _WorkersContent extends StatelessWidget {
       case WorkerAction.toggleStatus:
         final confirmed = await showAppConfirmation(
           context,
-          title: worker.active ? 'Worker band karein?' : 'Worker active karein?',
+          title: worker.active
+              ? 'Worker band karein?'
+              : 'Worker active karein?',
           message: worker.active
               ? 'Cash balance zero hona chahiye. Purana hisaab mehfooz rahega.'
               : 'Purana cash account dobara active ho jayega.',
@@ -121,7 +125,8 @@ class _WorkersContent extends StatelessWidget {
             icon: Icons.person_add_outlined,
             fullWidth: true,
             onPressed: state.busy || !state.isOwner
-                ? null : () => _edit(context),
+                ? null
+                : () => _edit(context),
           ),
         );
       }
