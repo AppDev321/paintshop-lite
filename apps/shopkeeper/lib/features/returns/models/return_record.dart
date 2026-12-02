@@ -60,8 +60,7 @@ class ReturnRecord {
   final int total, offset, refund, pending;
 
   String get displayReference =>
-      'WAP-' + date.replaceAll('-', '') + '-' +
-      id.replaceAll('-', '').substring(0, 6).toUpperCase();
+      'WAP-${date.replaceAll('-', '')}-${id.replaceAll('-', '').substring(0, 6).toUpperCase()}';
 }
 
 class ReturnCommission {

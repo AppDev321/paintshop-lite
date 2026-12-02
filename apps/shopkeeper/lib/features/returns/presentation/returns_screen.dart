@@ -210,12 +210,18 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
               style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
             ),
             pw.Text(record.date),
-            pw.Text('Wapsi Reference: ${record.displayReference}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              'Wapsi Reference: ${record.displayReference}',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            ),
             if (record.number.isNotEmpty)
               pw.Text('Original bill: ${record.number}'),
             if (record.reason.isNotEmpty) ...[
               pw.SizedBox(height: 6),
-              pw.Text('Wapsi ki wajah:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+              pw.Text(
+                'Wapsi ki wajah:',
+                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+              ),
               pw.Text(record.reason),
             ],
             pw.Divider(),
@@ -459,11 +465,14 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                     color: colors.secondaryContainer,
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: colors.secondary.withValues(alpha: .25),
+                                      color: colors.secondary.withValues(
+                                        alpha: .25,
+                                      ),
                                     ),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
@@ -475,19 +484,23 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                           const SizedBox(width: AppSpacing.xs),
                                           Text(
                                             'Wapsi ki wajah',
-                                            style: theme.textTheme.labelMedium?.copyWith(
-                                              color: colors.onSecondaryContainer,
-                                              fontWeight: FontWeight.w700,
-                                            ),
+                                            style: theme.textTheme.labelMedium
+                                                ?.copyWith(
+                                                  color: colors
+                                                      .onSecondaryContainer,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
                                           ),
                                         ],
                                       ),
                                       const SizedBox(height: AppSpacing.xs),
                                       Text(
                                         r.reason,
-                                        style: theme.textTheme.bodyMedium?.copyWith(
-                                          color: colors.onSecondaryContainer,
-                                        ),
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color:
+                                                  colors.onSecondaryContainer,
+                                            ),
                                       ),
                                     ],
                                   ),

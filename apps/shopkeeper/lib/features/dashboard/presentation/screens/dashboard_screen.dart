@@ -30,7 +30,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (!mounted || _checking || _prompted) return;
     _checking = true;
     try {
-      final accounts = await ref.read(reportsRepositoryProvider).openingAccounts();
+      final accounts = await ref
+          .read(reportsRepositoryProvider)
+          .openingAccounts();
       if (!mounted) return;
       if (accounts.isEmpty) {
         _prompted = true;
@@ -47,10 +49,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         _prompted = false;
         return;
       }
-      await ref.read(billingRepositoryProvider).openDay(
-        input.amounts,
-        reason: input.reason,
-      );
+      await ref
+          .read(billingRepositoryProvider)
+          .openDay(input.amounts, reason: input.reason);
       if (mounted) showAppMessage(context, 'Aaj ki opening save ho gayi.');
     } catch (error) {
       _prompted = false;
@@ -58,8 +59,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         final message = error is StateError
             ? error.message.toString()
             : error is FormatException
-                ? error.message
-                : 'Opening save nahi ho saki. Dobara koshish karein.';
+            ? error.message
+            : 'Opening save nahi ho saki. Dobara koshish karein.';
         showAppMessage(context, message, isError: true);
       }
     } finally {
@@ -120,19 +121,27 @@ class _OpeningFormState extends State<_OpeningForm> {
   late final _fields = {
     for (final account in widget.accounts)
       account['id']! as String: TextEditingController(
-        text: Money.format(((account['balance'] as int?) ?? 0).clamp(0, 99999999999)),
+        text: Money.format(
+          ((account['balance'] as int?) ?? 0).clamp(0, 99999999999),
+        ),
       ),
   };
 
   @override
   void dispose() {
     _reason.dispose();
-    for (final field in _fields.values) { field.dispose(); }
+    for (final field in _fields.values) {
+      field.dispose();
+    }
     super.dispose();
   }
 
   int? _parse(String value) {
-    try { return Money.parse(value); } on FormatException { return null; }
+    try {
+      return Money.parse(value);
+    } on FormatException {
+      return null;
+    }
   }
 
   @override
@@ -144,15 +153,23 @@ class _OpeningFormState extends State<_OpeningForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Aaj shop mein kitni raqam mojood hai?', style: theme.textTheme.titleMedium),
+          Text(
+            'Aaj shop mein kitni raqam mojood hai?',
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
-          Text('Har account ki asal raqam likhein. Zero bhi theek hai.', style: theme.textTheme.bodySmall),
+          Text(
+            'Har account ki asal raqam likhein. Zero bhi theek hai.',
+            style: theme.textTheme.bodySmall,
+          ),
           const SizedBox(height: AppSpacing.md),
           for (final account in widget.accounts) ...[
             AppTextField(
               label: account['name']! as String,
               controller: _fields[account['id']],
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               validator: (value) {
                 final amount = _parse(value ?? '');
                 return amount == null || amount < 0 || amount > 99999999999
@@ -174,9 +191,13 @@ class _OpeningFormState extends State<_OpeningForm> {
             fullWidth: true,
             onPressed: () {
               if (!_form.currentState!.validate()) return;
-              Navigator.pop(context, _OpeningInput({
-                for (final entry in _fields.entries) entry.key: _parse(entry.value.text)!,
-              }, _reason.text.trim()));
+              Navigator.pop(
+                context,
+                _OpeningInput({
+                  for (final entry in _fields.entries)
+                    entry.key: _parse(entry.value.text)!,
+                }, _reason.text.trim()),
+              );
             },
           ),
         ],
