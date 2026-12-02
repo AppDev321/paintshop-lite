@@ -201,11 +201,11 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     int amount, {
     required bool warning,
   }) {
-    final color = warning ? const Color(0xFF92400E) : const Color(0xFFB91C1C);
+    final color = amount == 0 ? Theme.of(context).colorScheme.primary : warning ? const Color(0xFF92400E) : const Color(0xFFB91C1C);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: warning ? const Color(0xFFFFF4E5) : const Color(0xFFFDECEC),
+        color: amount == 0 ? Theme.of(context).colorScheme.primaryContainer : warning ? const Color(0xFFFFF4E5) : const Color(0xFFFDECEC),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(

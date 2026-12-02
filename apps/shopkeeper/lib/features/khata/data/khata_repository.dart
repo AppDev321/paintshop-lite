@@ -75,15 +75,23 @@ class KhataRepository {
         ? 'credit_amount-debit_amount'
         : 'debit_amount-credit_amount';
     final term = search.trim().toLowerCase();
+    final pending = painter ? '0' : '''(SELECT count(*) FROM bills b
+      WHERE b.shop_id=p.shop_id AND b.customer_id=p.id AND b.status='confirmed'
+      AND coalesce((SELECT sum(x.total_amount) FROM bill_purchases x WHERE x.shop_id=b.shop_id AND x.bill_id=b.id),0)
+      > coalesce((SELECT sum(x.amount) FROM bill_payments x WHERE x.shop_id=b.shop_id AND x.bill_id=b.id AND x.status='confirmed'),0)
+      + coalesce((SELECT sum(x.amount) FROM customer_payment_allocations x
+        JOIN bill_purchases bp ON bp.shop_id=x.shop_id AND bp.id=x.purchase_id
+        JOIN customer_payments cp ON cp.shop_id=x.shop_id AND cp.id=x.payment_id
+        WHERE bp.shop_id=b.shop_id AND bp.bill_id=b.id AND cp.status='confirmed'),0))''';
     final rows = await _query(
-      '''SELECT p.id,p.name,p.phone,
+      '''SELECT p.id,p.name,p.phone,$pending AS pending_bills,
          coalesce(sum(CASE WHEN a.system_code='$due' THEN $sign ELSE 0 END),0) AS balance,
          coalesce(sum(CASE WHEN a.system_code='$advance' THEN -($sign) ELSE 0 END),0) AS advance
          FROM $table p LEFT JOIN ledger_entries e ON e.shop_id=p.shop_id AND e.$key=p.id
          LEFT JOIN accounts a ON a.shop_id=e.shop_id AND a.id=e.account_id
          WHERE p.shop_id=? AND p.is_active=1
            AND (?='' OR p.id=?) AND (instr(lower(p.name),?)>0 OR instr(coalesce(p.phone,''),?)>0)
-         GROUP BY p.id,p.name,p.phone ORDER BY p.name COLLATE NOCASE,p.id
+         GROUP BY p.id,p.name,p.phone ORDER BY CASE WHEN balance>0 THEN 0 WHEN advance>0 THEN 1 ELSE 2 END,p.name COLLATE NOCASE,p.id
          LIMIT 40 OFFSET CAST(? AS INTEGER)''',
       [d.shopId, id ?? '', id ?? '', term, term, offset.toString()],
     );
@@ -95,6 +103,7 @@ class KhataRepository {
             r.readNullable<String>('phone') ?? '',
             r.read<int>('balance'),
             r.read<int>('advance'),
+            pendingBills: r.read<int>('pending_bills'),
           ),
         )
         .toList();
@@ -107,6 +116,25 @@ class KhataRepository {
   }) async {
     final d = await setup.details();
     await _actor(d);
+    if (!painter) {
+      final rows = await _query(
+        '''SELECT 'Bill ' || b.bill_number AS description,b.created_at,b.id AS bill_id,
+          coalesce((SELECT sum(p.total_amount) FROM bill_purchases p WHERE p.shop_id=b.shop_id AND p.bill_id=b.id),0) AS amount,
+          coalesce((SELECT sum(p.amount) FROM bill_payments p WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0)
+          + coalesce((SELECT sum(a.amount) FROM customer_payment_allocations a JOIN bill_purchases p ON p.shop_id=a.shop_id AND p.id=a.purchase_id
+            JOIN customer_payments cp ON cp.shop_id=a.shop_id AND cp.id=a.payment_id WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND cp.status='confirmed'),0) AS paid
+          FROM bills b WHERE b.shop_id=? AND b.customer_id=? AND b.status='confirmed'
+          UNION ALL
+          SELECT t.description,t.created_at,NULL,sum(e.debit_amount-e.credit_amount),NULL
+          FROM ledger_entries e JOIN financial_transactions t ON t.shop_id=e.shop_id AND t.id=e.transaction_id
+          WHERE e.shop_id=? AND e.customer_id=? AND NOT EXISTS
+            (SELECT 1 FROM bills b WHERE b.shop_id=t.shop_id AND b.id=t.source_id AND b.status='confirmed')
+          GROUP BY t.id,t.description,t.created_at
+          ORDER BY created_at DESC,bill_id DESC LIMIT 50 OFFSET CAST(? AS INTEGER)''',
+        [d.shopId,id,d.shopId,id,offset.toString()]);
+      return rows.map((r)=>KhataEntry(r.read<String>('description'),r.read<String>('created_at'),
+        r.read<int>('amount'),r.readNullable<String>('bill_id'),billPaid:r.readNullable<int>('paid'))).toList();
+    }
     final key = painter ? 'painter_id' : 'customer_id';
     final rows = await _query(
       '''SELECT t.description,t.created_at,t.transaction_type,b.id AS bill_id,

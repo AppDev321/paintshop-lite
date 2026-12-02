@@ -158,9 +158,10 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                         final bill = _bills[index];
                         return _HistoryCard(
                           bill: bill,
-                          onTap: () {
+                          onTap: () async {
                             FocusScope.of(context).unfocus();
-                            openBillDetails(context, bill.id);
+                            await openBillDetails(context, bill.id);
+                            if (mounted) {_reload(_query);}
                           },
                         );
                       },

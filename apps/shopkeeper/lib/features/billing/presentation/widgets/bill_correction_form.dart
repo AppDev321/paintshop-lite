@@ -16,16 +16,10 @@ class BillCorrectionForm extends StatefulWidget {
 
 class _BillCorrectionFormState extends State<BillCorrectionForm> {
   late final _lines = [...widget.bill.lines];
-  late final _discount = TextEditingController(
-    text: Money.format(widget.bill.discount),
-  );
-  final _form = GlobalKey<FormState>();
+  int get _discount => widget.bill.discount;
+  int get _total => _subtotal - _discount;
+  int get _paid => widget.bill.summary.paid;
   int get _subtotal => _lines.fold<int>(0, (sum, line) => sum + line.total);
-  @override
-  void dispose() {
-    _discount.dispose();
-    super.dispose();
-  }
 
   Future<void> _edit(int index) async {
     final line = await showAppBottomSheet<BillLine>(
@@ -39,9 +33,7 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Form(
-    key: _form,
-    child: Column(
+  Widget build(BuildContext context) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -61,45 +53,34 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
             onTap: () => _edit(i),
           ),
         const SizedBox(height: AppSpacing.md),
-        AppTextField(
-          label: 'Discount',
-          controller: _discount,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          validator: (v) {
-            try {
-              final discount = Money.parse(v ?? '');
-              return discount >= _subtotal ||
-                      _subtotal - discount < widget.bill.summary.paid
-                  ? 'Raqam check karein.'
-                  : null;
-            } on FormatException {
-              return 'Sahi discount likhein.';
-            }
-          },
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text('Subtotal: Rs. ${Money.format(_subtotal)}'),
-        Text('Wasool: Rs. ${Money.format(widget.bill.summary.paid)}'),
-        const SizedBox(height: AppSpacing.md),
+        Card(child:Padding(padding:const EdgeInsets.all(AppSpacing.md),child:Column(
+          crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text('Purana total: Rs. ${Money.format(widget.bill.summary.total)}'),
+            if(_discount>0)Text('Existing discount: Rs. ${Money.format(_discount)}'),
+            const Divider(),
+            Text('Naya total: Rs. ${Money.format(_total)}',style:Theme.of(context).textTheme.titleLarge),
+            Text('Wasool: Rs. ${Money.format(_paid)}'),
+            if(_total>=_paid)Text('Baqi: Rs. ${Money.format(_total-_paid)}'),
+            if(_total<_paid)Text('Rs. ${Money.format(_paid-_total)} extra wasool ho chuke hain. Is correction ke liye refund ya advance settlement zaroori hai.',
+              style:TextStyle(color:Theme.of(context).colorScheme.error)),
+          ]))),
+        const SizedBox(height:AppSpacing.md),
         AppButton(
           label: 'Correction Save Karein',
           icon: LucideIcons.check,
           fullWidth: true,
-          onPressed: () {
-            if (_form.currentState!.validate()) {
+          onPressed: _total<=0 || _total<_paid ? null : () {
               Navigator.pop(
                 context,
                 BillCorrection(
                   List.of(_lines),
-                  Money.parse(_discount.text),
+                  _discount,
                   widget.bill.summary.paid,
                   widget.bill.version,
                 ),
               );
-            }
           },
         ),
       ],
-    ),
   );
 }

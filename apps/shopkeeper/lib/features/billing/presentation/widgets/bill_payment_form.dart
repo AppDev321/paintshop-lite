@@ -774,14 +774,45 @@ class _CustomerPickerState extends State<_CustomerPicker> {
           }
           return Column(
             children: [
+              const SizedBox(height: AppSpacing.md),
               for (final p in rows)
-                Card(
-                  child: ListTile(
-                    leading: const Icon(LucideIcons.userRound),
-                    title: Text(p.name),
-                    subtitle: Text(p.phone),
-                    trailing: Text('Rs. ${Money.format(p.balance)}'),
-                    onTap: () => Navigator.pop(context, p),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => Navigator.pop(context,p),
+                      child: Padding(padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch,children:[
+                          Row(children:[
+                            CircleAvatar(backgroundColor:Theme.of(context).colorScheme.primaryContainer,
+                              child: Icon(LucideIcons.userRound,color:Theme.of(context).colorScheme.primary)),
+                            const SizedBox(width:AppSpacing.md),
+                            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                              Text(p.name,style:Theme.of(context).textTheme.titleMedium),
+                              Text(p.phone,style:Theme.of(context).textTheme.bodySmall),
+                            ])),
+                            const Icon(LucideIcons.chevronRight,size:18),
+                          ]),
+                          const SizedBox(height:AppSpacing.sm),
+                          Container(
+                            padding:const EdgeInsets.all(AppSpacing.sm),
+                            decoration:BoxDecoration(
+                              color:p.balance>0?Theme.of(context).colorScheme.errorContainer:Theme.of(context).colorScheme.primaryContainer,
+                              borderRadius:BorderRadius.circular(8)),
+                            child:Row(children:[
+                              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                                Text(p.balance>0?'Baqi udhaar':'Hisaab clear',style:Theme.of(context).textTheme.labelLarge),
+                                Text('${p.pendingBills} pending bills',style:Theme.of(context).textTheme.bodySmall),
+                              ])),
+                              Text('Rs. ${Money.format(p.balance)}',style:Theme.of(context).textTheme.titleMedium?.copyWith(
+                                color:p.balance>0?Theme.of(context).colorScheme.error:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700)),
+                            ])),
+                          if(p.advance>0) Padding(padding:const EdgeInsets.only(top:AppSpacing.sm),
+                            child:Text('Advance: Rs. ${Money.format(p.advance)}',style:TextStyle(color:Theme.of(context).colorScheme.primary))),
+                        ])),
+                    ),
                   ),
                 ),
             ],
