@@ -197,7 +197,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         pw.Text('${report.startDate}  to  ${report.endDate}'),
         pw.SizedBox(height: 18),
         pw.Text('Sales & Bills', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
-        _pdfRow('Total bills', report.billCount),
+        pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 4), child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [pw.Text('Total bills'), pw.Text('${report.billCount}')])) ,
         _pdfRow('Total sales', report.sales),
         _pdfRow('Received against bills', report.billReceived),
         pw.SizedBox(height: 10),
@@ -321,6 +321,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
       rows: [
         for (final account in report.accounts) ...[
           Text(account.name, style: Theme.of(context).textTheme.titleSmall),
+          Text(account.category.toUpperCase(), style: Theme.of(context).textTheme.labelSmall),
+          if (!account.hasOpening) Text('Opening selected start date par record nahi hai.', style: TextStyle(color: colors.error)),
           _row('Opening', account.opening),
           _row('Incoming', account.incoming, color: colors.primary),
           _row('Outgoing', account.outgoing, color: colors.error),
