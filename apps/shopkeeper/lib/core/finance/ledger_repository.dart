@@ -25,8 +25,10 @@ class LedgerRepository {
     String description,
     String debit,
     String credit,
-    int amount,
-  ) async {
+    int amount, {
+    String? reversalOf,
+    String? date,
+  }) async {
     if (amount <= 0 || debit == credit) {
       throw StateError('Ghalat raqam ya account.');
     }
@@ -34,18 +36,20 @@ class LedgerRepository {
     await db.customStatement(
       '''INSERT INTO financial_transactions
       (id,shop_id,worker_id,device_id,business_date,transaction_type,source_type,source_id,
-      operation_id,description,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
+      operation_id,description,reversal_of_id,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''',
       [
         id,
         d.shopId,
         workerId,
         d.deviceId,
-        businessDate(now),
+        date ?? businessDate(now),
         type,
         type,
         source,
         op,
         description,
+        reversalOf,
         now,
         now,
       ],
@@ -72,7 +76,8 @@ class LedgerRepository {
     return {
       'id': id,
       'entries': entries,
-      'business_date': businessDate(now),
+      'business_date': date ?? businessDate(now),
+      'reversal_of_id': reversalOf,
       'transaction_type': type,
     };
   }

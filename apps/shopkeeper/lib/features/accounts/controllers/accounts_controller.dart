@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/money.dart';
 import '../../subscription/data/license_write_guard.dart';
 import '../data/accounts_service.dart';
+import '../data/transfers_repository.dart';
+import '../models/transfer_record.dart';
 import '../models/account.dart';
 
 enum AccountAction { adjust, ownerFunds }
@@ -92,15 +94,28 @@ class AccountsController extends AsyncNotifier<AccountsState> {
     ),
   );
 
-  Future<void> transfer(Map<String, String> values) => _run(
-    () => _service.transfer(
-      values['from']!,
-      values['to']!,
-      Money.parse(values['amount']!),
-      values['notes']!,
+  TransfersRepository get _transfers => ref.read(transfersRepositoryProvider);
+
+  Future<List<TransferRecord>> transfers({int offset = 0}) =>
+      _transfers.list(offset: offset);
+
+  Future<void> transfer(
+    Map<String, String> values, {
+    TransferRecord? previous,
+  }) => _run(() => _transfers.save(
+    TransferInput(
+      from: values['from']!,
+      to: values['to']!,
+      amount: Money.parse(values['amount']!),
+      fee: Money.parse(values['fee'] ?? '0'),
+      notes: values['notes']!,
       allowNegative: values['negative'] == 'yes',
     ),
-  );
+    previous: previous,
+  ));
+
+  Future<void> cancelTransfer(TransferRecord previous, bool allowNegative) =>
+      _run(() => _transfers.cancel(previous, allowNegative: allowNegative));
 
   Future<void> applyAction(AccountAction action, Map<String, String> values) =>
       _run(() async {

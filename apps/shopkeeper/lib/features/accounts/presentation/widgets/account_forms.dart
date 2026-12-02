@@ -4,6 +4,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/account.dart';
+import '../../models/transfer_record.dart';
 
 class AccountForm extends StatefulWidget {
   const AccountForm({super.key});
@@ -60,22 +61,29 @@ class _AccountFormState extends State<AccountForm> {
 }
 
 class TransferForm extends StatefulWidget {
-  const TransferForm({super.key, required this.rows});
+  const TransferForm({super.key, required this.rows, this.previous});
+  final TransferRecord? previous;
   final List<Account> rows;
   @override
   State<TransferForm> createState() => _TransferFormState();
 }
 
 class _TransferFormState extends State<TransferForm> {
-  String? from;
-  String? to;
-  final amount = TextEditingController();
-  final notes = TextEditingController();
+  late String? from = widget.previous?.from;
+  late String? to = widget.previous?.to;
+  late final amount = TextEditingController(
+    text: widget.previous == null ? '' : Money.format(widget.previous!.amount),
+  );
+  late final fee = TextEditingController(
+    text: Money.format(widget.previous?.fee ?? 0),
+  );
+  late final notes = TextEditingController(text: widget.previous?.notes);
   bool negative = false;
   @override
   void dispose() {
     amount.dispose();
     notes.dispose();
+    fee.dispose();
     super.dispose();
   }
 
@@ -113,6 +121,12 @@ class _TransferFormState extends State<TransferForm> {
         label: 'Raqam',
       ),
       const SizedBox(height: AppSpacing.md),
+      AppTextField(
+        controller: fee,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        label: 'Transfer fee (optional)',
+      ),
+      const SizedBox(height: AppSpacing.md),
       AppTextField(controller: notes, label: 'Note (optional)'),
       const SizedBox(height: AppSpacing.sm),
       CheckboxListTile(
@@ -131,6 +145,7 @@ class _TransferFormState extends State<TransferForm> {
                 'from': from!,
                 'to': to!,
                 'amount': amount.text,
+                'fee': fee.text.trim().isEmpty ? '0' : fee.text,
                 'notes': notes.text,
                 'negative': negative ? 'yes' : 'no',
               }),

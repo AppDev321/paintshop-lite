@@ -83,8 +83,8 @@ class _AccountActionFormState extends State<AccountActionForm> {
                     AppSelectionOption('decrease', 'Raqam kam karein'),
                   ]
                 : const [
-                    AppSelectionOption('increase', 'Gullak se business mein'),
-                    AppSelectionOption('decrease', 'Business se gullak mein'),
+                    AppSelectionOption('increase', 'Shop Drawer se business mein'),
+                    AppSelectionOption('decrease', 'Business se Shop Drawer mein'),
                   ],
             onChanged: (value) => setState(() {
               _increase = value == 'increase';

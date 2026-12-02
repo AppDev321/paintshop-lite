@@ -11,6 +11,7 @@ class AccountActions extends StatelessWidget {
     required this.onInitialize,
     required this.onAdd,
     required this.onTransfer,
+    required this.onTransferHistory,
     required this.onAdjust,
     required this.onOwnerFunds,
   });
@@ -19,6 +20,7 @@ class AccountActions extends StatelessWidget {
   final VoidCallback onInitialize;
   final VoidCallback onAdd;
   final VoidCallback onTransfer;
+  final VoidCallback onTransferHistory;
   final VoidCallback onAdjust;
   final VoidCallback onOwnerFunds;
 
@@ -81,6 +83,12 @@ class AccountActions extends StatelessWidget {
             ),
           ),
         ],
+      ),
+      AppButton(
+        label: 'Transfer History',
+        icon: Icons.history,
+        style: AppButtonStyle.text,
+        onPressed: state.busy ? null : onTransferHistory,
       ),
       if (state.cashReady)
         Align(

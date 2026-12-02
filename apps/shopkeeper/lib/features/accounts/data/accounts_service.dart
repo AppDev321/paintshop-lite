@@ -68,7 +68,9 @@ class AccountsService {
         .map(
           (row) => Account(
             id: row.read<String>('id'),
-            name: row.read<String>('name'),
+            name: row.read<String>('account_category') == 'personal'
+                ? 'Shop Drawer'
+                : row.read<String>('name'),
             category: row.read<String>('account_category'),
             active: row.read<int>('is_active') == 1,
             balance: row.read<int>('balance'),
@@ -167,10 +169,10 @@ class AccountsService {
     );
     if (personal.isEmpty) {
       final id = uuid.v4();
-      await _insert(d, id, 'Malik Ki Gullak', 'personal', now);
+      await _insert(d, id, 'Shop Drawer', 'personal', now);
       created.add({
         'id': id,
-        'name': 'Malik Ki Gullak',
+        'name': 'Shop Drawer',
         'category': 'personal',
       });
     }
@@ -191,7 +193,8 @@ class AccountsService {
       throw StateError('Sirf malik account bana sakta hai.');
     }
     name = name.trim();
-    if (name.isEmpty ||
+    if (name.toLowerCase() == 'shop drawer' ||
+        name.isEmpty ||
         name.length > 120 ||
         !['bank', 'wallet'].contains(category) ||
         opening < 0 ||
@@ -244,65 +247,6 @@ class AccountsService {
     return rows.single;
   }
 
-  Future<void> transfer(
-    String from,
-    String to,
-    int amount,
-    String notes, {
-    bool allowNegative = false,
-  }) => _mutate((d, actor, now, op) async {
-    if (from == to || amount <= 0 || amount > 99999999999) {
-      throw const FormatException('Transfer sahi likhein.');
-    }
-    final sender = await _account(d, from);
-    final receiver = await _account(d, to);
-    if (sender.read<String>('account_category') == 'personal' ||
-        receiver.read<String>('account_category') == 'personal') {
-      throw StateError('Gullak ke liye malik ki raqam ka option use karein.');
-    }
-    if (sender.read<int>('balance') < amount && !allowNegative) {
-      throw StateError('Balance kam hai. Negative balance confirm karein.');
-    }
-    final id = uuid.v4();
-    await db.customStatement(
-      '''INSERT INTO account_transfers
-        (id,shop_id,worker_id,device_id,business_date,from_account_id,to_account_id,amount,notes,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-      [
-        id,
-        d.shopId,
-        actor.read<String>('id'),
-        d.deviceId,
-        businessDate(now),
-        from,
-        to,
-        amount,
-        notes,
-        now,
-        now,
-      ],
-    );
-    final ledger = await _ledger.post(
-      d,
-      actor.read<String>('id'),
-      now,
-      op,
-      id,
-      'account_transfer',
-      'Raqam transfer',
-      to,
-      from,
-      amount,
-    );
-    await _recorder.record(d, actor.read<String>('id'), now, op, 'account_transfer', id, {
-      'from': from,
-      'to': to,
-      'amount': amount,
-      'notes': notes,
-      'ledger': ledger,
-    });
-  });
-
   Future<void> deactivate(String id) => _mutate((d, actor, now, op) async {
     if (actor.read<String>('role') != 'owner') {
       throw StateError('Sirf malik account band kar sakta hai.');
@@ -350,7 +294,8 @@ class AccountsService {
       throw StateError('Is account ka naam edit nahi ho sakta.');
     }
     final newName = name.trim();
-    if (newName.isEmpty || newName.length > 120) {
+    if (newName.toLowerCase() == 'shop drawer' ||
+        newName.isEmpty || newName.length > 120) {
       throw const FormatException('Account ka naam sahi likhein.');
     }
     final oldName = account.read<String>('name');
