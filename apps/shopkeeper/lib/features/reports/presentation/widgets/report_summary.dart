@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/reports_repository.dart';
+import '../../controllers/reports_controller.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,8 +10,6 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_amount_row.dart';
 import '../../../../core/widgets/finance_chip.dart';
 import '../../models/daily_report.dart';
-import '../../models/report_cash_label.dart';
-import '../../use_cases/report_pdf.dart';
 
 Widget reportSection(
   BuildContext context, {
@@ -101,17 +99,7 @@ Widget reportCashDirection(
 ) {
   final theme = Theme.of(context);
   final color = incoming ? theme.colorScheme.primary : theme.colorScheme.error;
-  final grouped = <String, int>{};
-  for (final movement in report.cashMovements) {
-    if (incoming ? movement.amount <= 0 : movement.amount >= 0) continue;
-    final name = reportCashLabel(movement.type);
-    final label = movement.person.isEmpty ? name : '$name · ${movement.person}';
-    grouped.update(
-      label,
-      (value) => value + movement.amount.abs(),
-      ifAbsent: () => movement.amount.abs(),
-    );
-  }
+  final grouped = incoming ? report.incomingGroups : report.outgoingGroups;
   return Card(
     margin: EdgeInsets.zero,
     child: Padding(
@@ -220,7 +208,7 @@ Widget reportPrintActions(DailyReport report) => Consumer(
       Expanded(
         child: OutlinedButton.icon(
           onPressed: () =>
-              ReportPdf(ref.read(reportsRepositoryProvider))
+              ref.read(reportsControllerProvider)
                   .printReport(report),
           icon: const Icon(LucideIcons.printer),
           label: const Text('Print'),
@@ -230,7 +218,7 @@ Widget reportPrintActions(DailyReport report) => Consumer(
       Expanded(
         child: OutlinedButton.icon(
           onPressed: () =>
-              ReportPdf(ref.read(reportsRepositoryProvider))
+              ref.read(reportsControllerProvider)
                   .shareReport(report),
           icon: const Icon(LucideIcons.share2),
           label: const Text('Share PDF'),

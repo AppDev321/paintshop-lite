@@ -1,3 +1,5 @@
+import 'report_cash_label.dart';
+
 class CashMovement {
   const CashMovement(this.type, this.person, this.amount);
   final String type, person;
@@ -142,7 +144,7 @@ class SyncReportStatus {
 }
 
 class DailyReport {
-  const DailyReport({
+  DailyReport({
     required this.startDate,
     required this.endDate,
     required this.billCount,
@@ -189,14 +191,30 @@ class DailyReport {
   final SyncReportStatus sync;
   final List<CashMovement> cashMovements;
   final int businessOpening, businessBalance, returnOffset;
-  int get cashIn => cashMovements
+  late final int cashIn = cashMovements
       .where((m) => m.amount > 0)
       .fold(0, (sum, m) => sum + m.amount);
-  int get cashOut => cashMovements
+  late final int cashOut = cashMovements
       .where((m) => m.amount < 0)
       .fold(0, (sum, m) => sum - m.amount);
 
-  int get expensesPending =>
+  late final int expensesPending =
       expenseCategories.fold<int>(0, (sum, row) => sum + row.pending);
-  int get openingChange => businessBalance - businessOpening - cashIn + cashOut;
+  late final int openingChange = businessBalance - businessOpening - cashIn + cashOut;
+  late final int workerCash = workers.fold<int>(0, (sum, w) => sum + w.balance);
+  late final bool hasOpening = accounts.isNotEmpty && accounts.every((a) => a.hasOpening);
+  late final bool hasClosing = accounts.isNotEmpty && accounts.every((a) => a.hasClosing);
+  late final Map<String, int> incomingGroups = _groups(true);
+  late final Map<String, int> outgoingGroups = _groups(false);
+
+  Map<String, int> _groups(bool incoming) {
+    final result = <String, int>{};
+    for (final movement in cashMovements) {
+      if (incoming ? movement.amount <= 0 : movement.amount >= 0) continue;
+      final name = reportCashLabel(movement.type);
+      final label = movement.person.isEmpty ? name : '$name · ${movement.person}';
+      result.update(label, (value) => value + movement.amount.abs(), ifAbsent: () => movement.amount.abs());
+    }
+    return Map.unmodifiable(result);
+  }
 }

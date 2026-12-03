@@ -4,6 +4,7 @@ import '../../billing/data/billing_repository.dart';
 import '../../billing/models/bill.dart';
 import '../data/reports_repository.dart';
 import '../models/daily_report.dart';
+import '../use_cases/report_pdf.dart';
 
 final reportsControllerProvider = Provider<ReportsController>(
   (ref) => ReportsController(
@@ -17,8 +18,23 @@ class ReportsController {
   final ReportsRepository _reports;
   final BillingRepository _billing;
 
-  Future<DailyReport> load(String start, String end) =>
-      _reports.summary(start, end);
+  Future<DailyReport> load(String start, String end) async {
+    final report = await _reports.summary(start, end);
+    // Compute once after loading, not on every widget rebuild.
+    report.cashIn;
+    report.cashOut;
+    report.expensesPending;
+    report.openingChange;
+    report.workerCash;
+    report.hasOpening;
+    report.hasClosing;
+    report.incomingGroups;
+    report.outgoingGroups;
+    return report;
+  }
+
+  Future<void> printReport(DailyReport report) => ReportPdf(_reports).printReport(report);
+  Future<void> shareReport(DailyReport report) => ReportPdf(_reports).shareReport(report);
 
   Future<({List<BillAccount> accounts, int workers})> opening() async {
     var accounts = await _billing.openingAccounts();

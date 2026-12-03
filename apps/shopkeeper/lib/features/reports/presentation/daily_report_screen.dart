@@ -334,13 +334,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   }
 
   Widget _dailyActions(DailyReport report) {
-    final hasOpening =
-        report.accounts.isNotEmpty &&
-        report.accounts.every((a) => a.hasOpening);
-    final hasClosing =
-        report.accounts.isNotEmpty &&
-        report.accounts.every((a) => a.hasClosing);
-    final workerCash = report.workers.fold<int>(0, (sum, w) => sum + w.balance);
+    final hasOpening = report.hasOpening;
+    final hasClosing = report.hasClosing;
+    final workerCash = report.workerCash;
     final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

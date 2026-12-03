@@ -48,6 +48,18 @@ class _AccountsContentState extends State<_AccountsContent> {
   AccountsState get state => widget.state;
   AccountsController get controller => widget.controller;
   HistoryDates _dates = HistoryDates.period('Aaj');
+  late Future<({Map<String, AccountPeriod> periods, int total})> _summary = _loadSummary();
+
+  Future<({Map<String, AccountPeriod> periods, int total})> _loadSummary() =>
+      controller.periodSummary(_dates.start, _dates.end, state.businessAccounts);
+
+  @override
+  void didUpdateWidget(covariant _AccountsContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.state.accounts, state.accounts)) {
+      _summary = _loadSummary();
+    }
+  }
 
   Future<void> _run(
     BuildContext context,
@@ -267,11 +279,11 @@ class _AccountsContentState extends State<_AccountsContent> {
       const SizedBox(height: AppSpacing.md),
       AppHistoryDates(
         value: _dates,
-        onChanged: (value) => setState(() => _dates = value),
+        onChanged: (value) => setState(() { _dates = value; _summary = _loadSummary(); }),
       ),
       const SizedBox(height: AppSpacing.md),
-      FutureBuilder<Map<String, AccountPeriod>>(
-        future: controller.periods(_dates.start, _dates.end),
+      FutureBuilder<({Map<String, AccountPeriod> periods, int total})>(
+        future: _summary,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const AppLoading();
@@ -281,11 +293,7 @@ class _AccountsContentState extends State<_AccountsContent> {
               message: 'Accounts ka hisaab load nahi hua.',
             );
           }
-          final periods = snapshot.data!;
-          final total = state.businessAccounts.fold<int>(
-            0,
-            (sum, account) => sum + (periods[account.id]?.closing ?? 0),
-          );
+          final (:periods, :total) = snapshot.data!;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
