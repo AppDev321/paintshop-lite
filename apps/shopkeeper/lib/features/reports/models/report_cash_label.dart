@@ -1,0 +1,16 @@
+String reportCashLabel(String type) => switch (type) {
+    'bill_sale' || 'bill_payment' => 'Sale ki payment',
+    'customer_recovery' || 'recovery' => 'Customer se udhaar wasool',
+    'customer_advance' => 'Customer ka advance',
+    'painter_payment' => 'Painter ko commission payment',
+    'painter_advance' => 'Painter ko advance',
+    'painter_recovery' => 'Painter se raqam wasool',
+    'expense_payment' => 'Kharcha ada kiya',
+    'return_refund' || 'return_refund_payment' => 'Maal wapsi refund',
+    'owner_transaction' => 'Malik ki raqam',
+    'account_adjustment' => 'Balance adjustment (sale nahi)',
+    'daily_opening_reconcile' => 'Opening raqam ka farq',
+    'account_opening' => 'Account ki shuru ki raqam',
+    'other_payment' => 'Doosri payment',
+    final value => value.replaceAll('_', ' '),
+  };

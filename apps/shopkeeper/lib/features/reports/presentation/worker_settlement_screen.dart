@@ -4,9 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/money.dart';
-import '../../../core/widgets/finance_chip.dart';
 import '../../../core/widgets/app_widgets.dart';
-import '../data/reports_repository.dart';
+import '../controllers/reports_controller.dart';
+import 'widgets/worker_settlement_form.dart';
+import 'widgets/worker_history.dart';
 import '../models/daily_report.dart';
 
 class WorkerSettlementScreen extends ConsumerStatefulWidget {
@@ -29,8 +30,8 @@ class _WorkerSettlementScreenState
   bool _busy = false;
 
   Future<DailyReport> _load() => ref
-      .read(reportsRepositoryProvider)
-      .summary(widget.startDate, widget.endDate);
+      .read(reportsControllerProvider)
+      .load(widget.startDate, widget.endDate);
 
   void _refresh() => setState(() => _future = _load());
 
@@ -49,13 +50,13 @@ class _WorkerSettlementScreenState
       );
       return;
     }
-    final input = await showAppBottomSheet<_WorkerSettlementInput>(
+    final input = await showAppBottomSheet<WorkerSettlementInput>(
       context,
       title: payWorker
           ? 'Worker Ko Paise Dein'
           : 'Worker Se Paise Receive Karein',
       heightFactor: .85,
-      builder: (_) => _WorkerSettlementForm(
+      builder: (_) => WorkerSettlementForm(
         accounts: report.accounts,
         worker: worker,
         payWorker: payWorker,
@@ -65,7 +66,7 @@ class _WorkerSettlementScreenState
     setState(() => _busy = true);
     try {
       await ref
-          .read(reportsRepositoryProvider)
+          .read(reportsControllerProvider)
           .settleWorker(
             workerId: worker.id,
             shopAccountId: input.accountId,
@@ -99,7 +100,7 @@ class _WorkerSettlementScreenState
       context,
       title: '${worker.name} · Hisaab History',
       heightFactor: .75,
-      builder: (_) => _WorkerHistory(worker: worker),
+      builder: (_) => WorkerHistory(worker: worker),
     );
     if (corrected == true && mounted) {
       _refresh();
@@ -219,286 +220,4 @@ class _WorkerSettlementScreenState
       ),
     );
   }
-}
-
-class _WorkerSettlementInput {
-  const _WorkerSettlementInput(this.accountId, this.amount, this.allowAdvance);
-  final String accountId;
-  final int amount;
-  final bool allowAdvance;
-}
-
-class _WorkerSettlementForm extends StatefulWidget {
-  const _WorkerSettlementForm({
-    required this.accounts,
-    required this.worker,
-    required this.payWorker,
-  });
-
-  final List<AccountDailyReport> accounts;
-  final WorkerFundsReport worker;
-  final bool payWorker;
-
-  @override
-  State<_WorkerSettlementForm> createState() => _WorkerSettlementFormState();
-}
-
-class _WorkerSettlementFormState extends State<_WorkerSettlementForm> {
-  final _form = GlobalKey<FormState>();
-  final _amount = TextEditingController();
-  late String? _account =
-      widget.accounts.where((a) => a.category == 'cash').firstOrNull?.id ??
-      widget.accounts.firstOrNull?.id;
-  bool _advance = false;
-
-  int _parsed() {
-    try {
-      return Money.parse(_amount.text);
-    } on FormatException {
-      return 0;
-    }
-  }
-
-  int get _amountOwed => widget.worker.balance < 0 ? -widget.worker.balance : 0;
-  bool get _needsAdvance => widget.payWorker && _parsed() > _amountOwed;
-
-  @override
-  void dispose() {
-    _amount.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Form(
-    key: _form,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          widget.payWorker
-              ? 'Shop se worker ko payment'
-              : 'Worker se shop ko payment',
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        AppSelectionField(
-          label: 'Shop ka account',
-          value: _account,
-          options: [
-            for (final account in widget.accounts)
-              AppSelectionOption(account.id, account.name),
-          ],
-          onChanged: (value) => setState(() => _account = value),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppTextField(
-          controller: _amount,
-          label: 'Raqam',
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() => _advance = false),
-          validator: (value) {
-            try {
-              if (Money.parse(value ?? '') > 0) return null;
-            } on FormatException {
-              return 'Sahi raqam likhein.';
-            }
-            return 'Raqam zero se zyada honi chahiye.';
-          },
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: [
-            for (final amount in [50000, 100000, 150000, 200000])
-              ActionChip(
-                label: Text('Rs. ${Money.format(amount)}'),
-                onPressed: () =>
-                    setState(() { _amount.text = Money.format(amount); _advance = false; }),
-              ),
-            if (widget.worker.balance > 0 && !widget.payWorker)
-              ActionChip(
-                label: const Text('Poora Khata'),
-                onPressed: () => setState(
-                  () => _amount.text = Money.format(widget.worker.balance),
-                ),
-              ),
-            if (_amountOwed > 0 && widget.payWorker)
-              ActionChip(
-                label: const Text('Poora Khata'),
-                onPressed: () =>
-                    setState(() => _amount.text = Money.format(_amountOwed)),
-              ),
-          ],
-        ),
-        if (_needsAdvance)
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _advance,
-            onChanged: (value) => setState(() => _advance = value ?? false),
-            title: const Text(
-              'Baqi se zyada raqam worker advance ke taur par dein',
-            ),
-          ),
-        const SizedBox(height: AppSpacing.md),
-        AppButton(
-          label: 'Hisaab Save Karein',
-          icon: LucideIcons.check,
-          fullWidth: true,
-          onPressed: _account == null || (_needsAdvance && !_advance)
-              ? null
-              : () {
-                  if (!_form.currentState!.validate()) return;
-                  Navigator.pop(
-                    context,
-                    _WorkerSettlementInput(
-                      _account!,
-                      Money.parse(_amount.text),
-                      _advance,
-                    ),
-                  );
-                },
-        ),
-      ],
-    ),
-  );
-}
-
-class _WorkerHistory extends ConsumerStatefulWidget {
-  const _WorkerHistory({required this.worker});
-  final WorkerFundsReport worker;
-
-  @override
-  ConsumerState<_WorkerHistory> createState() => _WorkerHistoryState();
-}
-
-class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
-  late final Future<List<WorkerLedgerEntry>> _future = _load();
-
-  Future<List<WorkerLedgerEntry>> _load() =>
-      ref.read(reportsRepositoryProvider).workerHistory(widget.worker.id);
-
-  Future<void> _cancel(WorkerLedgerEntry entry) async {
-    final confirmed = await showAppConfirmation(
-      context,
-      title: 'Ghalat entry correct karein?',
-      message: 'Sirf tab cancel karein jab asal mein paisay transfer nahi huay thay. Agar paisay move huay thay to is entry ko cancel na karein.',
-      destructive: true,
-    );
-    if (!confirmed || entry.sourceId == null || !mounted) return;
-    try {
-      await ref
-          .read(reportsRepositoryProvider)
-          .cancelWorkerSettlement(
-            entry.sourceId!,
-            'Worker settlement history se correction',
-          );
-      if (mounted) Navigator.pop(context, true);
-    } catch (error) {
-      if (mounted) {
-        showAppMessage(
-          context,
-          error is StateError
-              ? error.message.toString()
-              : 'Correction nahi hui.',
-          isError: true,
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<WorkerLedgerEntry>>(
-    future: _future,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const AppLoading();
-      }
-      if (snapshot.hasError) {
-        return const AppErrorState(message: 'History load nahi hui.');
-      }
-      final entries = snapshot.data ?? [];
-      if (entries.isEmpty) {
-        return const AppEmptyState(message: 'Abhi koi entry nahi.');
-      }
-      final theme = Theme.of(context);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Mojooda hisaab'),
-                  Text(
-                    'Rs. ${Money.format(widget.worker.balance)}',
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          for (final entry in entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            entry.incoming > 0
-                                ? LucideIcons.arrowDownLeft
-                                : LucideIcons.arrowUpRight,
-                            color: entry.incoming > 0
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.error,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              entry.description,
-                              style: theme.textTheme.titleSmall,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(entry.date, style: theme.textTheme.bodySmall),
-                      const SizedBox(height: AppSpacing.sm),
-                      Align(alignment: Alignment.centerLeft, child: FinanceChip(
-                        entry.incoming > 0 ? '↓ Raqam aayi' : '↑ Raqam gayi',
-                        amount: entry.incoming > 0 ? entry.incoming : entry.outgoing,
-                        color: entry.incoming > 0 ? theme.colorScheme.primary : theme.colorScheme.error,
-                      )),
-                      const SizedBox(height: AppSpacing.sm),
-                      if (entry.counterpart.isNotEmpty)
-                        Text('Doosra account: ${entry.counterpart}'),
-                      if (entry.worker.isNotEmpty)
-                        Text('Darj kiya: ${entry.worker}'),
-                      const SizedBox(height: AppSpacing.sm),
-                      FinanceChip('Entry ke baad balance', amount: entry.runningBalance,
-                        color: entry.runningBalance < 0 ? theme.colorScheme.error : null),
-                      if (entry.canCorrect && entry.sourceId != null)
-                        TextButton.icon(
-                          onPressed: () => _cancel(entry),
-                          icon: const Icon(LucideIcons.undo2),
-                          label: const Text('Ghalat entry correct karein'),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
-    },
-  );
 }
