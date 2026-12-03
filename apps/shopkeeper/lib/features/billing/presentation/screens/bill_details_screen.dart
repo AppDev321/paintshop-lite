@@ -12,7 +12,7 @@ import 'package:flutter/services.dart'
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../data/billing_repository.dart';
+import '../../controllers/billing_controller.dart';
 import '../../data/bill_pdf.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_status_chip.dart';
@@ -21,7 +21,7 @@ import '../../../../core/widgets/app_amount_row.dart';
 
 final billReceiptProvider = FutureProvider.autoDispose
     .family<BillReceipt, String>(
-      (ref, id) => ref.watch(billingRepositoryProvider).receipt(id),
+      (ref, id) => ref.watch(billRecordsControllerProvider).receipt(id),
     );
 
 Future<void> openBillDetails(BuildContext context, String id) => Navigator.of(
@@ -60,7 +60,7 @@ class BillDetailsScreen extends ConsumerWidget {
                     message: 'Sale update ho rahi hai...',
                     action: () async {
                       await ref
-                          .read(billingRepositoryProvider)
+                          .read(billRecordsControllerProvider)
                           .correctBill(billId, input);
                       return true;
                     },

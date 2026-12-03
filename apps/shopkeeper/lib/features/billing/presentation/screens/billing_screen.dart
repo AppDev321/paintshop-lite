@@ -6,10 +6,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../products/models/product_item.dart';
-import '../../../products/data/products_repository.dart';
 import '../../controllers/billing_controller.dart';
-import '../../data/billing_repository.dart';
-import '../../../khata/data/khata_repository.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_line_form.dart';
 import 'bill_details_screen.dart';
@@ -34,13 +31,12 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   Future<void> _add({bool custom = false}) async {
     ProductItem? product;
     if (!custom) {
-      final repository = ref.read(productsRepositoryProvider);
       product = await showAppBottomSheet<ProductItem>(
         context,
         title: 'Maal Select Karein',
         builder: (_) => BillProductPicker(
-          search: (query) => repository.search(query, activeOnly: true),
-          create: (input) => repository.save(input),
+          search: _controller.search,
+          create: _controller.createProduct,
         ),
       );
       if (product == null || !mounted) {
@@ -94,9 +90,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           context,
           message: 'Opening save ho raha hai...',
           action: () async {
-            await ref
-                .read(billingRepositoryProvider)
-                .openDay(opening.amounts, reason: opening.reason);
+            await _controller.openDay(opening.amounts, reason: opening.reason);
             return true;
           },
         );
@@ -113,8 +107,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           accounts: options.accounts,
           initial: _lastPayment,
           searchPainters: _controller.painters,
-          searchCustomers: (query) =>
-              ref.read(khataRepositoryProvider).people(false, query),
+          searchCustomers: _controller.customers,
         ),
       );
       if (payment == null || !mounted) {
@@ -190,13 +183,12 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       showAppMessage(context, 'Pehle current sale save ya hold karein.');
       return;
     }
-    final repository = ref.read(billingRepositoryProvider);
     final id = await showAppBottomSheet<String>(
       context,
       title: 'Ruki Hui Sales',
       builder: (_) => HeldBillsList(
-        load: repository.heldBills,
-        delete: repository.deleteHeld,
+        load: _controller.heldBills,
+        delete: _controller.deleteHeld,
       ),
     );
     if (id == null || !mounted) {
@@ -231,7 +223,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   @override
   Widget build(BuildContext context) {
     final lines = ref.watch(billingControllerProvider);
-    final subtotal = lines.fold<int>(0, (sum, line) => sum + line.total);
+    final subtotal = ref.watch(billSubtotalProvider);
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(

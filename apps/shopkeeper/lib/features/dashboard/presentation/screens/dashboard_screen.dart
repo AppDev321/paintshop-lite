@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../../billing/data/billing_repository.dart';
+import '../../../billing/controllers/billing_controller.dart';
 import '../../../billing/presentation/widgets/bill_payment_form.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -29,9 +29,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (!mounted || _checking || _prompted) return;
     _checking = true;
     try {
-      final repo = ref.read(billingRepositoryProvider);
-      final accounts = await repo.openingAccounts();
-      final workerBalance = await repo.workerOpeningBalance();
+      final controller = ref.read(billRecordsControllerProvider);
+      final (:accounts, :workerBalance) = await controller.missingOpening();
       if (!mounted) return;
       if (accounts.isEmpty) {
         _prompted = true;
@@ -49,9 +48,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         _prompted = false;
         return;
       }
-      await ref
-          .read(billingRepositoryProvider)
-          .openDay(input.amounts, reason: input.reason);
+      await controller.openDay(input.amounts, reason: input.reason);
       if (mounted) showAppMessage(context, 'Aaj ki opening save ho gayi.');
     } catch (error) {
       _prompted = false;

@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../data/billing_repository.dart';
+import '../../controllers/billing_controller.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_status_chip.dart';
 import 'bill_details_screen.dart';
@@ -129,7 +129,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
     });
     try {
       final rows = await ref
-          .read(billingRepositoryProvider)
+          .read(billRecordsControllerProvider)
           .recent(
             search: _query,
             offset: _bills.length,

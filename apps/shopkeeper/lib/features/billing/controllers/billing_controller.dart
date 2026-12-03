@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../products/data/products_repository.dart';
+import '../../khata/data/khata_repository.dart';
+import '../../khata/models/khata.dart';
 import '../../products/models/product_item.dart';
 import '../../subscription/data/license_write_guard.dart';
 import '../data/billing_repository.dart';
@@ -62,8 +64,17 @@ class BillingController extends Notifier<List<BillLine>> {
   Future<BillPaymentOptions> options() =>
       ref.read(billingRepositoryProvider).options();
 
-  Future<void> openDay(Map<String, int> amounts) =>
-      ref.read(billingRepositoryProvider).openDay(amounts);
+  Future<void> openDay(Map<String, int> amounts, {String reason = ''}) =>
+      ref.read(billingRepositoryProvider).openDay(amounts, reason: reason);
+
+  Future<void> createProduct(ProductInput input) =>
+      ref.read(productsRepositoryProvider).save(input);
+
+  Future<List<KhataPerson>> customers(String query) =>
+      ref.read(khataRepositoryProvider).people(false, query);
+
+  int subtotal(List<BillLine> lines) =>
+      lines.fold<int>(0, (sum, line) => sum + line.total);
 
   Future<BillSummary> save(BillPaymentInput input) async {
     final result = await ref
@@ -83,4 +94,36 @@ class BillingController extends Notifier<List<BillLine>> {
     StateError e => e.message.toString(),
     _ => 'Record save nahi ho saka.',
   };
+}
+
+final billSubtotalProvider = Provider.autoDispose<int>((ref) {
+  final lines = ref.watch(billingControllerProvider);
+  return ref.read(billingControllerProvider.notifier).subtotal(lines);
+});
+
+final billRecordsControllerProvider = Provider<BillRecordsController>(
+  (ref) => BillRecordsController(ref.watch(billingRepositoryProvider)),
+);
+
+class BillRecordsController {
+  BillRecordsController(this._repo);
+  final BillingRepository _repo;
+
+  Future<List<BillSummary>> recent({
+    String search = '', int offset = 0, String startDate = '',
+    String endDate = '', String status = 'all',
+  }) => _repo.recent(search: search, offset: offset, startDate: startDate,
+      endDate: endDate, status: status);
+
+  Future<BillReceipt> receipt(String id) => _repo.receipt(id);
+  Future<void> correctBill(String id, BillCorrection input) => _repo.correctBill(id, input);
+
+  Future<({List<BillAccount> accounts, int workerBalance})> missingOpening() async {
+    final accounts = await _repo.openingAccounts();
+    final workerBalance = accounts.isEmpty ? 0 : await _repo.workerOpeningBalance();
+    return (accounts: accounts, workerBalance: workerBalance);
+  }
+
+  Future<void> openDay(Map<String, int> amounts, {String reason = ''}) =>
+      _repo.openDay(amounts, reason: reason);
 }
