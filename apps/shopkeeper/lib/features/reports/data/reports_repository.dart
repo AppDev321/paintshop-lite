@@ -60,6 +60,21 @@ class ReportsRepository {
           .subtract(const Duration(hours: 5))
           .toIso8601String();
 
+  Future<List<String>> historyDays(String start, String end, {String before = ''}) async {
+    final (details, _) = await _actor();
+    final rows = await _query(
+      '''SELECT business_date FROM (
+        SELECT business_date FROM financial_transactions WHERE shop_id=?
+        UNION SELECT business_date FROM daily_openings WHERE shop_id=?
+        UNION SELECT business_date FROM daily_closings WHERE shop_id=?
+      ) WHERE business_date BETWEEN ? AND ?
+        AND (?='' OR business_date<?)
+      ORDER BY business_date DESC LIMIT 21''',
+      [details.shopId, details.shopId, details.shopId, start, end, before, before],
+    );
+    return rows.map((row) => row.read<String>('business_date')).toList();
+  }
+
   Future<DailyReport> summary(String startDate, String endDate) async {
     if (DateTime.tryParse(startDate) == null ||
         DateTime.tryParse(endDate) == null ||

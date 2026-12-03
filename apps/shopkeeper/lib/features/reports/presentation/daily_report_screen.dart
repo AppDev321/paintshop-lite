@@ -15,28 +15,31 @@ import '../../billing/data/billing_repository.dart';
 import '../../billing/presentation/widgets/bill_payment_form.dart';
 import '../../accounts/controllers/accounts_controller.dart';
 import '../data/reports_repository.dart';
-import 'expense_report_screen.dart';
+import '../../expenses/presentation/expenses_screen.dart';
+import '../../../core/widgets/app_history_dates.dart';
 import 'worker_settlement_screen.dart';
 import '../models/daily_report.dart';
 
 enum _ReportPeriod { today, yesterday, week, month, year, custom }
 
 class DailyReportScreen extends ConsumerStatefulWidget {
-  const DailyReportScreen({super.key});
+  const DailyReportScreen({super.key, this.history = false});
+  final bool history;
 
   @override
   ConsumerState<DailyReportScreen> createState() => _DailyReportScreenState();
 }
 
 class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
-  _ReportPeriod _period = _ReportPeriod.today;
-  late DateTime _start = _today();
-  late DateTime _end = _today();
+  late _ReportPeriod _period = widget.history ? _ReportPeriod.yesterday : _ReportPeriod.today;
+  late DateTime _start = widget.history ? _yesterday() : _today();
+  late DateTime _end = _start;
+  DateTime _yesterday() => _today().subtract(const Duration(days: 1));
   late Future<DailyReport> _future = _load();
   bool _busy = false;
 
   DateTime _today() {
-    final now = DateTime.now();
+    final now = DateTime.now().toUtc().add(const Duration(hours: 5));
     return DateTime(now.year, now.month, now.day);
   }
 
@@ -45,10 +48,13 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   Future<DailyReport> _load() =>
       ref.read(reportsRepositoryProvider).summary(_date(_start), _date(_end));
 
-  void _refresh() => setState(() => _future = _load());
+  void _refresh() => setState(() {
+    if (!widget.history) { _start = _today(); _end = _start; }
+    _future = _load();
+  });
 
   void _setPeriod(_ReportPeriod period) {
-    final today = _today();
+    final today = _yesterday();
     setState(() {
       _period = period;
       switch (period) {
@@ -57,7 +63,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           _end = today;
           break;
         case _ReportPeriod.yesterday:
-          _start = today.subtract(const Duration(days: 1));
+          _start = today;
           _end = _start;
           break;
         case _ReportPeriod.week:
@@ -83,7 +89,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     final range = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2000),
-      lastDate: _today(),
+      lastDate: _yesterday(),
       initialDateRange: DateTimeRange(start: _start, end: _end),
       helpText: 'Report ki tareekh select karein',
       saveText: 'Apply Karein',
@@ -586,9 +592,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               style: theme.textTheme.bodySmall,
             ),
             const Divider(height: 24),
-            _row('Kul sale', report.sales, strong: true),
-            Text('${report.billCount} sales', style: theme.textTheme.bodySmall),
-            const Divider(height: 24),
+
             _row('Pehle se mojood raqam', report.businessOpening),
             _row(
               'Raqam aayi',
@@ -722,177 +726,68 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _printActions(DailyReport report) => Row(
+    children: [
+      Expanded(child: OutlinedButton.icon(
+        onPressed: () => _print(report),
+        icon: const Icon(LucideIcons.printer), label: const Text('Print'),
+      )),
+      const SizedBox(width: AppSpacing.sm),
+      Expanded(child: OutlinedButton.icon(
+        onPressed: () => _share(report),
+        icon: const Icon(LucideIcons.share2), label: const Text('Share PDF'),
+      )),
+    ],
+  );
+
+  Widget _actionCard(IconData icon, String title, String subtitle, VoidCallback? onTap) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(icon, color: theme.colorScheme.primary),
+        title: Text(title, style: theme.textTheme.titleSmall),
+        subtitle: Text(subtitle),
+        trailing: const Icon(LucideIcons.chevronRight, size: 18),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  Future<void> _openWorkers(DailyReport report) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WorkerSettlementScreen(startDate: report.startDate, endDate: report.endDate),
+    ));
+    if (mounted) _refresh();
+  }
+
+  Future<void> _openExpenses() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Kharchay')),
+        body: SafeArea(child: ExpensesScreen(initialDates: HistoryDates.period('Aaj'))),
+      ),
+    ));
+    if (mounted) _refresh();
+  }
+
+  void _openDetails(DailyReport report) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final item in [
-                  ('Aaj', _ReportPeriod.today),
-                  ('Kal', _ReportPeriod.yesterday),
-                  ('Hafta', _ReportPeriod.week),
-                  ('Mahina', _ReportPeriod.month),
-                  ('Saal', _ReportPeriod.year),
-                ]) ...[
-                  _periodChip(item.$1, item.$2),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                ActionChip(
-                  avatar: const Icon(LucideIcons.calendarDays, size: 16),
-                  label: const Text('Custom'),
-                  onPressed: _customRange,
-                ),
-              ],
-            ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(_rangeLabel, style: theme.textTheme.bodySmall),
-              ),
-              IconButton(
-                tooltip: 'Refresh',
-                onPressed: _refresh,
-                icon: const Icon(LucideIcons.refreshCw),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Expanded(
-            child: FutureBuilder<DailyReport>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const AppLoading();
-                }
-                if (snapshot.hasError) {
-                  return AppErrorState(
-                    message: _error(snapshot.error!),
-                    onRetry: _refresh,
-                  );
-                }
-                final report = snapshot.data!;
-                return Column(
-                  children: [
-                    Expanded(
-                      child: ListView(
-                        key: ValueKey('${report.startDate}:${report.endDate}'),
-                        children: [
-                          if (report.sync.incomplete)
-                            Card(
-                              color: colors.errorContainer,
-                              child: Padding(
-                                padding: const EdgeInsets.all(AppSpacing.md),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Report mukammal nahi ho sakti',
-                                      style: theme.textTheme.titleSmall,
-                                    ),
-                                    Text(
-                                      '${report.sync.pending} pending · ${report.sync.failed} failed · ${report.sync.conflicts} conflicts',
-                                    ),
-                                    if (report.sync.stale)
-                                      const Text(
-                                        'Last successful sync 24 ghantay se purani hai.',
-                                      ),
-                                    const Text(
-                                      'Doosre devices ka unsynced data is report mein shamil nahi ho sakta.',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          if (report.sync.lastSyncedAt != null)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.sm,
-                              ),
-                              child: Text(
-                                'Last successful sync: ${report.sync.lastSyncedAt}',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: AppSpacing.sm),
-                            child: Text(
-                              'Offline ya doosre device par abhi sync na hua data is report mein shamil nahi hota.',
-                            ),
-                          ),
-                          _cashOverview(report),
-                          const SizedBox(height: AppSpacing.lg),
-                          _cashDirection(report, true),
-                          const SizedBox(height: AppSpacing.md),
-                          _cashDirection(report, false),
-                          const SizedBox(height: AppSpacing.md),
-                          Card(
-                            child: ExpansionTile(
-                              title: const Text('Hisaab ke kaam'),
-                              leading: const Icon(LucideIcons.wallet),
-                              children: [
-                                if (_start == _today() && _end == _today()) ...[
-                                  ListTile(
-                                    leading: const Icon(LucideIcons.wallet),
-                                    title: const Text(
-                                      'Opening dekhein / badlein',
-                                    ),
-                                    onTap: _busy ? null : _opening,
-                                  ),
-                                  ListTile(
-                                    leading: const Icon(LucideIcons.calculator),
-                                    title: const Text('Daily closing'),
-                                    onTap: _busy
-                                        ? null
-                                        : () => _closing(report),
-                                  ),
-                                  ListTile(
-                                    leading: const Icon(LucideIcons.banknote),
-                                    title: const Text('Doosri payment'),
-                                    onTap: _busy
-                                        ? null
-                                        : () => _otherPayment(report),
-                                  ),
-                                ],
-                                ListTile(
-                                  leading: const Icon(LucideIcons.users),
-                                  title: const Text('Worker hisaab'),
-                                  onTap: () async {
-                                    await Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => WorkerSettlementScreen(
-                                          startDate: report.startDate,
-                                          endDate: report.endDate,
-                                        ),
-                                      ),
-                                    );
-                                    if (mounted) _refresh();
-                                  },
-                                ),
-                                ListTile(
-                                  leading: const Icon(
-                                    LucideIcons.fileChartColumn,
-                                  ),
-                                  title: const Text('Expense report'),
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const ExpenseReportScreen(),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Mukammal Hisaab')),
+        body: SafeArea(child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            Text('${report.startDate} se ${report.endDate}', style: theme.textTheme.bodySmall),
+            const SizedBox(height: AppSpacing.sm),
+            _cashOverview(report),
+            const SizedBox(height: AppSpacing.md),
+            _cashDirection(report, true),
+            const SizedBox(height: AppSpacing.md),
+            _cashDirection(report, false),
+            const SizedBox(height: AppSpacing.md),
                           _section(
                             context,
                             title: 'Sales Report',
@@ -1072,34 +967,145 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                               color: colors.onSurfaceVariant,
                             ),
                           ),
-                        ],
-                      ),
+
+            if (report.corrections.isNotEmpty)
+              _section(context, title: 'Tabdeeliyon ka record', icon: LucideIcons.history,
+                rows: [
+                  for (final item in report.corrections)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(item.action),
+                      subtitle: Text('${item.date} · ${item.worker} ${item.reason}'),
                     ),
+                ],
+              ),
+            const SizedBox(height: AppSpacing.md),
+            _printActions(report),
+          ],
+        )),
+      ),
+    ));
+  }
+
+  void _openHistory() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Purana Hisaab')),
+        body: const SafeArea(child: DailyReportScreen(history: true)),
+      ),
+    ));
+  }
+
+  Widget _dailyActions(DailyReport report) {
+    final hasOpening = report.accounts.isNotEmpty && report.accounts.every((a) => a.hasOpening);
+    final hasClosing = report.accounts.isNotEmpty && report.accounts.every((a) => a.hasClosing);
+    final workerCash = report.workers.fold<int>(0, (sum, w) => sum + w.balance);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Rozana ke kaam', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        _actionCard(LucideIcons.wallet, 'Opening Balance',
+          hasOpening ? 'Darj ho gayi · Dekhein / badlein' : 'Abhi darj nahi hui',
+          _busy ? null : _opening),
+        const SizedBox(height: AppSpacing.sm),
+        _actionCard(LucideIcons.calculator, 'Closing Balance',
+          hasClosing ? 'Darj ho gayi · Dekhein / badlein' : 'Abhi darj nahi hui',
+          _busy ? null : () => _closing(report)),
+        const SizedBox(height: AppSpacing.sm),
+        _actionCard(LucideIcons.users, 'Worker Hisaab',
+          'Worker ka balance: Rs. ${Money.format(workerCash)}',
+          _busy ? null : () => _openWorkers(report)),
+        const SizedBox(height: AppSpacing.sm),
+        _actionCard(LucideIcons.receiptText, 'Kharchay',
+          'Aaj ada kiya: Rs. ${Money.format(report.expensesPaid)}',
+          _busy ? null : _openExpenses),
+        const SizedBox(height: AppSpacing.sm),
+        _actionCard(LucideIcons.banknote, 'Doosri Payment',
+          'Doosri raqam ada karein',
+          _busy ? null : () => _otherPayment(report)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.history)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final item in [
+                  ('Kal', _ReportPeriod.yesterday),
+                  ('Hafta', _ReportPeriod.week),
+                  ('Mahina', _ReportPeriod.month),
+                  ('Saal', _ReportPeriod.year),
+                ]) ...[
+                  _periodChip(item.$1, item.$2),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                ActionChip(
+                  avatar: const Icon(LucideIcons.calendarDays, size: 16),
+                  label: const Text('Custom'), onPressed: _customRange,
+                ),
+              ]),
+            ),
+          Row(children: [
+            Expanded(child: Text(_rangeLabel, style: theme.textTheme.bodySmall)),
+            IconButton(tooltip: 'Dobara load karein', onPressed: _busy ? null : _refresh,
+              icon: const Icon(LucideIcons.refreshCw)),
+          ]),
+          Expanded(child: FutureBuilder<DailyReport>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) return const AppLoading();
+              if (snapshot.hasError) return AppErrorState(message: _error(snapshot.error!), onRetry: _refresh);
+              final report = snapshot.data!;
+              return ListView(
+                key: ValueKey('${report.startDate}:${report.endDate}'),
+                children: [
+                  if (report.sync.failed > 0 || report.sync.conflicts > 0 ||
+                      (report.sync.lastSyncedAt != null && report.sync.incomplete))
+                    Card(child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Text('Sync ka hisaab check karein: ${report.sync.pending} baqi, ${report.sync.failed} failed, ${report.sync.conflicts} conflicts.',
+                        style: TextStyle(color: colors.error)),
+                    )),
+                  _cashOverview(report),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (!widget.history) ...[
+                    _dailyActions(report),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
+                  _actionCard(LucideIcons.receiptText,
+                    widget.history ? 'Period ka mukammal hisaab' : 'Aaj ki mukammal tafseel',
+                    'Sales, customers, painters aur accounts',
+                    () => _openDetails(report)),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (!widget.history)
+                    _actionCard(LucideIcons.history, 'Purana Hisaab',
+                      'Kal, hafta, mahina aur saal', _openHistory)
+                  else ...[
                     const SizedBox(height: AppSpacing.md),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _print(report),
-                            icon: const Icon(LucideIcons.printer),
-                            label: const Text('Print'),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _share(report),
-                            icon: const Icon(LucideIcons.share2),
-                            label: const Text('Share PDF'),
-                          ),
-                        ),
-                      ],
+                    _ReportHistoryDays(
+                      key: ValueKey('days:${report.startDate}:${report.endDate}'),
+                      start: report.startDate,
+                      end: report.endDate,
+                      onDetails: _openDetails,
                     ),
                   ],
-                );
-              },
-            ),
-          ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _printActions(report),
+                ],
+              );
+            },
+          )),
         ],
       ),
     );
@@ -1109,6 +1115,67 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     label: Text(label),
     selected: _period == period,
     onSelected: (_) => _setPeriod(period),
+  );
+}
+
+class _ReportHistoryDays extends ConsumerStatefulWidget {
+  const _ReportHistoryDays({super.key, required this.start, required this.end, required this.onDetails});
+  final String start, end;
+  final void Function(DailyReport) onDetails;
+  @override
+  ConsumerState<_ReportHistoryDays> createState() => _ReportHistoryDaysState();
+}
+
+class _ReportHistoryDaysState extends ConsumerState<_ReportHistoryDays> {
+  final _reports = <DailyReport>[];
+  bool _busy = false, _more = true, _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _next();
+  }
+
+  Future<void> _next() async {
+    if (_busy || !_more) return;
+    setState(() { _busy = true; _error = false; });
+    try {
+      final repo = ref.read(reportsRepositoryProvider);
+      final days = await repo.historyDays(widget.start, widget.end,
+        before: _reports.isEmpty ? '' : _reports.last.startDate);
+      final page = <DailyReport>[];
+      for (final day in days.take(20)) {
+        page.add(await repo.summary(day, day));
+        if (!mounted) return;
+      }
+      if (!mounted) return;
+      setState(() { _reports.addAll(page); _more = days.length > 20; });
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Tareekh ke mutabiq hisaab', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: AppSpacing.sm),
+      for (final report in _reports)
+        Card(child: ListTile(
+          leading: const Icon(LucideIcons.calendarDays),
+          title: Text(report.startDate),
+          subtitle: Text('Akhir mein: Rs. ${Money.format(report.businessBalance)}'),
+          trailing: const Icon(LucideIcons.chevronRight),
+          onTap: () => widget.onDetails(report),
+        )),
+      if (_busy) const AppLoading()
+      else if (_error) TextButton(onPressed: _next, child: const Text('Dobara koshish karein'))
+      else if (_reports.isEmpty) const AppEmptyState(message: 'Is muddat mein koi hisaab nahi.')
+      else if (_more) TextButton(onPressed: _next, child: const Text('Aur tareekhein dekhein')),
+    ],
   );
 }
 
