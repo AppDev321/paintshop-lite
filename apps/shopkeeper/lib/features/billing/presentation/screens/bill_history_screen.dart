@@ -120,7 +120,13 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Sales History'),
-      actions: [IconButton(tooltip: 'Dobara load karein', icon: const Icon(LucideIcons.refreshCw), onPressed: () => _reload(_query))],
+      actions: [
+        IconButton(
+          tooltip: 'Dobara load karein',
+          icon: const Icon(LucideIcons.refreshCw),
+          onPressed: () => _reload(_query),
+        ),
+      ],
     ),
     body: SafeArea(
       child: Padding(

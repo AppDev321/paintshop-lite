@@ -157,21 +157,44 @@ class _AccountHistoryState extends State<AccountHistory> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('Akhir mein baqi', style: Theme.of(context).textTheme.titleSmall),
+                      Text(
+                        'Akhir mein baqi',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
                       const SizedBox(height: AppSpacing.xs),
-                      Text('Rs. ${Money.format(p.closing)}',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: p.closing < 0 ? AppColors.error : AppColors.primary,
-                          fontWeight: FontWeight.w700)),
+                      Text(
+                        'Rs. ${Money.format(p.closing)}',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              color: p.closing < 0
+                                  ? AppColors.error
+                                  : AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
                       const SizedBox(height: AppSpacing.md),
-                      ReportMetrics(items: [
-                        ReportMetric('Opening', p.opening),
-                        ReportMetric('Raqam aayi', p.incoming, color: AppColors.primary),
-                        ReportMetric('Raqam gayi', p.outgoing, color: AppColors.error),
-                      ]),
+                      ReportMetrics(
+                        items: [
+                          ReportMetric('Opening', p.opening),
+                          ReportMetric(
+                            'Raqam aayi',
+                            p.incoming,
+                            color: AppColors.primary,
+                          ),
+                          ReportMetric(
+                            'Raqam gayi',
+                            p.outgoing,
+                            color: AppColors.error,
+                          ),
+                        ],
+                      ),
                       if (p.openingChange != 0) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        ReportMetrics(items: [ReportMetric('Opening ka farq', p.openingChange)]),
+                        ReportMetrics(
+                          items: [
+                            ReportMetric('Opening ka farq', p.openingChange),
+                          ],
+                        ),
                       ],
                     ],
                   ),
@@ -197,23 +220,52 @@ class _AccountHistoryState extends State<AccountHistory> {
                 child: Card(
                   margin: EdgeInsets.zero,
                   clipBehavior: Clip.antiAlias,
-                  child: InkWell(onTap: () => _openGroup(group), child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Row(children: [
-                        Expanded(child: Text(group.label, style: Theme.of(context).textTheme.titleSmall)),
-                        Text('${group.count} entries', style: Theme.of(context).textTheme.bodySmall),
-                        const SizedBox(width: AppSpacing.xs),
-                        const Icon(LucideIcons.chevronRight, size: 16),
-                      ]),
-                      const SizedBox(height: AppSpacing.sm),
-                      ReportMetrics(items: [
-                        if (group.incoming > 0) ReportMetric('Raqam aayi', group.incoming, color: AppColors.primary),
-                        if (group.outgoing > 0) ReportMetric('Raqam gayi', group.outgoing, color: AppColors.error),
-                        if (group.incoming == 0 && group.outgoing == 0) const ReportMetric('Raqam', 0),
-                      ]),
-                    ]),
-                  )),
+                  child: InkWell(
+                    onTap: () => _openGroup(group),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  group.label,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                              ),
+                              Text(
+                                '${group.count} entries',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              const Icon(LucideIcons.chevronRight, size: 16),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          ReportMetrics(
+                            items: [
+                              if (group.incoming > 0)
+                                ReportMetric(
+                                  'Raqam aayi',
+                                  group.incoming,
+                                  color: AppColors.primary,
+                                ),
+                              if (group.outgoing > 0)
+                                ReportMetric(
+                                  'Raqam gayi',
+                                  group.outgoing,
+                                  color: AppColors.error,
+                                ),
+                              if (group.incoming == 0 && group.outgoing == 0)
+                                const ReportMetric('Raqam', 0),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -298,12 +350,24 @@ class _TransactionCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             Text('Account ka balance', style: theme.textTheme.titleSmall),
             const SizedBox(height: AppSpacing.sm),
-            ReportMetrics(items: [
-              ReportMetric('Pehle balance', t.runningBalance - t.amount,
-                color: t.runningBalance - t.amount < 0 ? AppColors.error : null),
-              ReportMetric('Entry ke baad', t.runningBalance,
-                color: t.runningBalance < 0 ? AppColors.error : AppColors.primary),
-            ]),
+            ReportMetrics(
+              items: [
+                ReportMetric(
+                  'Pehle balance',
+                  t.runningBalance - t.amount,
+                  color: t.runningBalance - t.amount < 0
+                      ? AppColors.error
+                      : null,
+                ),
+                ReportMetric(
+                  'Entry ke baad',
+                  t.runningBalance,
+                  color: t.runningBalance < 0
+                      ? AppColors.error
+                      : AppColors.primary,
+                ),
+              ],
+            ),
             if (t.sourceId != null && t.kind == 'expense_payment') ...[
               const SizedBox(height: AppSpacing.md),
               AppButton(
@@ -374,11 +438,18 @@ class _TransactionCard extends StatelessWidget {
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text([t.typeLabel, if (t.person.isNotEmpty) t.person].join(' · ')),
+              Text(
+                [t.typeLabel, if (t.person.isNotEmpty) t.person].join(' · '),
+              ),
               Text(_time, style: theme.textTheme.bodySmall),
               const SizedBox(height: AppSpacing.sm),
-              Text('${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
-                style: theme.textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w700)),
+              Text(
+                '${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
           trailing: const Icon(LucideIcons.chevronRight, size: 18),
@@ -468,22 +539,45 @@ class _GroupHistoryState extends State<_GroupHistory> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(AppSpacing.lg),
     children: [
-      Card(margin: EdgeInsets.zero, child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.account.name, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.xs),
-          Text(widget.dates.label == 'Sab' ? 'Tamam tareekhein' :
-            widget.dates.start == widget.dates.end ? widget.dates.start :
-            '${widget.dates.start} se ${widget.dates.end}',
-            style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: AppSpacing.md),
-          ReportMetrics(items: [
-            ReportMetric('Raqam aayi', widget.group.incoming, color: AppColors.primary),
-            ReportMetric('Raqam gayi', widget.group.outgoing, color: AppColors.error),
-          ]),
-        ]),
-      )),
+      Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.account.name,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                widget.dates.label == 'Sab'
+                    ? 'Tamam tareekhein'
+                    : widget.dates.start == widget.dates.end
+                    ? widget.dates.start
+                    : '${widget.dates.start} se ${widget.dates.end}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ReportMetrics(
+                items: [
+                  ReportMetric(
+                    'Raqam aayi',
+                    widget.group.incoming,
+                    color: AppColors.primary,
+                  ),
+                  ReportMetric(
+                    'Raqam gayi',
+                    widget.group.outgoing,
+                    color: AppColors.error,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
       const SizedBox(height: AppSpacing.md),
       if (['sales', 'expenses', 'returns'].contains(widget.group.kind)) ...[
         AppButton(
