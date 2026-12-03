@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
+import '../../features/devices/presentation/device_screen.dart';
 import '../../features/subscriptions/presentation/subscription_screen.dart';
 import '../../features/payments/presentation/payment_history_screen.dart';
 import '../../features/shops/presentation/shop_screen.dart';
@@ -23,6 +24,7 @@ ShellRoute buildAppShellRoute(
             '/shops' => const ShopScreen(),
             '/subscriptions' => const SubscriptionScreen(),
             '/payments' => const PaymentHistoryScreen(),
+            '/devices' => const DeviceScreen(),
             _ => ModulePlaceholder(title: destination.label),
           },
         ),

@@ -1,0 +1,86 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_widgets.dart';
+import '../../shops/controllers/shop_controller.dart';
+import '../../subscriptions/domain/subscription_summary.dart';
+import '../controllers/device_controller.dart';
+import 'shop_access_dialog.dart';
+
+class DeviceScreen extends ConsumerStatefulWidget {
+  const DeviceScreen({super.key});
+  @override
+  ConsumerState<DeviceScreen> createState()=>_DeviceScreenState();
+}
+class _DeviceScreenState extends ConsumerState<DeviceScreen> {
+  String? _selected;
+  bool _busy=false;
+  Future<void> _code(String id) async {
+    if(_busy) return;
+    setState(()=>_busy=true);
+    try{
+      final code=await ref.read(deviceControllerProvider).activationCode(id);
+      if(!mounted) return;
+      await showDialog<void>(context:context,builder:(context)=>AlertDialog(
+        title:const Text('Activation code'),
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          SelectableText(code,style:Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height:AppSpacing.md),
+          const Text('One-time code. Expires in 24 hours. Creating another code invalidates older unused codes. Share only with the intended shop.'),
+        ]),
+        actions:[TextButton(onPressed:() async {await Clipboard.setData(ClipboardData(text:code));},child:const Text('Copy')),TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Close'))],
+      ));
+    }catch(_){
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cannot issue code. Check active subscription and device limit.')));
+    }finally{if(mounted) setState(()=>_busy=false);}
+  }
+  Future<void> _revoke(String shop,Map<String,dynamic> device) async {
+    final yes=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+      title:const Text('Revoke device?'),
+      content:Text('${device['device_name']} will lose server access. An offline device cannot be stopped immediately. Existing records are preserved.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Revoke'))],
+    ));
+    if(yes!=true||!mounted||_busy) return;
+    setState(()=>_busy=true);
+    try{await ref.read(deviceControllerProvider).revoke(shop,device['id'].toString());}
+    catch(_){if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not revoke device.')));}
+    finally{if(mounted) setState(()=>_busy=false);}
+  }
+  @override
+  Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.all(AppSpacing.xl),child:ref.watch(shopsProvider).when(
+    loading:()=>const AppLoading(),
+    error:(_,_)=>AppErrorState(message:'Unable to load shops',onRetry:()=>ref.invalidate(shopsProvider)),
+    data:(shops){
+      if(shops.isEmpty) return const AppEmptyState(message:'Add a shop first');
+      final shop=shops.firstWhere((s)=>s['id']==_selected,orElse:()=>shops.first);
+      final id=shop['id'].toString();
+      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text('Devices',style:Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height:AppSpacing.lg),
+        DropdownButtonFormField<String>(key:ValueKey(id),initialValue:id,isExpanded:true,decoration:const InputDecoration(labelText:'Shop'),items:[for(final s in shops) DropdownMenuItem(value:s['id'].toString(),child:Text(s['name'].toString(),overflow:TextOverflow.ellipsis))],onChanged:_busy?null:(v)=>setState(()=>_selected=v)),
+        const SizedBox(height:AppSpacing.md),
+        Wrap(spacing:AppSpacing.md,runSpacing:AppSpacing.sm,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          Text('${shop['status']} · ${shop['connectivity_mode']=='online_offline'?'Online + Offline':'Offline only'} · Limit: ${shop['max_devices']}'),
+          AppButton(label:'Manage access',onPressed:(){if(!_busy) showDialog<void>(context:context,builder:(_)=>ShopAccessDialog(shop:shop));}),
+          AppButton(label:'Generate activation code',loading:_busy,onPressed:()=>_code(id)),
+          IconButton(tooltip:'Refresh',onPressed:()=>ref.invalidate(devicesProvider(id)),icon:const Icon(Icons.refresh)),
+        ]),
+        const SizedBox(height:AppSpacing.md),
+        Expanded(child:ref.watch(devicesProvider(id)).when(
+          loading:()=>const AppLoading(),
+          error:(_,_)=>AppErrorState(message:'Unable to load devices',onRetry:()=>ref.invalidate(devicesProvider(id))),
+          data:(devices)=>devices.isEmpty?const AppEmptyState(message:'No registered devices'):ListView.builder(itemCount:devices.length,itemBuilder:(_,i){
+            final d=devices[i];
+            return Card(child:ListTile(
+              leading:Icon(d['platform']=='windows'?Icons.computer:Icons.phone_android),
+              title:Text('${d['device_name']} · ${d['device_code']}'),
+              subtitle:Text('${d['status']} · ${d['platform']} · Last contact: ${billingDate(d['last_seen_at'])}'),
+              trailing:d['status']=='active'?TextButton(onPressed:_busy?null:()=>_revoke(id,d),child:const Text('Revoke')):null,
+            ));
+          }),
+        )),
+      ]);
+    },
+  ));
+}

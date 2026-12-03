@@ -5,6 +5,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../controllers/shop_controller.dart';
 import '../data/shop_repository.dart';
+import '../../devices/presentation/shop_access_dialog.dart';
 
 class ShopScreen extends ConsumerStatefulWidget {
   const ShopScreen({super.key});
@@ -88,11 +89,10 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                                   : 'Offline only',
                             ].join(' · '),
                           ),
-                          trailing: IconButton(
-                            tooltip: 'Edit shop',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _edit(s),
-                          ),
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            IconButton(tooltip: 'Manage access', icon: const Icon(Icons.settings_outlined), onPressed: () => showDialog<void>(context: context, builder: (_) => ShopAccessDialog(shop: s))),
+                            IconButton(tooltip: 'Edit shop', icon: const Icon(Icons.edit_outlined), onPressed: () => _edit(s)),
+                          ]),
                         ),
                       );
                     },
