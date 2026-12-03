@@ -334,7 +334,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
-            label: 'Sale no., Wapsi ref no., wajah ya tareekh',
+            label: 'Sale no, Wapsi ref no',
             controller: _search,
             prefixIcon: LucideIcons.search,
             onChanged: (_) {
