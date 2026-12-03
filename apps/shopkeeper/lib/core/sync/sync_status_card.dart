@@ -74,7 +74,7 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
                 Row(
                   children: [
                     Icon(
-                      hasAttention ? LucideIcons.alertTriangle : LucideIcons.cloud,
+                      hasAttention ? LucideIcons.triangleAlert : LucideIcons.cloud,
                       color: hasAttention ? colors.error : colors.primary,
                     ),
                     const SizedBox(width: AppSpacing.sm),
