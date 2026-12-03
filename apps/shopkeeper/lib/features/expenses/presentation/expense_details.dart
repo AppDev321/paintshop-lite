@@ -58,7 +58,10 @@ class _ExpenseDetailsState extends ConsumerState<_ExpenseDetails> {
               if (e.category.isNotEmpty) Text(e.category),
               if (e.cancelled) const Text('Cancel ho gaya'),
               if (!e.cancelled && !e.canEdit)
-                Text('Purana kharcha: edit band hai.', style: theme.textTheme.bodySmall),
+                Text(
+                  'Purana kharcha: edit band hai.',
+                  style: theme.textTheme.bodySmall,
+                ),
               const Divider(),
               AppAmountRow(
                 label: 'Asal kharcha',

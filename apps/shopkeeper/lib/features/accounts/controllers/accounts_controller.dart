@@ -143,8 +143,11 @@ class AccountsController extends AsyncNotifier<AccountsState> {
   Future<Map<String, AccountPeriod>> periods(String start, String end) =>
       _service.periods(start, end);
 
-  Future<List<String>> historyDays(String start, String end, {String before = ''}) =>
-      _service.historyDays(start, end, before: before);
+  Future<List<String>> historyDays(
+    String start,
+    String end, {
+    String before = '',
+  }) => _service.historyDays(start, end, before: before);
 
   Future<AccountPeriod> period(String id, String start, String end) =>
       _service.period(id, start, end);

@@ -146,9 +146,15 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                   }
                   final rows = snapshot.data ?? [];
                   final active = rows.where((e) => !e.cancelled).toList();
-                  final total = active.fold<int>(0, (sum, e) => sum + e.accrued);
+                  final total = active.fold<int>(
+                    0,
+                    (sum, e) => sum + e.accrued,
+                  );
                   final paid = active.fold<int>(0, (sum, e) => sum + e.paid);
-                  final pending = active.fold<int>(0, (sum, e) => sum + e.pending);
+                  final pending = active.fold<int>(
+                    0,
+                    (sum, e) => sum + e.pending,
+                  );
                   if (rows.isEmpty) {
                     return const AppEmptyState(
                       message: 'Is period mein koi expense record nahi.',

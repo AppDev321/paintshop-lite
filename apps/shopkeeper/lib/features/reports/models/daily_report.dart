@@ -196,6 +196,7 @@ class DailyReport {
       .where((m) => m.amount < 0)
       .fold(0, (sum, m) => sum - m.amount);
 
-  int get expensesPending => expenseCategories.fold<int>(0, (sum, row) => sum + row.pending);
+  int get expensesPending =>
+      expenseCategories.fold<int>(0, (sum, row) => sum + row.pending);
   int get openingChange => businessBalance - businessOpening - cashIn + cashOut;
 }

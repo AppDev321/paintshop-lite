@@ -95,7 +95,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
   Future<void> _form([Expense? expense, bool editing = false]) async {
     if (editing && expense?.canEdit != true) {
-      showAppMessage(context, 'Sirf aaj aur kal ka kharcha edit ho sakta hai.', isError: true);
+      showAppMessage(
+        context,
+        'Sirf aaj aur kal ka kharcha edit ho sakta hai.',
+        isError: true,
+      );
       return;
     }
     if (_busy) {
@@ -331,21 +335,32 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.all(AppSpacing.md),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     Row(
                                       children: [
-                                        Icon(LucideIcons.wallet, color: colors.primary, size: 22),
+                                        Icon(
+                                          LucideIcons.wallet,
+                                          color: colors.primary,
+                                          size: 22,
+                                        ),
                                         const SizedBox(width: AppSpacing.sm),
                                         Expanded(
-                                          child: Text(e.name, style: theme.textTheme.titleMedium),
+                                          child: Text(
+                                            e.name,
+                                            style: theme.textTheme.titleMedium,
+                                          ),
                                         ),
                                         Text(
                                           'Rs. ${Money.format(e.amount)}',
                                           style: theme.textTheme.titleMedium,
                                         ),
                                         const SizedBox(width: AppSpacing.xs),
-                                        const Icon(LucideIcons.chevronRight, size: 18),
+                                        const Icon(
+                                          LucideIcons.chevronRight,
+                                          size: 18,
+                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: AppSpacing.xs),
@@ -353,14 +368,18 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            e.category.isEmpty ? status : '${e.category} · $status',
-                                            style: theme.textTheme.bodySmall?.copyWith(color: color),
+                                            e.category.isEmpty
+                                                ? status
+                                                : '${e.category} · $status',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(color: color),
                                           ),
                                         ),
                                         if (!e.cancelled && e.due > 0)
                                           Text(
                                             'Baqi: Rs. ${Money.format(e.due)}',
-                                            style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(color: colors.error),
                                           ),
                                       ],
                                     ),
@@ -371,26 +390,43 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                             if (e.canEdit || (!e.cancelled && e.due > 0)) ...[
                               const Divider(height: 1),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                ),
                                 child: Wrap(
                                   alignment: WrapAlignment.end,
                                   spacing: AppSpacing.xs,
                                   children: [
                                     if (e.canEdit && e.paid == 0)
                                       TextButton(
-                                        onPressed: _busy ? null : () => _cancel(e),
-                                        child: Text('Cancel', style: TextStyle(color: colors.error)),
+                                        onPressed: _busy
+                                            ? null
+                                            : () => _cancel(e),
+                                        child: Text(
+                                          'Cancel',
+                                          style: TextStyle(color: colors.error),
+                                        ),
                                       ),
                                     if (e.canEdit)
                                       TextButton.icon(
-                                        onPressed: _busy ? null : () => _form(e, true),
-                                        icon: const Icon(LucideIcons.pencil, size: 16),
+                                        onPressed: _busy
+                                            ? null
+                                            : () => _form(e, true),
+                                        icon: const Icon(
+                                          LucideIcons.pencil,
+                                          size: 16,
+                                        ),
                                         label: const Text('Edit'),
                                       ),
                                     if (!e.cancelled && e.due > 0)
                                       TextButton.icon(
-                                        onPressed: _busy ? null : () => _form(e),
-                                        icon: const Icon(LucideIcons.wallet, size: 16),
+                                        onPressed: _busy
+                                            ? null
+                                            : () => _form(e),
+                                        icon: const Icon(
+                                          LucideIcons.wallet,
+                                          size: 16,
+                                        ),
                                         label: const Text('Payment'),
                                       ),
                                   ],

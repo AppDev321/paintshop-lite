@@ -183,7 +183,11 @@ class _AccountsContentState extends State<_AccountsContent> {
     }
   }
 
-  Future<void> _history(BuildContext context, Account account, {HistoryDates? dates}) async {
+  Future<void> _history(
+    BuildContext context,
+    Account account, {
+    HistoryDates? dates,
+  }) async {
     final action = await showAppBottomSheet<HistoryAction>(
       context,
       title: account.name,
@@ -213,29 +217,40 @@ class _AccountsContentState extends State<_AccountsContent> {
     }
   }
 
-  List<Widget> _accountCards(Map<String, AccountPeriod> periods, HistoryDates dates) => [
+  List<Widget> _accountCards(
+    Map<String, AccountPeriod> periods,
+    HistoryDates dates,
+  ) => [
     for (final account in state.businessAccounts)
       _accountCard(account, periods, dates),
     if (state.activeAccounts.any((account) => account.isPersonal)) ...[
       const SizedBox(height: AppSpacing.md),
-      Text('Malik ki personal raqam', style: Theme.of(context).textTheme.titleSmall),
+      Text(
+        'Malik ki personal raqam',
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
       const SizedBox(height: AppSpacing.sm),
-      for (final account in state.activeAccounts.where((account) => account.isPersonal))
+      for (final account in state.activeAccounts.where(
+        (account) => account.isPersonal,
+      ))
         _accountCard(account, periods, dates),
     ],
   ];
 
-  Widget _accountCard(Account account, Map<String, AccountPeriod> periods, HistoryDates dates) =>
-      AccountCard(
-        account: Account(
-          id: account.id,
-          name: account.name,
-          category: account.category,
-          active: account.active,
-          balance: periods[account.id]?.closing ?? 0,
-        ),
-        onTap: state.busy ? null : () => _history(context, account, dates: dates),
-      );
+  Widget _accountCard(
+    Account account,
+    Map<String, AccountPeriod> periods,
+    HistoryDates dates,
+  ) => AccountCard(
+    account: Account(
+      id: account.id,
+      name: account.name,
+      category: account.category,
+      active: account.active,
+      balance: periods[account.id]?.closing ?? 0,
+    ),
+    onTap: state.busy ? null : () => _history(context, account, dates: dates),
+  );
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -262,11 +277,14 @@ class _AccountsContentState extends State<_AccountsContent> {
             return const AppLoading();
           }
           if (snapshot.hasError || !snapshot.hasData) {
-            return const AppErrorState(message: 'Accounts ka hisaab load nahi hua.');
+            return const AppErrorState(
+              message: 'Accounts ka hisaab load nahi hua.',
+            );
           }
           final periods = snapshot.data!;
           final total = state.businessAccounts.fold<int>(
-            0, (sum, account) => sum + (periods[account.id]?.closing ?? 0),
+            0,
+            (sum, account) => sum + (periods[account.id]?.closing ?? 0),
           );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -277,15 +295,20 @@ class _AccountsContentState extends State<_AccountsContent> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_dates.start.isNotEmpty && _dates.start == _dates.end
-                          ? 'Shop ki kul mojood raqam'
-                          : 'Period ke akhir mein mojood raqam'),
+                      Text(
+                        _dates.start.isNotEmpty && _dates.start == _dates.end
+                            ? 'Shop ki kul mojood raqam'
+                            : 'Period ke akhir mein mojood raqam',
+                      ),
                       const SizedBox(height: AppSpacing.sm),
-                      Text('Rs. ${Money.format(total)}',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: total < 0 ? Theme.of(context).colorScheme.error
-                              : Theme.of(context).colorScheme.primary,
-                        ),
+                      Text(
+                        'Rs. ${Money.format(total)}',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              color: total < 0
+                                  ? Theme.of(context).colorScheme.error
+                                  : Theme.of(context).colorScheme.primary,
+                            ),
                       ),
                     ],
                   ),
@@ -302,7 +325,9 @@ class _AccountsContentState extends State<_AccountsContent> {
                   loadDays: controller.historyDays,
                   loadPeriods: controller.periods,
                   onAccount: (account, day) => _history(
-                    context, account, dates: HistoryDates('Custom', day, day),
+                    context,
+                    account,
+                    dates: HistoryDates('Custom', day, day),
                   ),
                   busy: state.busy,
                 ),

@@ -147,10 +147,12 @@ class ReportsRepository {
          WHERE e.shop_id=d.shop AND e.status='confirmed' AND e.business_date<=d.last_day
          GROUP BY c.id,c.name
          HAVING amount<>0 OR paid<>0 OR pending<>0
-         ORDER BY amount DESC''', dates,
+         ORDER BY amount DESC''',
+      dates,
     );
     final expensesPaid = expenseCategoryRows.fold<int>(
-      0, (sum, row) => sum + row.read<int>('paid'),
+      0,
+      (sum, row) => sum + row.read<int>('paid'),
     );
 
     final painterRows = await _query(
@@ -228,7 +230,8 @@ class ReportsRepository {
       dates,
     );
 
-    final balanceRows = await AccountBalances(db).period(shopId, startDate, endDate);
+    final balanceRows = await AccountBalances(db)
+        .period(shopId, startDate, endDate);
     final accounts = _accountReports(balanceRows);
     final workers = await _workerReports(shopId, startDate, endDate);
     final corrections = await _corrections(shopId, startDate, endDate);
@@ -258,10 +261,21 @@ class ReportsRepository {
           ),
         )
         .toList();
-    final businessRows = balanceRows.where((row) =>
-        ['cash','bank','wallet'].contains(row.read<String>('account_category')));
-    final opening = businessRows.fold<int>(0, (sum, row) => sum + row.read<int>('opening'));
-    final closing = businessRows.fold<int>(0, (sum, row) => sum + row.read<int>('closing'));
+    final businessRows = balanceRows.where(
+      (row) => [
+        'cash',
+        'bank',
+        'wallet',
+      ].contains(row.read<String>('account_category')),
+    );
+    final opening = businessRows.fold<int>(
+      0,
+      (sum, row) => sum + row.read<int>('opening'),
+    );
+    final closing = businessRows.fold<int>(
+      0,
+      (sum, row) => sum + row.read<int>('closing'),
+    );
     final returnOffset = await _sum(
       '''SELECT coalesce(sum(amount),0) AS amount FROM return_settlements WHERE shop_id=? AND business_date BETWEEN ? AND ? AND status='confirmed' AND settlement_type='credit_offset' ''',
       dates,
@@ -329,13 +343,16 @@ class ReportsRepository {
     );
   }
 
-  List<AccountDailyReport> _accountReports(List<QueryRow> rows) =>
-      rows.where((r) {
+  List<AccountDailyReport> _accountReports(List<QueryRow> rows) => rows
+      .where((r) {
         final category = r.read<String>('account_category');
         return r.read<int>('is_active') == 1 &&
-            (category == 'bank' || category == 'wallet' ||
-             (category == 'cash' && r.readNullable<String>('worker_role') == 'owner'));
-      }).map((r) {
+            (category == 'bank' ||
+                category == 'wallet' ||
+                (category == 'cash' &&
+                    r.readNullable<String>('worker_role') == 'owner'));
+      })
+      .map((r) {
         final opening = r.read<int>('opening');
         final incoming = r.read<int>('incoming');
         final outgoing = r.read<int>('outgoing');
@@ -356,7 +373,8 @@ class ReportsRepository {
           fullIncoming: incoming,
           fullOutgoing: outgoing,
         );
-      }).toList();
+      })
+      .toList();
 
   Future<List<WorkerFundsReport>> _workerReports(
     String shopId,

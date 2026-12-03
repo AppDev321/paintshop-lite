@@ -7,8 +7,8 @@ class AccountBalances {
   final AppDatabase db;
 
   // The saved opening is a snapshot, not an extra cash movement.
-  Future<List<QueryRow>> period(String shopId, String start, String end) =>
-      db.customSelect(
+  Future<List<QueryRow>> period(String shopId, String start, String end) => db
+      .customSelect(
         '''WITH params AS (
           SELECT ? AS shop, ? AS first_day, ? AS last_day
         ), snapshots AS (
@@ -66,5 +66,6 @@ class AccountBalances {
           Variable<String>(start),
           Variable<String>(end),
         ],
-      ).get();
+      )
+      .get();
 }

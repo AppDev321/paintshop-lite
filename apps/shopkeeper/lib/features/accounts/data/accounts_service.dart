@@ -92,7 +92,11 @@ class AccountsService {
     };
   }
 
-  Future<List<String>> historyDays(String start, String end, {String before = ''}) async {
+  Future<List<String>> historyDays(
+    String start,
+    String end, {
+    String before = '',
+  }) async {
     final d = await setup.details();
     await _actor(d);
     final rows = await _query(
@@ -430,8 +434,11 @@ class AccountsService {
 
   Future<QueryRow> _account(ActivationDetails d, String id) async {
     final today = businessDate(DateTime.now().toUtc().toIso8601String());
-    final rows = (await AccountBalances(db).period(d.shopId, today, today))
-        .where((row) => row.read<String>('id') == id).toList();
+    final rows = (await AccountBalances(db).period(
+      d.shopId,
+      today,
+      today,
+    )).where((row) => row.read<String>('id') == id).toList();
     if (rows.length != 1 || rows.single.read<int>('is_active') != 1) {
       throw StateError('Account active nahi hai.');
     }
@@ -541,8 +548,11 @@ class AccountsService {
       throw StateError('Sirf malik account hata sakta hai.');
     }
     final today = businessDate(DateTime.now().toUtc().toIso8601String());
-    final rows = (await AccountBalances(db).period(d.shopId, today, today))
-        .where((row) => row.read<String>('id') == id).toList();
+    final rows = (await AccountBalances(db).period(
+      d.shopId,
+      today,
+      today,
+    )).where((row) => row.read<String>('id') == id).toList();
     if (rows.length != 1 ||
         ![
           'bank',

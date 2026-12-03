@@ -859,7 +859,10 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                                 report.expenses,
                                 strong: true,
                               ),
-                              _row('Is period mein ada kiya', report.expensesPaid),
+                              _row(
+                                'Is period mein ada kiya',
+                                report.expensesPaid,
+                              ),
                               _row(
                                 'Kul baqi kharcha',
                                 report.expensesPending,
