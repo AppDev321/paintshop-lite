@@ -6,7 +6,8 @@ export type LicenseGrant = {
   revision: number;
   issued_at: string;
   starts_at: string;
-  expires_at: string;
+  expires_at: string | null;
+  plan_type?: 'monthly' | 'lifetime';
   grace_period_days: 7;
 };
 
@@ -23,10 +24,12 @@ export async function signLicense(grant: LicenseGrant, privateKeyBase64: string)
   }
   const issued = new Date(grant.issued_at);
   const starts = new Date(grant.starts_at);
-  const expires = new Date(grant.expires_at);
-  if (!(expires > starts && issued >= starts && issued.getTime() < expires.getTime() + 7 * 86400000)) throw new Error('Invalid license dates');
+  const lifetime = grant.plan_type === 'lifetime';
+  const expires = grant.expires_at === null ? null : new Date(grant.expires_at);
+  if (!(issued >= starts) || (lifetime ? expires !== null : !(expires && expires > starts && issued.getTime() < expires.getTime() + 7 * 86400000))) throw new Error('Invalid license dates');
   const payload = new TextEncoder().encode(JSON.stringify({
-    version: 1,
+    version: lifetime ? 2 : 1,
+    ...(lifetime ? {plan_type: 'lifetime'} : {}),
     revision: grant.revision,
     shop_id: grant.shop_id,
     device_id: grant.device_id,
@@ -34,7 +37,7 @@ export async function signLicense(grant: LicenseGrant, privateKeyBase64: string)
     connectivity_mode: grant.connectivity_mode,
     issued_at: issued.toISOString(),
     starts_at: starts.toISOString(),
-    expires_at: expires.toISOString(),
+    expires_at: expires?.toISOString() ?? null,
     grace_period_days: 7,
   }));
   const key = await crypto.subtle.importKey('pkcs8', decode(privateKeyBase64), 'Ed25519', false, ['sign']);

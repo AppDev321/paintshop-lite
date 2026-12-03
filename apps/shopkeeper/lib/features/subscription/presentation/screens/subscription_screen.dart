@@ -129,6 +129,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                                     status == LicenseStatus.gracePeriod ||
                                     status == LicenseStatus.expired)) ...[
                               const SizedBox(height: 16),
+                              if (license.isLifetime)
+                                const Text('Lifetime — koi expiry nahi')
+                              else ...[
                               Text('Expiry: ${_date(license.expiresAt)}'),
                               const SizedBox(height: 8),
                               Text(
@@ -138,6 +141,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                               Text(
                                 'Grace period khatam: ${_date(license.graceEndsAt)}',
                               ),
+                              ],
                               if (status == LicenseStatus.gracePeriod) ...[
                                 const SizedBox(height: 8),
                                 Text(

@@ -77,7 +77,7 @@ class LicenseVerifier {
           effectiveNow.isBefore(license.startsAt)) {
         return _invalid('License abhi valid nahi hai.');
       }
-      final status = effectiveNow.isBefore(license.expiresAt)
+      final status = license.isLifetime || effectiveNow.isBefore(license.expiresAt)
           ? LicenseStatus.valid
           : effectiveNow.isBefore(license.graceEndsAt)
           ? LicenseStatus.gracePeriod

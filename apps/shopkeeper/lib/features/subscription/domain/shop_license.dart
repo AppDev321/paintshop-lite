@@ -13,8 +13,10 @@ class ShopLicense {
     required this.startsAt,
     required this.expiresAt,
     required this.gracePeriodDays,
+    this.isLifetime = false,
   });
 
+  final bool isLifetime;
   final String shopId;
   final String deviceId;
   final String installationId;
@@ -28,7 +30,7 @@ class ShopLicense {
   DateTime get graceEndsAt => expiresAt.add(Duration(days: gracePeriodDays));
 
   factory ShopLicense.fromJson(Map<String, dynamic> json) {
-    if (json['version'] != 1 || json['version'] is! int) {
+    if (json['version'] is! int || ![1, 2].contains(json['version'])) {
       throw const FormatException('Unsupported license version');
     }
     final revision = json['revision'];
@@ -38,10 +40,17 @@ class ShopLicense {
     }
     final issuedAt = _utcDate(json['issued_at']);
     final startsAt = _utcDate(json['starts_at']);
-    final expiresAt = _utcDate(json['expires_at']);
-    if (!expiresAt.isAfter(startsAt) ||
-        issuedAt.isBefore(startsAt) ||
-        !issuedAt.isBefore(expiresAt.add(Duration(days: grace)))) {
+    final lifetime = json['version'] == 2 && json['plan_type'] == 'lifetime';
+    if (json['version'] == 2 && !lifetime) {
+      throw const FormatException('Invalid lifetime plan');
+    }
+    if (lifetime && json['expires_at'] != null) {
+      throw const FormatException('Lifetime expiry must be null');
+    }
+    // Internal compatibility value only; lifetime validity never depends on it.
+    final expiresAt = lifetime ? DateTime.utc(9999, 1, 1) : _utcDate(json['expires_at']);
+    if (issuedAt.isBefore(startsAt) || (!lifetime &&
+        (!expiresAt.isAfter(startsAt) || !issuedAt.isBefore(expiresAt.add(Duration(days: grace)))))) {
       throw const FormatException('Invalid license dates');
     }
     return ShopLicense(
@@ -57,6 +66,7 @@ class ShopLicense {
       issuedAt: issuedAt,
       startsAt: startsAt,
       expiresAt: expiresAt,
+      isLifetime: lifetime,
       gracePeriodDays: grace,
     );
   }

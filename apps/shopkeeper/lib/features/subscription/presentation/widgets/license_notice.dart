@@ -19,7 +19,7 @@ class LicenseNotice extends ConsumerWidget {
       message = 'Subscription expire ho gayi hai. Sirf purana record dekh sakte hain.';
     } else if (result.status == LicenseStatus.gracePeriod) {
       message = 'Grace period chal raha hai. Subscription renew karwa lein.';
-    } else if (result.status == LicenseStatus.valid &&
+    } else if (result.status == LicenseStatus.valid && !license.isLifetime &&
         license.expiresAt.difference(now) <= const Duration(days: 7)) {
       message = 'Subscription 7 din ke andar expire ho jayegi.';
     } else {
