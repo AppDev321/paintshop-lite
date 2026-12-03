@@ -74,14 +74,19 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
     }
   }
 
-  Future<void> _download(Map<String, dynamic> shop, Map<String, dynamic> device) async {
+  Future<void> _download(
+    Map<String, dynamic> shop,
+    Map<String, dynamic> device,
+  ) async {
     final id = device['id'].toString();
     if (_busy) return;
     setState(() => _busy = true);
     try {
       final result = await ref.read(deviceControllerProvider).issueLicense(id);
       if (!mounted) return;
-      final filename = downloadLicense(result, id,
+      final filename = downloadLicense(
+        result,
+        id,
         shopName: shop['name'].toString(),
         deviceName: device['device_name'].toString(),
         deviceCode: device['device_code'].toString(),
@@ -164,7 +169,10 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const AdminPageHeader('Devices', 'Manage activations, device access and signed licenses.'),
+                const AdminPageHeader(
+                  'Devices',
+                  'Manage activations, device access and signed licenses.',
+                ),
                 const SizedBox(height: AppSpacing.lg),
                 DropdownButtonFormField<String>(
                   key: ValueKey(id),
@@ -242,7 +250,9 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                                       ),
                                       title: Text(
                                         '${d['device_name']} · ${d['device_code']}',
-                                        style: Theme.of(context).textTheme.titleMedium,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
                                       ),
                                       subtitle: Text(
                                         '${d['status']} · ${d['platform']} · Last contact: ${billingDate(d['last_seen_at'])}',
@@ -259,7 +269,10 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                                                     ),
                                                     onPressed: _busy
                                                         ? null
-                                                        : () => _download(shop, d),
+                                                        : () => _download(
+                                                            shop,
+                                                            d,
+                                                          ),
                                                   ),
                                                 TextButton(
                                                   onPressed: _busy

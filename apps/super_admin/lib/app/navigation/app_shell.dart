@@ -33,19 +33,45 @@ class AppShell extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl, horizontal: AppSpacing.sm),
-          child: Row(children: [
-            Container(
-              width: 42, height: 42,
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
-              child: const Icon(Icons.storefront_outlined, color: Colors.white),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Paint Shop', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-              Text('Super Admin', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-            ])),
-          ]),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.xl,
+            horizontal: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.storefront_outlined,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Paint Shop',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                      ),
+                    ),
+                    Text(
+                      'Super Admin',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         const Divider(),
         const SizedBox(height: AppSpacing.lg),
@@ -53,18 +79,19 @@ class AppShell extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: ListTile(
-            selected: selected == i,
-            selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radius),
+              selected: selected == i,
+              selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.radius),
+              ),
+              leading: Icon(appDestinations[i].icon),
+              title: Text(appDestinations[i].label),
+              onTap: () {
+                if (drawer) Navigator.of(context).pop();
+                _go(context, i);
+              },
             ),
-            leading: Icon(appDestinations[i].icon),
-            title: Text(appDestinations[i].label),
-            onTap: () {
-              if (drawer) Navigator.of(context).pop();
-              _go(context, i);
-            },
-          )),
+          ),
         const SizedBox(height: AppSpacing.xl),
         const Divider(),
         const SizedBox(height: AppSpacing.sm),

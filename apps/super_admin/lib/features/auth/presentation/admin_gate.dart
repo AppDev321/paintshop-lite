@@ -19,33 +19,34 @@ class AdminGate extends ConsumerWidget {
     // Preserve only the unprivileged MFA form during a same-user refresh.
     // Never preserve the authorized application while access is being checked.
     final screen = accessState.when<Widget>(
-          skipLoadingOnRefresh: false,
-          skipLoadingOnReload: false,
-          loading: () => accessState.value?['status'] == 'mfa_required' && userId != null
-              ? _AuthForm(key: ValueKey('mfa-$userId'), mfa: true)
-              : const Scaffold(body: AppLoading()),
-          error: (_, _) => Scaffold(
-            body: AppErrorState(
-              message: 'Admin access could not be verified.',
-              onRetry: () => ref.invalidate(adminAccessProvider),
-            ),
+      skipLoadingOnRefresh: false,
+      skipLoadingOnReload: false,
+      loading: () =>
+          accessState.value?['status'] == 'mfa_required' && userId != null
+          ? _AuthForm(key: ValueKey('mfa-$userId'), mfa: true)
+          : const Scaffold(body: AppLoading()),
+      error: (_, _) => Scaffold(
+        body: AppErrorState(
+          message: 'Admin access could not be verified.',
+          onRetry: () => ref.invalidate(adminAccessProvider),
+        ),
+      ),
+      data: (access) => switch (access['status']) {
+        'authorized' => child,
+        'signed_out' => const _AuthForm(key: ValueKey('login'), mfa: false),
+        'mfa_required' => _AuthForm(key: ValueKey('mfa-$userId'), mfa: true),
+        _ => Scaffold(
+          body: AppEmptyState(
+            message: 'Admin access denied.',
+            actionLabel: 'Sign out',
+            onAction: () async {
+              await ref.read(adminAuthRepositoryProvider).signOut();
+              ref.invalidate(adminAccessProvider);
+            },
           ),
-          data: (access) => switch (access['status']) {
-            'authorized' => child,
-            'signed_out' => const _AuthForm(key: ValueKey('login'), mfa: false),
-            'mfa_required' => _AuthForm(key: ValueKey('mfa-$userId'), mfa: true),
-            _ => Scaffold(
-              body: AppEmptyState(
-                message: 'Admin access denied.',
-                actionLabel: 'Sign out',
-                onAction: () async {
-                  await ref.read(adminAuthRepositoryProvider).signOut();
-                  ref.invalidate(adminAccessProvider);
-                },
-              ),
-            ),
-          },
-        );
+        ),
+      },
+    );
     if (identical(screen, child)) return child;
 
     // MaterialApp.router's builder is above its router Navigator. Auth
@@ -179,7 +180,9 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
                       TextButton.icon(
                         onPressed: () async {
                           try {
-                            await Clipboard.setData(ClipboardData(text: _secret!));
+                            await Clipboard.setData(
+                              ClipboardData(text: _secret!),
+                            );
                             if (!mounted) return;
                             // ignore: use_build_context_synchronously
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -187,7 +190,10 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
                             );
                           } catch (_) {
                             if (mounted) {
-                              setState(() => _error = 'Could not copy. Select the key manually.');
+                              setState(
+                                () => _error =
+                                    'Could not copy. Select the key manually.',
+                              );
                             }
                           }
                         },

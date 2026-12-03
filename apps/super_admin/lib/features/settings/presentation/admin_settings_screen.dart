@@ -16,9 +16,15 @@ class AdminSettingsScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.xxl),
       children: [
-        const AdminPageHeader('Settings', 'Account security and application policies.'),
+        const AdminPageHeader(
+          'Settings',
+          'Account security and application policies.',
+        ),
         const SizedBox(height: AppSpacing.lg),
-        Text('Account & security', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          'Account & security',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: AppSpacing.md),
         Card(
           child: Column(
@@ -54,7 +60,10 @@ class AdminSettingsScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Text('Billing & device policies', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          'Billing & device policies',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: AppSpacing.md),
         const Card(
           child: Column(

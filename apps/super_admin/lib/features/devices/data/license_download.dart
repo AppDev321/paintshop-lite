@@ -45,7 +45,8 @@ String downloadLicense(
   final date = '${issued.year}-${_two(issued.month)}-${_two(issued.day)}';
   final plan = payload['plan_type'] == 'lifetime' ? 'Lifetime' : 'Monthly';
   final revision = payload['revision'];
-  final filename = '${_safe(shopName, 60)}_${_safe(deviceCode, 12)}_'
+  final filename =
+      '${_safe(shopName, 60)}_${_safe(deviceCode, 12)}_'
       '${_safe(deviceName, 40)}_${plan}_${date}_r${revision}_'
       '${_safe(deviceId, 36)}.license';
   final blob = web.Blob(

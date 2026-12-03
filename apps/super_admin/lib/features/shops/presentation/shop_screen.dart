@@ -36,7 +36,10 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: AppSpacing.md,
           children: [
-            const AdminPageHeader('Shops', 'Manage registered shops and owner information.'),
+            const AdminPageHeader(
+              'Shops',
+              'Manage registered shops and owner information.',
+            ),
             AppButton(
               label: 'Add shop',
               icon: Icons.add,
@@ -80,7 +83,10 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                       return Card(
                         child: ListTile(
                           leading: const AdminIconTile(Icons.store_outlined),
-                          title: Text(s['name'].toString(), style: Theme.of(context).textTheme.titleMedium),
+                          title: Text(
+                            s['name'].toString(),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                           subtitle: Text(
                             [
                               s['owner_name'],
@@ -198,7 +204,9 @@ class _ShopFormState extends ConsumerState<_ShopForm> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const AdminInfo('Shop details are used automatically during device activation.'),
+              const AdminInfo(
+                'Shop details are used automatically during device activation.',
+              ),
               const SizedBox(height: AppSpacing.lg),
               AppTextField(
                 label: 'Shop name',

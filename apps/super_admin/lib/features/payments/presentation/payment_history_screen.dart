@@ -43,7 +43,10 @@ class PaymentHistoryScreen extends ConsumerWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: const AdminPageHeader('Payments', 'Review subscription payments and transaction history.'),
+                            child: const AdminPageHeader(
+                              'Payments',
+                              'Review subscription payments and transaction history.',
+                            ),
                           ),
                           IconButton(
                             tooltip: 'Refresh',
@@ -63,16 +66,30 @@ class PaymentHistoryScreen extends ConsumerWidget {
                                   final p = sorted[i];
                                   return Card(
                                     child: ListTile(
-                                      leading: const AdminIconTile(Icons.payments_outlined),
+                                      leading: const AdminIconTile(
+                                        Icons.payments_outlined,
+                                      ),
                                       title: Text(
                                         names[p['shop_id']]?.toString() ??
                                             'Unknown shop',
-                                        style: Theme.of(context).textTheme.titleMedium,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
                                       ),
                                       subtitle: Text(
                                         'Paid: ${billingDate(p['paid_at'])} · ${p['payment_method'] ?? 'Unknown method'}\nPlan: ${p['plan_type'] == 'lifetime' ? 'Lifetime' : 'Monthly'} · Reference: ${p['payment_reference'] ?? '—'}',
                                       ),
-                                      trailing: Text(rupees(p['amount']), style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.primary)),
+                                      trailing: Text(
+                                        rupees(p['amount']),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                            ),
+                                      ),
                                     ),
                                   );
                                 },

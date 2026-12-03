@@ -55,7 +55,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                     Expanded(
                       child: AdminPageHeader(
                         widget.dashboard ? 'Dashboard' : 'Subscriptions',
-                        widget.dashboard ? 'Overview of your shops and subscription health.' : 'Manage plans, renewals and upcoming due dates.',
+                        widget.dashboard
+                            ? 'Overview of your shops and subscription health.'
+                            : 'Manage plans, renewals and upcoming due dates.',
                       ),
                     ),
                     IconButton(
@@ -90,7 +92,10 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                   ),
                 const SizedBox(height: AppSpacing.xl),
                 if (widget.dashboard) ...[
-                  Text('Shop subscriptions', style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                    'Shop subscriptions',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const SizedBox(height: AppSpacing.md),
                 ],
                 AppTextField(
