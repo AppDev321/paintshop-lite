@@ -1,12 +1,8 @@
-import '../models/return_quantity.dart';
 import '../../../core/widgets/app_date_group.dart';
 
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,10 +11,9 @@ import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/app_amount_row.dart';
-import '../../billing/data/billing_repository.dart';
 import '../../billing/models/bill.dart';
 import '../../billing/presentation/screens/bill_details_screen.dart';
-import '../data/returns_repository.dart';
+import '../controllers/returns_controller.dart';
 import '../models/return_record.dart';
 import 'widgets/return_bill_picker.dart';
 import 'widgets/return_form.dart';
@@ -37,7 +32,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   Timer? _debounce;
   int _generation = 0;
   late Future<List<ReturnRecord>> _future = ref
-      .read(returnsRepositoryProvider)
+      .read(returnsControllerProvider)
       .list('', startDate: _dates.start, endDate: _dates.end);
   bool _busy = false;
   bool _more = true;
@@ -51,7 +46,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   void _reload() {
     _generation++;
     final future = ref
-        .read(returnsRepositoryProvider)
+        .read(returnsControllerProvider)
         .list(
           _search.text.trim(),
           startDate: _dates.start,
@@ -77,7 +72,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     try {
       final rows = await _future;
       final next = await ref
-          .read(returnsRepositoryProvider)
+          .read(returnsControllerProvider)
           .list(
             _search.text.trim(),
             offset: rows.length,
@@ -107,8 +102,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     }
     setState(() => _busy = true);
     try {
-      final billing = ref.read(billingRepositoryProvider);
-      final repo = ref.read(returnsRepositoryProvider);
+      final controller = ref.read(returnsControllerProvider);
       BillSummary? bill;
       if (!manual) {
         bill = await showAppBottomSheet<BillSummary>(
@@ -116,19 +110,13 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
           heightFactor: .90,
           title: 'Original Sale Select Karein',
           builder: (_) =>
-              ReturnBillPicker(search: (v) => billing.recent(search: v)),
+              ReturnBillPicker(search: controller.searchBills),
         );
         if (bill == null || !mounted) {
           return;
         }
       }
-      final items = bill == null
-          ? <ReturnableItem>[]
-          : await repo.items(bill.id);
-      final commissions = bill == null
-          ? <ReturnCommission>[]
-          : await repo.commissions(bill.id);
-      final accounts = (await billing.options()).accounts;
+      final (:items, :commissions, :accounts) = await controller.formData(bill);
       if (!mounted) {
         return;
       }
@@ -146,7 +134,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       if (input == null || !mounted) {
         return;
       }
-      await repo.save(input);
+      await controller.save(input);
       if (mounted) {
         _reload();
       }
@@ -167,8 +155,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     }
     setState(() => _busy = true);
     try {
-      final accounts =
-          (await ref.read(billingRepositoryProvider).options()).accounts;
+      final accounts = await ref.read(returnsControllerProvider).accounts();
       if (!mounted) {
         return;
       }
@@ -181,7 +168,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
         return;
       }
       await ref
-          .read(returnsRepositoryProvider)
+          .read(returnsControllerProvider)
           .refund(record.id, input.accountId, input.amount);
       if (mounted) {
         _reload();
@@ -199,54 +186,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
 
   Future<void> _print(ReturnRecord record) async {
     try {
-      final items = await ref
-          .read(returnsRepositoryProvider)
-          .receiptItems(record.id);
-      final doc = pw.Document();
-      doc.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a5,
-          build: (_) => [
-            pw.Text(
-              'MAAL WAPSI RECEIPT',
-              style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
-            ),
-            pw.Text(record.date),
-            pw.Text(
-              'Wapsi Reference: ${record.displayReference}',
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-            ),
-            if (record.number.isNotEmpty)
-              pw.Text('Original bill: ${record.number}'),
-            if (record.reason.isNotEmpty) ...[
-              pw.SizedBox(height: 6),
-              pw.Text(
-                'Wapsi ki wajah:',
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-              ),
-              pw.Text(record.reason),
-            ],
-            pw.Divider(),
-            for (final item in items)
-              pw.Padding(
-                padding: const pw.EdgeInsets.symmetric(vertical: 5),
-                child: pw.Text(
-                  '${item.name} - ${formatReturnQuantity(item.quantity)} ${item.unit} - Rs. ${Money.format(item.amount)}',
-                ),
-              ),
-            pw.Divider(),
-            pw.Text('Total: Rs. ${Money.format(record.total)}'),
-            pw.Text('Adjusted: Rs. ${Money.format(record.offset)}'),
-            pw.Text('Refund: Rs. ${Money.format(record.refund)}'),
-            pw.Text('Pending: Rs. ${Money.format(record.pending)}'),
-          ],
-        ),
-      );
-      await Printing.layoutPdf(
-        name: 'Return-${record.id}.pdf',
-        format: PdfPageFormat.a5,
-        onLayout: (_) => doc.save(),
-      );
+      await ref.read(returnsControllerProvider).printReceipt(record);
     } catch (e) {
       if (mounted) {
         showAppMessage(context, 'Receipt print nahi hui.', isError: true);
@@ -260,22 +200,19 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     }
     setState(() => _busy = true);
     try {
-      final billing = ref.read(billingRepositoryProvider);
+      final controller = ref.read(returnsControllerProvider);
       final bill = await showAppBottomSheet<BillSummary>(
         context,
         heightFactor: .90,
         title: 'Exchange Bill Select Karein',
         builder: (_) => ReturnBillPicker(
-          search: (v) async =>
-              (await billing.recent(search: v))
-                  .where((b) => b.due > 0 && b.id != record.billId)
-                  .toList(),
+          search: (v) => controller.exchangeBills(v, record),
         ),
       );
       if (bill == null || !mounted) {
         return;
       }
-      final amount = bill.due < record.pending ? bill.due : record.pending;
+      final amount = controller.exchangeAmount(bill, record);
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -299,7 +236,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
         return;
       }
       await ref
-          .read(returnsRepositoryProvider)
+          .read(returnsControllerProvider)
           .exchange(record.id, bill.id, amount);
       if (mounted) {
         _reload();

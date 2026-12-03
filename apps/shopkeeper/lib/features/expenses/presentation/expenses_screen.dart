@@ -12,8 +12,7 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/app_amount_row.dart';
 import '../../../core/widgets/app_financial_summary.dart';
-import '../../billing/data/billing_repository.dart';
-import '../data/expenses_repository.dart';
+import '../controllers/expenses_controller.dart';
 import '../models/expense.dart';
 import 'expense_details.dart';
 import 'widgets/expense_form.dart';
@@ -31,10 +30,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   Timer? _debounce;
   int _generation = 0;
   late Future<List<Expense>> _future = ref
-      .read(expensesRepositoryProvider)
+      .read(expensesControllerProvider)
       .list('', startDate: _dates.start, endDate: _dates.end);
   late Future<ExpensePeriod> _period = ref
-      .read(expensesRepositoryProvider)
+      .read(expensesControllerProvider)
       .period(_dates.start, _dates.end);
   bool _busy = false;
   int _limit = 40;
@@ -49,7 +48,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     _generation++;
     _limit = 40;
     final future = ref
-        .read(expensesRepositoryProvider)
+        .read(expensesControllerProvider)
         .list(
           _search.text.trim(),
           startDate: _dates.start,
@@ -58,7 +57,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     setState(() {
       _future = future;
       _period = ref
-          .read(expensesRepositoryProvider)
+          .read(expensesControllerProvider)
           .period(_dates.start, _dates.end);
     });
   }
@@ -72,7 +71,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     try {
       final current = await _future;
       final next = await ref
-          .read(expensesRepositoryProvider)
+          .read(expensesControllerProvider)
           .list(
             _search.text.trim(),
             offset: current.length,
@@ -106,14 +105,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     }
     setState(() => _busy = true);
     try {
-      final accounts =
-          (await ref.read(billingRepositoryProvider).options()).accounts;
-      if (!mounted) {
-        return;
-      }
-      final recent = expense == null
-          ? await ref.read(expensesRepositoryProvider).recentNames()
-          : <Expense>[];
+      final controller = ref.read(expensesControllerProvider);
+      final (:accounts, :recent) = await controller.formData(expense == null);
       if (!mounted) return;
       final input = await showAppBottomSheet<ExpenseInput>(
         context,
@@ -133,14 +126,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       if (input == null || !mounted) {
         return;
       }
-      final repo = ref.read(expensesRepositoryProvider);
-      if (editing) {
-        await repo.edit(expense!.id, input);
-      } else if (expense == null) {
-        await repo.save(input);
-      } else {
-        await repo.pay(expense.id, input.account!, input.paid);
-      }
+      await controller.submit(input, expense, editing);
       if (mounted) {
         _reload();
       }
@@ -186,7 +172,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       return;
     }
     try {
-      await ref.read(expensesRepositoryProvider).cancel(expense.id);
+      await ref.read(expensesControllerProvider).cancel(expense.id);
       if (mounted) {
         _reload();
       }
