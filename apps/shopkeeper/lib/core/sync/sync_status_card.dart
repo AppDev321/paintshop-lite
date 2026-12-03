@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_spacing.dart';
-import 'app_feedback.dart';
+import '../widgets/app_feedback.dart';
 import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
 

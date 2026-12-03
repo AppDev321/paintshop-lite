@@ -102,8 +102,14 @@ class BillSyncService {
           },
         );
         await _db.customStatement(
-          "UPDATE sync_outbox SET status='synced',last_error=NULL WHERE id=? AND status='processing'",
+          "UPDATE sync_outbox SET status='synced',last_error=NULL,next_retry_at=NULL WHERE id=? AND status='processing'",
           [operationId],
+        );
+        await _db.customStatement(
+          '''INSERT INTO sync_state (shop_id,last_cursor,last_synced_at)
+             VALUES (?,0,?)
+             ON CONFLICT(shop_id) DO UPDATE SET last_synced_at=excluded.last_synced_at''',
+          [details.shopId, DateTime.now().toUtc().toIso8601String()],
         );
         synced++;
       } on PostgrestException catch (error) {
