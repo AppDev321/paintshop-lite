@@ -50,9 +50,8 @@ class SubscriptionController {
     XFile file,
     ActivationDetails details,
   ) async {
-    if (!file.name.toLowerCase().endsWith('.license')) {
-      throw const FormatException('Sirf .license file select karein.');
-    }
+    // Android document providers may return a cached filename without the
+    // original extension. Trust the signed envelope, not the filename.
     final length = await file.length();
     if (length == 0 || length > _maxFileSize) {
       throw const FormatException('License file ka size durust nahi hai.');
@@ -70,6 +69,11 @@ class SubscriptionController {
     final String envelope;
     try {
       envelope = utf8.decode(bytes).trim();
+      final parsed = jsonDecode(envelope);
+      if (parsed is! Map<String, dynamic> ||
+          parsed['payload'] is! String || parsed['signature'] is! String) {
+        throw const FormatException('Invalid license envelope');
+      }
     } on FormatException {
       throw const FormatException('License file ka format durust nahi hai.');
     }
