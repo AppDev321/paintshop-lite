@@ -86,15 +86,24 @@ class ShopSetupService {
   Future<void> confirmWelcome() async {
     final profile = await details();
     if (!profile.hasProfile) throw StateError('Shop profile required');
-    final access = await _access.check(shopId: profile.shopId, deviceId: profile.deviceId);
+    final access = await _access.check(
+      shopId: profile.shopId,
+      deviceId: profile.deviceId,
+    );
     if (!access.canWrite) throw StateError('License required');
     if (await state(profile) == ShopSetupState.needsSetup) {
-      await complete(ownerName: profile.ownerName!, phone: profile.phone!, address: profile.address ?? '');
+      await complete(
+        ownerName: profile.ownerName!,
+        phone: profile.phone!,
+        address: profile.address ?? '',
+      );
     }
-    await _activation.save(ActivationDetails.fromJson({
-      ...profile.toJson(),
-      'welcome_confirmed': true,
-    }));
+    await _activation.save(
+      ActivationDetails.fromJson({
+        ...profile.toJson(),
+        'welcome_confirmed': true,
+      }),
+    );
   }
 
   Future<void> complete({

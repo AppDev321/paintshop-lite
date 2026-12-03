@@ -40,23 +40,35 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
     final input = DailyOpeningInput(
       {for (final e in _fields.entries) e.key: _parse(e.value.text)!},
       _reason.text.trim(),
-      {for (final a in widget.accounts) if (a.openingVersion != null) a.id: a.openingVersion!},
+      {
+        for (final a in widget.accounts)
+          if (a.openingVersion != null) a.id: a.openingVersion!,
+      },
     );
-    setState(() { _saving = true; _error = null; });
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await widget.onSave?.call(input);
       if (mounted) {
         Navigator.pop(context, input);
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error is StateError
-          ? error.message.toString() : 'Opening save nahi hui. Dobara koshish karein.');
+      if (mounted) {
+        setState(
+          () => _error = error is StateError
+              ? error.message.toString()
+              : 'Opening save nahi hui. Dobara koshish karein.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _saving = false);
       }
     }
   }
+
   late final _fields = {
     for (final a in widget.accounts)
       a.id: TextEditingController(text: Money.format(a.savedOpening ?? 0)),

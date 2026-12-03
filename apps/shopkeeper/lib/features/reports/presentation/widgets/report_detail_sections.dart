@@ -31,7 +31,11 @@ class ReportDetailSections extends StatelessWidget {
                   report.billReceived,
                   color: colors.primary,
                 ),
-                ReportMetric('Naya udhaar', report.newCredit, color: colors.error),
+                ReportMetric(
+                  'Naya udhaar',
+                  report.newCredit,
+                  color: colors.error,
+                ),
                 ReportMetric('Advance istemal', report.advanceApplied),
               ],
             ),
@@ -45,7 +49,11 @@ class ReportDetailSections extends StatelessWidget {
           rows: [
             ReportMetrics(
               items: [
-                ReportMetric('Naya udhaar', report.newCredit, color: colors.error),
+                ReportMetric(
+                  'Naya udhaar',
+                  report.newCredit,
+                  color: colors.error,
+                ),
                 ReportMetric(
                   'Purana udhaar wasool',
                   report.customerRecovery,

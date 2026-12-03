@@ -22,7 +22,9 @@ class ActivationDetails {
   final String authUserId;
   final String? ownerName, phone, address;
   final bool welcomeConfirmed;
-  bool get hasProfile => (ownerName?.trim().isNotEmpty ?? false) && (phone?.trim().isNotEmpty ?? false);
+  bool get hasProfile =>
+      (ownerName?.trim().isNotEmpty ?? false) &&
+      (phone?.trim().isNotEmpty ?? false);
 
   factory ActivationDetails.fromJson(Map<String, dynamic> json) {
     final uuid = RegExp(

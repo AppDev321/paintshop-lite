@@ -54,11 +54,13 @@ class AppButton extends StatelessWidget {
     final Widget button = switch (style) {
       AppButtonStyle.primary => FilledButton(onPressed: callback, child: child),
       AppButtonStyle.secondary => OutlinedButton(
-        style: callback == null ? OutlinedButton.styleFrom(
-          foregroundColor: Theme.of(context).disabledColor,
-          disabledForegroundColor: Theme.of(context).disabledColor,
-          side: BorderSide(color: Theme.of(context).disabledColor),
-        ) : null,
+        style: callback == null
+            ? OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).disabledColor,
+                disabledForegroundColor: Theme.of(context).disabledColor,
+                side: BorderSide(color: Theme.of(context).disabledColor),
+              )
+            : null,
         onPressed: callback,
         child: child,
       ),

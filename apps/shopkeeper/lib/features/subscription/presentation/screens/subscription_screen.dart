@@ -74,7 +74,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     ref.listen(licenseLifecycleProvider, (previous, next) {
-      if (previous?.status != next?.status || previous?.reason != next?.reason ||
+      if (previous?.status != next?.status ||
+          previous?.reason != next?.reason ||
           previous?.license?.revision != next?.license?.revision) {
         _refresh();
       }
@@ -97,14 +98,24 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 final reason = result?.reason ?? '';
                 final revoked = reason.contains('revoke');
                 final suspended = reason.contains('suspend');
-                final adminBlocked = revoked || suspended || reason.contains('Admin ne access rok');
-                final label = revoked ? 'Device band hai' : suspended ? 'Shop suspend hai' : adminBlocked ? 'Access band hai' : switch (status) {
-                  LicenseStatus.valid => 'Active',
-                  LicenseStatus.gracePeriod => 'Grace Period',
-                  LicenseStatus.expired => 'Expired',
-                  LicenseStatus.invalid => 'License verify nahi hua',
-                  LicenseStatus.clockRollback => 'Date aur time check karein',
-                };
+                final adminBlocked =
+                    revoked ||
+                    suspended ||
+                    reason.contains('Admin ne access rok');
+                final label = revoked
+                    ? 'Device band hai'
+                    : suspended
+                    ? 'Shop suspend hai'
+                    : adminBlocked
+                    ? 'Access band hai'
+                    : switch (status) {
+                        LicenseStatus.valid => 'Active',
+                        LicenseStatus.gracePeriod => 'Grace Period',
+                        LicenseStatus.expired => 'Expired',
+                        LicenseStatus.invalid => 'License verify nahi hua',
+                        LicenseStatus.clockRollback =>
+                          'Date aur time check karein',
+                      };
                 final color = switch (status) {
                   LicenseStatus.valid => theme.colorScheme.primary,
                   LicenseStatus.gracePeriod => theme.colorScheme.tertiary,
@@ -113,7 +124,13 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(result?.canWrite == false ? Icons.lock_outline : Icons.verified_user_outlined, size: 48, color: color),
+                    Icon(
+                      result?.canWrite == false
+                          ? Icons.lock_outline
+                          : Icons.verified_user_outlined,
+                      size: 48,
+                      color: color,
+                    ),
                     const SizedBox(height: 20),
                     Card(
                       child: Padding(
@@ -138,7 +155,10 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                               const SizedBox(height: 16),
                               const Divider(),
                               const SizedBox(height: 12),
-                              Text('Subscription ki maloomat', style: theme.textTheme.titleMedium),
+                              Text(
+                                'Subscription ki maloomat',
+                                style: theme.textTheme.titleMedium,
+                              ),
                               const SizedBox(height: 12),
                               if (license.isLifetime)
                                 const Text('Lifetime — koi expiry nahi')
@@ -175,7 +195,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                                 'Subscription renew karwa lein. Grace period ke baad naye transactions band honge.',
                               ),
                             ],
-                            if (status == LicenseStatus.expired && !adminBlocked) ...[
+                            if (status == LicenseStatus.expired &&
+                                !adminBlocked) ...[
                               const SizedBox(height: 16),
                               const Text(
                                 'Subscription expire ho gayi hai. Admin se renewal karwayein.',
@@ -208,7 +229,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                         label: Text(
                           _renewing
                               ? 'Check ho raha hai...'
-                              : adminBlocked ? 'Access Dobara Check Karein' : 'Online License Renew Karein',
+                              : adminBlocked
+                              ? 'Access Dobara Check Karein'
+                              : 'Online License Renew Karein',
                         ),
                       ),
                     if (_message != null) ...[

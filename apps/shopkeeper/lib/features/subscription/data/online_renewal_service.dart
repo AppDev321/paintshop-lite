@@ -56,12 +56,17 @@ class OnlineRenewalService {
     if (pending != null) return pending;
     final task = _refresh(automatic: automatic);
     _inFlight = task;
-    try { return await task; } finally { _inFlight = null; }
+    try {
+      return await task;
+    } finally {
+      _inFlight = null;
+    }
   }
 
   String _denialMessage(Object? code) => switch (code) {
     'DEVICE_NOT_FOUND' => 'Yeh device admin ne revoke kar di hai. Nayi sale ya payment nahi kar sakte.',
-    'SHOP_INACTIVE' => 'Shop admin ne suspend kar di hai. Nayi sale ya payment nahi kar sakte.',
+    'SHOP_INACTIVE' =>
+      'Shop admin ne suspend kar di hai. Nayi sale ya payment nahi kar sakte.',
     _ => 'Subscription active nahi hai. Admin se renewal karwayein.',
   };
 
@@ -97,7 +102,9 @@ class OnlineRenewalService {
         );
       }
       if (session.isExpired) {
-        session = (await _client.auth.refreshSession().timeout(const Duration(seconds: 5))).session;
+        session = (await _client.auth.refreshSession().timeout(
+          const Duration(seconds: 5),
+        )).session;
       }
       if (session == null ||
           session.user.id != details.authUserId ||
@@ -105,18 +112,30 @@ class OnlineRenewalService {
         throw const RenewalFailure('Device session verify nahi ho saki.');
       }
       final installationId = await _identity.getInstallationId();
-      final result = await _client.functions.invoke(
-        'renew-license',
-        headers: {'Authorization': 'Bearer ${session.accessToken}'},
-        body: {'installation_id': installationId},
-      ).timeout(const Duration(seconds: 5));
+      final result = await _client.functions
+          .invoke(
+            'renew-license',
+            headers: {'Authorization': 'Bearer ${session.accessToken}'},
+            body: {'installation_id': installationId},
+          )
+          .timeout(const Duration(seconds: 5));
       final data = result.data is String
           ? jsonDecode(result.data as String)
           : result.data;
-      if (result.status == 200 && data is Map && data['access_denied'] == true &&
-          const ['DEVICE_NOT_FOUND', 'SHOP_INACTIVE', 'SUBSCRIPTION_REQUIRED'].contains(data['error'])) {
+      if (result.status == 200 &&
+          data is Map &&
+          data['access_denied'] == true &&
+          const [
+            'DEVICE_NOT_FOUND',
+            'SHOP_INACTIVE',
+            'SUBSCRIPTION_REQUIRED',
+          ].contains(data['error'])) {
         final reason = _denialMessage(data['error']);
-        await _access.blockFromServer(shopId: details.shopId, deviceId: details.deviceId, reason: reason);
+        await _access.blockFromServer(
+          shopId: details.shopId,
+          deviceId: details.deviceId,
+          reason: reason,
+        );
         throw RenewalFailure(reason);
       }
       if (data is! Map ||

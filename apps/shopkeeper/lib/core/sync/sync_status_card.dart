@@ -29,11 +29,13 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
         showAppMessage(context, 'Sync check complete.');
       }
     } catch (error) {
-      if (mounted) showAppMessage(
-        context,
-        'Sync abhi nahi ho saka. Internet aur activation check karein.',
-        isError: true,
-      );
+      if (mounted) {
+        showAppMessage(
+          context,
+          'Sync abhi nahi ho saka. Internet aur activation check karein.',
+          isError: true,
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _syncing = false);
@@ -51,7 +53,11 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
         child: status.when(
           loading: () => const Row(
             children: [
-              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
               SizedBox(width: AppSpacing.sm),
               Text('Sync status load ho raha hai...'),
             ],
@@ -72,23 +78,34 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
             final title = hasAttention
                 ? 'Sync par attention zaroori hai'
                 : value.pending > 0
-                    ? 'Bills sync ka intezar kar rahe hain'
-                    : 'Sync status';
+                ? 'Bills sync ka intezar kar rahe hain'
+                : 'Sync status';
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Icon(
-                      hasAttention ? LucideIcons.triangleAlert : LucideIcons.cloud,
+                      hasAttention
+                          ? LucideIcons.triangleAlert
+                          : LucideIcons.cloud,
                       color: hasAttention ? colors.error : colors.primary,
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
                     TextButton.icon(
                       onPressed: _syncing ? null : _syncNow,
                       icon: _syncing
-                          ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Icon(LucideIcons.refreshCw, size: 16),
                       label: const Text('Sync Now'),
                     ),
@@ -109,14 +126,16 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     'Last sync: ${_formatDate(value.lastSyncedAt!)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.onSurfaceVariant),
                   ),
                 ],
                 if (hasAttention) ...[
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     'Failed ya conflict bills ko check karein. Local bills delete nahi kiye gaye.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.error),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.error),
                   ),
                 ],
               ],

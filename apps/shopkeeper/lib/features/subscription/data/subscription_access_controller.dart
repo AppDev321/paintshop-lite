@@ -47,7 +47,8 @@ class SubscriptionAccessController {
         revision: stored.revision,
         payload: stored.payload,
         lastObservedAt: DateTime.now().toUtc().isAfter(stored.lastObservedAt)
-          ? DateTime.now().toUtc() : stored.lastObservedAt,
+            ? DateTime.now().toUtc()
+            : stored.lastObservedAt,
         serverBlocked: true,
         blockReason: reason,
       ),
@@ -110,7 +111,9 @@ class SubscriptionAccessController {
         return LicenseVerification(
           LicenseStatus.expired,
           license: license,
-          reason: stored!.blockReason ?? 'Admin ne access rok di hai. Naya license hasil karein.',
+          reason:
+              stored!.blockReason ??
+              'Admin ne access rok di hai. Naya license hasil karein.',
         );
       }
       // An expired renewal must not replace a usable license.

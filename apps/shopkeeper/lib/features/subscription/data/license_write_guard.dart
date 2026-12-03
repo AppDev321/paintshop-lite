@@ -13,7 +13,8 @@ final licenseWriteGuardProvider = Provider<LicenseWriteGuard>((ref) {
     ref.watch(activationStorageProvider),
     ref.watch(subscriptionAccessProvider),
     renewal: ref.watch(onlineRenewalProvider),
-    publish: (result) => ref.read(licenseLifecycleProvider.notifier).update(result),
+    publish: (result) =>
+        ref.read(licenseLifecycleProvider.notifier).update(result),
   );
 });
 

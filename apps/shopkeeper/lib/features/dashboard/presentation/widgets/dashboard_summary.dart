@@ -116,7 +116,11 @@ class DashboardSummary extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 ReportMetrics(
                   items: [
-                    ReportMetric('Purana udhaar wasool', report.customerRecovery, color: colors.primary),
+                    ReportMetric(
+                      'Purana udhaar wasool',
+                      report.customerRecovery,
+                      color: colors.primary,
+                    ),
                     ReportMetric('Advance istemal', report.advanceApplied),
                   ],
                 ),

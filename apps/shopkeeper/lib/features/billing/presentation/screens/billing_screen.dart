@@ -91,7 +91,9 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
               await _controller.openDay(input.amounts, reason: input.reason);
               final refreshed = await _controller.options();
               if (refreshed.missingOpenings.isNotEmpty) {
-                throw StateError('Tamam accounts ki opening save nahi hui. Dobara koshish karein.');
+                throw StateError(
+                  'Tamam accounts ki opening save nahi hui. Dobara koshish karein.',
+                );
               }
             },
           ),
@@ -135,13 +137,25 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
     } catch (error) {
       if (mounted) {
         if (error is LicenseWriteDenied) {
-          await showDialog<void>(context: context, builder: (context) => AlertDialog(
-            title: const Text('Sale ki ijazat nahi hai'),
-            content: Text(error.message),
-            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Theek hai'))],
-          ));
+          await showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Sale ki ijazat nahi hai'),
+              content: Text(error.message),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Theek hai'),
+                ),
+              ],
+            ),
+          );
         } else {
-          showAppMessage(context, BillingController.errorMessage(error), isError: true);
+          showAppMessage(
+            context,
+            BillingController.errorMessage(error),
+            isError: true,
+          );
         }
       }
     } finally {
@@ -282,7 +296,9 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           Expanded(
             child: lines.isEmpty
                 ? AppEmptyState(
-                    message: blocked ? 'Nayi sale band hai. Purani sales history dekh sakte hain.' : 'Sale mein maal add karein.',
+                    message: blocked
+                        ? 'Nayi sale band hai. Purani sales history dekh sakte hain.'
+                        : 'Sale mein maal add karein.',
                     icon: LucideIcons.receiptText,
                   )
                 : ListView.separated(
@@ -293,7 +309,9 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                       final line = lines[index];
                       return SaleLineCard(
                         line: line,
-                        onEdit: _busy || blocked ? null : () => _edit(index, line),
+                        onEdit: _busy || blocked
+                            ? null
+                            : () => _edit(index, line),
                         onRemove: _busy || blocked
                             ? null
                             : () {
@@ -309,7 +327,9 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             count: lines.length,
             total: subtotal,
             onHold: _busy || blocked ? null : _hold,
-            onPay: _busy || blocked || lines.isEmpty ? null : () => _pay(subtotal),
+            onPay: _busy || blocked || lines.isEmpty
+                ? null
+                : () => _pay(subtotal),
           ),
         ],
       ),

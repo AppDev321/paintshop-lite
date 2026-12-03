@@ -71,7 +71,8 @@ class SubscriptionController {
       envelope = utf8.decode(bytes).trim();
       final parsed = jsonDecode(envelope);
       if (parsed is! Map<String, dynamic> ||
-          parsed['payload'] is! String || parsed['signature'] is! String) {
+          parsed['payload'] is! String ||
+          parsed['signature'] is! String) {
         throw const FormatException('Invalid license envelope');
       }
     } on FormatException {
