@@ -181,6 +181,7 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
                           try {
                             await Clipboard.setData(ClipboardData(text: _secret!));
                             if (!mounted) return;
+                            // ignore: use_build_context_synchronously
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('Setup key copied')),
                             );
