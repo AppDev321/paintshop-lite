@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_amount_row.dart';
 import '../../../../core/widgets/finance_chip.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/daily_report.dart';
+import 'report_metrics.dart';
 
 Widget reportSection(
   BuildContext context, {
@@ -21,13 +22,17 @@ Widget reportSection(
   final theme = Theme.of(context);
   return Card(
     margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
     child: ExpansionTile(
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       leading: Icon(
         icon ?? LucideIcons.receiptText,
         color: theme.colorScheme.primary,
       ),
       title: Text(title, style: theme.textTheme.titleMedium),
-      childrenPadding: const EdgeInsets.all(AppSpacing.md),
+      childrenPadding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
       children: [
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
       ],
@@ -63,25 +68,13 @@ Widget reportCashOverview(BuildContext context, DailyReport report) {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              FinanceChip('Opening', amount: report.businessOpening),
-              FinanceChip(
-                '↓ Raqam aayi',
-                amount: report.cashIn,
-                color: colors.primary,
-              ),
-              FinanceChip(
-                '↑ Raqam gayi',
-                amount: report.cashOut,
-                color: colors.error,
-              ),
-              if (report.openingChange != 0)
-                FinanceChip('Opening ka farq', amount: report.openingChange),
-            ],
-          ),
+          ReportMetrics(items: [
+            ReportMetric('Opening', report.businessOpening),
+            ReportMetric('Raqam aayi', report.cashIn, color: colors.primary),
+            ReportMetric('Raqam gayi', report.cashOut, color: colors.error),
+          ]),
+          if (report.openingChange != 0)
+            reportAmount('Opening ka farq', report.openingChange),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Cash, bank, wallet aur worker cash shamil hain.',
@@ -128,7 +121,7 @@ Widget reportCashDirection(
             'Rs. ${Money.format(incoming ? report.cashIn : report.cashOut)}',
             style: theme.textTheme.headlineSmall?.copyWith(color: color),
           ),
-          const Divider(height: 24),
+          const SizedBox(height: AppSpacing.md),
           for (final entry in grouped.entries) ...[
             reportAmount(entry.key, entry.value, color: color),
             const SizedBox(height: AppSpacing.xs),
@@ -141,66 +134,63 @@ Widget reportCashDirection(
 }
 
 Widget reportAccountSection(BuildContext context, DailyReport report) {
+  final colors = Theme.of(context).colorScheme;
+  return reportSection(context, title: 'Accounts ka Hisaab', icon: LucideIcons.landmark, rows: [
+    for (final account in report.accounts) ...[
+      ReportBalanceCard(
+        name: account.name,
+        balanceLabel: 'Hisaab ke mutabiq raqam',
+        balance: account.expected,
+        icon: LucideIcons.wallet,
+        metrics: [
+          ReportMetric('Opening', account.opening),
+          ReportMetric('Aayi', account.incoming, color: colors.primary),
+          ReportMetric('Gayi', account.outgoing, color: colors.error),
+        ],
+        details: [
+          if (!account.hasOpening)
+            const Align(alignment: Alignment.centerLeft, child: FinanceChip('Opening darj nahi hui')),
+          if (account.expected != account.opening + account.incoming - account.outgoing)
+            reportAmount('Opening ka farq', account.expected - account.opening - account.incoming + account.outgoing),
+          if (account.ledgerBalance != account.expected)
+            reportAmount('Mojooda raqam', account.ledgerBalance),
+          if (account.hasClosing) ...[
+            reportAmount('Asal closing', account.actualClosing),
+            Align(alignment: Alignment.centerLeft, child: FinanceChip(
+              account.difference == 0 ? 'Hisaab mil gaya' : 'Closing ka farq',
+              amount: account.difference, color: account.difference == 0 ? colors.primary : colors.error)),
+          ] else
+            const Align(alignment: Alignment.centerLeft, child: FinanceChip('Closing abhi baqi')),
+        ],
+      ),
+      if (account != report.accounts.last) const SizedBox(height: AppSpacing.sm),
+    ],
+    if (report.accounts.isEmpty) const Text('Koi active account nahi.'),
+  ]);
+}
+
+Widget reportWorkerSection(BuildContext context, DailyReport report) {
   final theme = Theme.of(context);
   final colors = theme.colorScheme;
-  return reportSection(
-    context,
-    title: 'Account-wise Hisaab',
-    icon: LucideIcons.landmark,
-    rows: [
-      for (final account in report.accounts) ...[
-        Text(account.name, style: theme.textTheme.titleMedium),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            FinanceChip('Opening', amount: account.opening),
-            FinanceChip(
-              '↓ Aayi',
-              amount: account.incoming,
-              color: colors.primary,
-            ),
-            FinanceChip(
-              '↑ Gayi',
-              amount: account.outgoing,
-              color: colors.error,
-            ),
-          ],
-        ),
-        reportAmount(
-          'Hisaab ke mutabiq',
-          account.expected,
-          strong: true,
-          color: account.expected < 0 ? colors.error : colors.primary,
-        ),
-        if (!account.hasOpening) const FinanceChip('Opening darj nahi hui'),
-        if (account.expected !=
-            account.opening + account.incoming - account.outgoing)
-          reportAmount(
-            'Opening ka farq',
-            account.expected -
-                account.opening -
-                account.incoming +
-                account.outgoing,
-          ),
-        if (account.ledgerBalance != account.expected)
-          reportAmount('Mojooda raqam', account.ledgerBalance),
-        if (account.hasClosing) ...[
-          reportAmount('Asal closing', account.actualClosing),
-          FinanceChip(
-            account.difference == 0 ? 'Hisaab mil gaya' : 'Closing ka farq',
-            amount: account.difference,
-            color: account.difference == 0 ? colors.primary : colors.error,
-          ),
-        ] else
-          const FinanceChip('Closing abhi baqi'),
-        const SizedBox(height: AppSpacing.sm),
-        const Divider(),
-      ],
-      if (report.accounts.isEmpty) const Text('Koi active account nahi.'),
+  return reportSection(context, title: 'Worker ka Hisaab', icon: LucideIcons.users, rows: [
+    Text('Worker ke paas shop ki raqam bhi kul balance mein shamil hai.',
+      style: theme.textTheme.bodySmall),
+    const SizedBox(height: AppSpacing.md),
+    for (final worker in report.workers) ...[
+      ReportBalanceCard(
+        name: worker.name,
+        icon: LucideIcons.userRound,
+        balanceLabel: worker.balance >= 0 ? 'Worker ke paas shop ki raqam' : 'Shop ne worker ko dene hain',
+        balance: worker.balance,
+        metrics: [
+          ReportMetric('Raqam aayi', worker.incoming, color: colors.primary),
+          ReportMetric('Raqam gayi', worker.outgoing, color: colors.error),
+        ],
+      ),
+      if (worker != report.workers.last) const SizedBox(height: AppSpacing.sm),
     ],
-  );
+    if (report.workers.isEmpty) const Text('Koi worker balance nahi.'),
+  ]);
 }
 
 Widget reportPrintActions(DailyReport report) => ReportPrintActions(report: report);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../models/daily_report.dart';
 import 'widgets/report_summary.dart';
+import 'widgets/report_metrics.dart';
 
 class ReportDetailsScreen extends StatelessWidget {
   const ReportDetailsScreen({super.key, required this.report});
@@ -20,7 +21,7 @@ class ReportDetailsScreen extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             Text(
-              '${report.startDate} se ${report.endDate}',
+              report.startDate == report.endDate ? report.startDate : '${report.startDate} se ${report.endDate}',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -99,15 +100,14 @@ class ReportDetailsScreen extends StatelessWidget {
                   strong: true,
                 ),
                 for (final category in report.expenseCategories) ...[
-                  const Divider(),
+                  const SizedBox(height: AppSpacing.md),
                   Text(category.name, style: theme.textTheme.titleSmall),
-                  reportAmount('Total', category.amount),
-                  reportAmount('Ada kiya', category.paid),
-                  reportAmount(
-                    'Pending',
-                    category.pending,
-                    color: category.pending > 0 ? colors.error : colors.primary,
-                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  ReportMetrics(items: [
+                    ReportMetric('Naya kharcha', category.amount),
+                    ReportMetric('Ada kiya', category.paid, color: colors.error),
+                    ReportMetric('Baqi', category.pending, color: category.pending > 0 ? colors.error : null),
+                  ]),
                 ],
               ],
             ),
@@ -141,11 +141,11 @@ class ReportDetailsScreen extends StatelessWidget {
               icon: LucideIcons.walletCards,
               rows: [
                 reportAmount(
-                  'Owner ne shop mein paise dale',
+                  'Malik ne raqam dali',
                   report.ownerContribution,
                 ),
                 reportAmount(
-                  'Owner ne paise nikale',
+                  'Malik ne raqam nikali',
                   report.ownerWithdrawal,
                   color: colors.error,
                 ),
@@ -155,51 +155,20 @@ class ReportDetailsScreen extends StatelessWidget {
                   color: colors.error,
                 ),
                 reportAmount(
-                  'Account transfers (income nahi)',
+                  'Accounts mein transfer',
                   report.transfers,
                 ),
                 reportAmount(
-                  'Worker settlements (included in transfers)',
+                  'Worker len den',
                   report.workerSettlements,
                 ),
+                Text('Worker len den transfer mein shamil hai.', style: theme.textTheme.bodySmall),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
             reportAccountSection(context, report),
             const SizedBox(height: AppSpacing.md),
-            reportSection(
-              context,
-              title: 'Worker ka tafseeli hisaab',
-              icon: LucideIcons.users,
-              rows: [
-                const Text(
-                  'Yeh raqam worker ke paas mojood business funds hain; shop cash mein dobara count nahi hoti.',
-                ),
-                for (final worker in report.workers) ...[
-                  const Divider(),
-                  Text(worker.name, style: theme.textTheme.titleSmall),
-                  reportAmount(
-                    'Kul aayi raqam',
-                    worker.incoming,
-                    color: colors.primary,
-                  ),
-                  reportAmount(
-                    'Kul gayi raqam',
-                    worker.outgoing,
-                    color: colors.error,
-                  ),
-                  reportAmount(
-                    worker.balance >= 0
-                        ? 'Worker ke paas shop ki raqam'
-                        : 'Shop ne worker ko dene hain',
-                    worker.balance.abs(),
-                    strong: true,
-                  ),
-                ],
-                if (report.workers.isEmpty)
-                  const Text('Koi worker cash balance record nahi hai.'),
-              ],
-            ),
+            reportWorkerSection(context, report),
             const SizedBox(height: AppSpacing.lg),
             Text(
               'Sale, wasooli, advance aur actual payment alag hisaab hain. Transfers income ya expense nahi hain. Yeh report profit ya inventory report nahi hai.',

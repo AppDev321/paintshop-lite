@@ -1,0 +1,99 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_dimensions.dart';
+import '../../../../core/utils/money.dart';
+
+class ReportMetric {
+  const ReportMetric(this.label, this.amount, {this.color});
+  final String label;
+  final int amount;
+  final Color? color;
+}
+
+class ReportMetrics extends StatelessWidget {
+  const ReportMetrics({super.key, required this.items});
+  final List<ReportMetric> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final columns = constraints.maxWidth >= items.length * 106 * scale
+          ? items.length : constraints.maxWidth >= 220 * scale ? 2 : 1;
+      final width = (constraints.maxWidth - AppSpacing.sm * (columns - 1)) / columns;
+      return Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.sm,
+        children: [
+          for (final item in items)
+            SizedBox(width: width, child: Container(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: (item.color ?? theme.colorScheme.onSurfaceVariant).withValues(alpha: .07),
+                borderRadius: BorderRadius.circular(AppDimensions.inputRadius),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.label, style: theme.textTheme.bodySmall, maxLines: 2),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text('Rs. ${Money.format(item.amount)}',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: item.amount == 0 ? theme.colorScheme.onSurfaceVariant : item.color),
+                  ),
+                ],
+              ),
+            )),
+        ],
+      );
+    });
+  }
+}
+
+class ReportBalanceCard extends StatelessWidget {
+  const ReportBalanceCard({super.key, required this.name, required this.balanceLabel,
+    required this.balance, required this.metrics, this.details = const [], this.icon});
+  final String name, balanceLabel;
+  final int balance;
+  final List<ReportMetric> metrics;
+  final List<Widget> details;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border.all(color: colors.outline),
+        borderRadius: BorderRadius.circular(AppDimensions.radius),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          if (icon != null) ...[
+            Icon(icon, color: colors.primary, size: AppDimensions.smallIconSize),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          Expanded(child: Text(name, style: theme.textTheme.titleSmall)),
+        ]),
+        const SizedBox(height: AppSpacing.md),
+        Text(balanceLabel, style: theme.textTheme.bodySmall),
+        const SizedBox(height: AppSpacing.xs),
+        Text('Rs. ${Money.format(balance)}',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            color: balance < 0 ? colors.error : colors.primary, fontWeight: FontWeight.w700)),
+        const SizedBox(height: AppSpacing.md),
+        ReportMetrics(items: metrics),
+        if (details.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ...details,
+        ],
+      ]),
+    );
+  }
+}
