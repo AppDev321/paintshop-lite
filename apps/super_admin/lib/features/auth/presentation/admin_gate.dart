@@ -18,7 +18,7 @@ class AdminGate extends ConsumerWidget {
     final userId = repo.client.auth.currentUser?.id;
     // Preserve only the unprivileged MFA form during a same-user refresh.
     // Never preserve the authorized application while access is being checked.
-    return accessState.when(
+    final screen = accessState.when<Widget>(
           skipLoadingOnRefresh: false,
           skipLoadingOnReload: false,
           loading: () => accessState.value?['status'] == 'mfa_required' && userId != null
@@ -46,6 +46,21 @@ class AdminGate extends ConsumerWidget {
             ),
           },
         );
+    if (identical(screen, child)) return child;
+
+    // MaterialApp.router's builder is above its router Navigator. Auth
+    // screens need their own Navigator/Overlay for text selection and menus.
+    // Never mount the privileged router until admin access is authorized.
+    return Navigator(
+      key: const ValueKey('admin-auth-navigator'),
+      pages: [
+        MaterialPage<void>(
+          key: const ValueKey('admin-auth-page'),
+          child: screen,
+        ),
+      ],
+      onDidRemovePage: (_) {},
+    );
   }
 }
 
