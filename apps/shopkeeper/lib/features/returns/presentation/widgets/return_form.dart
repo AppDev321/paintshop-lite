@@ -119,10 +119,16 @@ class _ReturnFormState extends State<ReturnForm> {
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  ReportMetrics(items: [
-                    ReportMetric('Kul bill', widget.bill!.total),
-                    ReportMetric('Baqi udhaar', widget.bill!.due, color: colors.error),
-                  ]),
+                  ReportMetrics(
+                    items: [
+                      ReportMetric('Kul bill', widget.bill!.total),
+                      ReportMetric(
+                        'Baqi udhaar',
+                        widget.bill!.due,
+                        color: colors.error,
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -235,20 +241,32 @@ class _ReturnFormState extends State<ReturnForm> {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
-          Card(margin: EdgeInsets.zero, child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Wapsi ka hisaab', style: theme.textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              ReportMetrics(items: [
-                ReportMetric('Kul wapsi', _total),
-                ReportMetric('Udhaar adjust', offset),
-                ReportMetric('Refund diya', refund, color: colors.error),
-              ]),
-              const SizedBox(height: AppSpacing.sm),
-              ReportMetrics(items: [ReportMetric('Baqi refund', pending, color: colors.error)]),
-            ]),
-          )),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Wapsi ka hisaab', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.sm),
+                  ReportMetrics(
+                    items: [
+                      ReportMetric('Kul wapsi', _total),
+                      ReportMetric('Udhaar adjust', offset),
+                      ReportMetric('Refund diya', refund, color: colors.error),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  ReportMetrics(
+                    items: [
+                      ReportMetric('Baqi refund', pending, color: colors.error),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
         if (_lines.isNotEmpty && widget.commissions.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),

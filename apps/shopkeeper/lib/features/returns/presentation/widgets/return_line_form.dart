@@ -75,7 +75,9 @@ class _ReturnLineFormState extends State<ReturnLineForm> {
                     'Available: ${formatReturnQuantity(widget.item!.quantity)} ${widget.item!.unit}',
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  ReportMetrics(items: [ReportMetric('Asal rate', widget.item!.rate)]),
+                  ReportMetrics(
+                    items: [ReportMetric('Asal rate', widget.item!.rate)],
+                  ),
                 ],
               ),
             ),

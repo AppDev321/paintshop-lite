@@ -35,8 +35,15 @@ class _RefundFormState extends State<RefundForm> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ReportMetrics(items: [ReportMetric('Baqi refund', widget.maximum,
-          color: Theme.of(context).colorScheme.error)]),
+        ReportMetrics(
+          items: [
+            ReportMetric(
+              'Baqi refund',
+              widget.maximum,
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
           label: 'Refund raqam (Rs.)',

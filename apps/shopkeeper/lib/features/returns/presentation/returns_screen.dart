@@ -445,12 +445,23 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                 ),
                               ],
                               const SizedBox(height: AppSpacing.md),
-                              ReportMetrics(items: [
-                                ReportMetric('Kul wapsi', r.total),
-                                ReportMetric('Refund diya', r.refund, color: colors.error),
-                                ReportMetric('Baqi refund', r.pending, color: colors.error),
-                                if (r.offset > 0) ReportMetric('Udhaar adjust', r.offset),
-                              ]),
+                              ReportMetrics(
+                                items: [
+                                  ReportMetric('Kul wapsi', r.total),
+                                  ReportMetric(
+                                    'Refund diya',
+                                    r.refund,
+                                    color: colors.error,
+                                  ),
+                                  ReportMetric(
+                                    'Baqi refund',
+                                    r.pending,
+                                    color: colors.error,
+                                  ),
+                                  if (r.offset > 0)
+                                    ReportMetric('Udhaar adjust', r.offset),
+                                ],
+                              ),
                               const SizedBox(height: AppSpacing.sm),
                               Wrap(
                                 alignment: WrapAlignment.center,

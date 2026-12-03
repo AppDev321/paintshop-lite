@@ -189,22 +189,47 @@ class _ProductListState extends State<_ProductList> {
       final product = _items[index];
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
-      return Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: widget.onEdit == null ? null : () => widget.onEdit!(product),
-          child: Padding(padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(children: [
-              CircleAvatar(backgroundColor: colors.primaryContainer, foregroundColor: colors.primary,
-                child: const Icon(Icons.inventory_2_outlined)),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(product.name, style: theme.textTheme.titleMedium),
-                Text('${product.details}${product.active ? '' : ' · Band'}', style: theme.textTheme.bodySmall),
-                const SizedBox(height: AppSpacing.xs),
-                Text(product.rate == null ? 'Rate darj nahi' : 'Rs. ${Money.format(product.rate!)}',
-                  style: theme.textTheme.titleMedium?.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
-              ])),
-              if (widget.onEdit != null) Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-            ]),
+      return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onEdit == null ? null : () => widget.onEdit!(product),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: colors.primaryContainer,
+                  foregroundColor: colors.primary,
+                  child: const Icon(Icons.inventory_2_outlined),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(product.name, style: theme.textTheme.titleMedium),
+                      Text(
+                        '${product.details}${product.active ? '' : ' · Band'}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        product.rate == null
+                            ? 'Rate darj nahi'
+                            : 'Rs. ${Money.format(product.rate!)}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.onEdit != null)
+                  Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+              ],
+            ),
           ),
         ),
       );

@@ -58,8 +58,11 @@ class _ReturnBillPickerState extends State<ReturnBillPicker> {
               for (final b in rows)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: SaleHistoryCard(bill: b, actionLabel: 'Bill select karein',
-                    onTap: () => Navigator.pop(context, b)),
+                  child: SaleHistoryCard(
+                    bill: b,
+                    actionLabel: 'Bill select karein',
+                    onTap: () => Navigator.pop(context, b),
+                  ),
                 ),
             ],
           );
