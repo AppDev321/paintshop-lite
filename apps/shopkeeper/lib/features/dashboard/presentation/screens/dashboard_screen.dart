@@ -21,7 +21,8 @@ class DashboardScreen extends ConsumerStatefulWidget {
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends ConsumerState<DashboardScreen> with WidgetsBindingObserver {
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with WidgetsBindingObserver {
   bool _checking = false;
   bool _prompted = false;
 
@@ -47,6 +48,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with WidgetsB
 
   Future<void> _refresh() async {
     try {
+      // ignore: unused_result
       await ref.refresh(dashboardProvider.future);
     } catch (_) {
       // The provider exposes the error and retry state.
@@ -76,7 +78,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with WidgetsB
         _prompted = false;
         return;
       }
-      await ref.read(reportsControllerProvider).saveOpening(input.amounts, input.reason, input.versions);
+      await ref
+          .read(reportsControllerProvider)
+          .saveOpening(input.amounts, input.reason, input.versions);
       if (mounted) ref.invalidate(dashboardProvider);
       if (mounted) showAppMessage(context, 'Aaj ki opening save ho gayi.');
     } catch (error) {
@@ -100,44 +104,71 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with WidgetsB
     final theme = Theme.of(context);
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: LayoutBuilder(builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 760;
-        final actions = DashboardActions(onNavigate: (path) => context.go(path));
-        final summary = state.when(
-          loading: () => const AppLoading(message: 'Aaj ka hisaab load ho raha hai...'),
-          error: (_, _) => AppErrorState(message: 'Aaj ka hisaab load nahi hua.',
-            onRetry: () => ref.invalidate(dashboardProvider)),
-          data: (data) => DashboardSummary(data: data,
-            onDetails: () => context.go('/daily')),
-        );
-        return ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            Row(children: [
-              Expanded(child: Text('Aaj ka kaam', style: theme.textTheme.titleLarge)),
-              IconButton(tooltip: 'Hisaab dobara load karein',
-                onPressed: state.isLoading ? null : () => unawaited(_refresh()),
-                icon: const Icon(LucideIcons.refreshCw)),
-            ]),
-            const SizedBox(height: AppSpacing.sm),
-            AppButton(label: 'Nayi Sale', icon: LucideIcons.receiptText,
-              fullWidth: true, onPressed: () => context.go('/bills')),
-            const SizedBox(height: AppSpacing.md),
-            if (wide)
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(flex: 3, child: summary),
-                const SizedBox(width: AppSpacing.lg),
-                Expanded(flex: 2, child: actions),
-              ])
-            else ...[
-              summary,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 760;
+          final actions = DashboardActions(
+            onNavigate: (path) => context.go(path),
+          );
+          final summary = state.when(
+            loading: () =>
+                const AppLoading(message: 'Aaj ka hisaab load ho raha hai...'),
+            error: (_, _) => AppErrorState(
+              message: 'Aaj ka hisaab load nahi hua.',
+              onRetry: () => ref.invalidate(dashboardProvider),
+            ),
+            data: (data) => DashboardSummary(
+              data: data,
+              onDetails: () => context.go('/daily'),
+            ),
+          );
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Aaj ka kaam',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Hisaab dobara load karein',
+                    onPressed: state.isLoading
+                        ? null
+                        : () => unawaited(_refresh()),
+                    icon: const Icon(LucideIcons.refreshCw),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AppButton(
+                label: 'Nayi Sale',
+                icon: LucideIcons.receiptText,
+                fullWidth: true,
+                onPressed: () => context.go('/bills'),
+              ),
               const SizedBox(height: AppSpacing.md),
-              actions,
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: summary),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(flex: 2, child: actions),
+                  ],
+                )
+              else ...[
+                summary,
+                const SizedBox(height: AppSpacing.md),
+                actions,
+              ],
             ],
-          ],
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }

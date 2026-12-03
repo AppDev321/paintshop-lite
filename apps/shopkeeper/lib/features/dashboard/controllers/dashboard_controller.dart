@@ -7,7 +7,9 @@ import '../../activation/data/shop_setup_service.dart';
 import '../../reports/controllers/reports_controller.dart';
 import '../../reports/models/daily_report.dart';
 
-final dashboardProvider = FutureProvider.autoDispose<DashboardData>((ref) async {
+final dashboardProvider = FutureProvider.autoDispose<DashboardData>((
+  ref,
+) async {
   final dates = HistoryDates.period('Aaj');
   final now = DateTime.now().toUtc().add(const Duration(hours: 5));
   final midnight = DateTime.utc(now.year, now.month, now.day + 1);
