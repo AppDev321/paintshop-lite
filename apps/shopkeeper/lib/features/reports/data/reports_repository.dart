@@ -60,7 +60,11 @@ class ReportsRepository {
           .subtract(const Duration(hours: 5))
           .toIso8601String();
 
-  Future<List<String>> historyDays(String start, String end, {String before = ''}) async {
+  Future<List<String>> historyDays(
+    String start,
+    String end, {
+    String before = '',
+  }) async {
     final (details, _) = await _actor();
     final rows = await _query(
       '''SELECT business_date FROM (
@@ -70,7 +74,15 @@ class ReportsRepository {
       ) WHERE business_date BETWEEN ? AND ?
         AND (?='' OR business_date<?)
       ORDER BY business_date DESC LIMIT 21''',
-      [details.shopId, details.shopId, details.shopId, start, end, before, before],
+      [
+        details.shopId,
+        details.shopId,
+        details.shopId,
+        start,
+        end,
+        before,
+        before,
+      ],
     );
     return rows.map((row) => row.read<String>('business_date')).toList();
   }
