@@ -35,7 +35,7 @@ class ShopRepository {
     const size = 100;
     for (var offset = 0; ; offset += size) {
       final page = await client.from('shop_subscriptions')
-          .select('id,shop_id,amount,starts_at,expires_at,status,payment_method')
+          .select('id,shop_id,amount,starts_at,expires_at,status,payment_method,paid_at,payment_reference,billing_anchor_day')
           .order('expires_at', ascending: false).order('id')
           .range(offset, offset + size - 1);
       rows.addAll(page);

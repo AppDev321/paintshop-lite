@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
+import '../../features/subscriptions/presentation/subscription_screen.dart';
+import '../../features/payments/presentation/payment_history_screen.dart';
 import '../../features/shops/presentation/shop_screen.dart';
 
 ShellRoute buildAppShellRoute(
@@ -18,7 +20,12 @@ ShellRoute buildAppShellRoute(
         GoRoute(
           path: destination.path,
           builder: (context, state) =>
-              destination.path == '/shops' ? const ShopScreen() : ModulePlaceholder(title: destination.label),
+              switch (destination.path) {
+                '/shops' => const ShopScreen(),
+                '/subscriptions' => const SubscriptionScreen(),
+                '/payments' => const PaymentHistoryScreen(),
+                _ => ModulePlaceholder(title: destination.label),
+              },
         ),
     ],
   );
