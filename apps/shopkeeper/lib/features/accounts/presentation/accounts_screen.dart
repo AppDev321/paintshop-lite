@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../controllers/accounts_controller.dart';
@@ -32,11 +33,20 @@ class AccountsScreen extends ConsumerWidget {
   }
 }
 
-class _AccountsContent extends StatelessWidget {
+class _AccountsContent extends StatefulWidget {
   const _AccountsContent({required this.state, required this.controller});
 
   final AccountsState state;
   final AccountsController controller;
+
+  @override
+  State<_AccountsContent> createState() => _AccountsContentState();
+}
+
+class _AccountsContentState extends State<_AccountsContent> {
+  AccountsState get state => widget.state;
+  AccountsController get controller => widget.controller;
+  HistoryDates _dates = HistoryDates.period('Aaj');
 
   Future<void> _run(
     BuildContext context,
@@ -105,6 +115,7 @@ class _AccountsContent extends StatelessWidget {
       context,
       title: 'Transfer History',
       builder: (_) => TransferHistory(
+        initialDates: _dates,
         load: (offset, start, end) => controller.transfers(
           offset: offset,
           startDate: start,
@@ -176,6 +187,7 @@ class _AccountsContent extends StatelessWidget {
       context,
       title: account.name,
       builder: (_) => AccountHistory(
+        initialDates: _dates,
         account: account,
         load: (offset, start, end) => controller.history(
           account.id,
@@ -205,20 +217,36 @@ class _AccountsContent extends StatelessWidget {
       if (index == 0) {
         return Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-          child: AccountActions(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppHistoryDates(value: _dates, onChanged: (value) => setState(() => _dates = value)),
+              const SizedBox(height: AppSpacing.md),
+              AccountActions(
             state: state,
             onAdd: () => _add(context),
             onTransfer: () => _transfer(context),
             onTransferHistory: () => _transferHistory(context),
             onAdjust: () => _action(context, AccountAction.adjust),
             onOwnerFunds: () => _action(context, AccountAction.ownerFunds),
+              ),
+            ],
           ),
         );
       }
       final account = state.activeAccounts[index - 1];
-      return AccountCard(
-        account: account,
-        onTap: state.busy ? null : () => _history(context, account),
+      return FutureBuilder<AccountPeriod>(
+        key: ValueKey('${account.id}:${_dates.start}:${_dates.end}:${account.balance}'),
+        future: controller.period(account.id, _dates.start, _dates.end),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return const AppErrorState(message: 'Account ka hisaab load nahi hua.');
+          if (!snapshot.hasData) return const AppLoading();
+          final p = snapshot.data!;
+          return AccountCard(
+            account: Account(id: account.id, name: account.name, category: account.category, active: account.active, balance: p.closing),
+            onTap: state.busy ? null : () => _history(context, account),
+          );
+        },
       );
     },
   );

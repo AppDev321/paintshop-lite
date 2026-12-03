@@ -20,9 +20,11 @@ class AccountHistory extends StatefulWidget {
     required this.load,
     required this.canManage,
     required this.loadPeriod,
+    this.initialDates,
   });
 
   final Account account;
+  final HistoryDates? initialDates;
   final Future<List<AccountTransaction>> Function(
     int offset,
     String start,
@@ -37,7 +39,7 @@ class AccountHistory extends StatefulWidget {
 }
 
 class _AccountHistoryState extends State<AccountHistory> {
-  HistoryDates _dates = HistoryDates.period('Aaj');
+  late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
   late Future<List<AccountTransaction>> _history = widget.load(
     0,
     _dates.start,
@@ -90,6 +92,7 @@ class _AccountHistoryState extends State<AccountHistory> {
   Widget build(BuildContext context) => FutureBuilder<List<AccountTransaction>>(
     future: _history,
     builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const AppLoading();
       if (snapshot.hasError) {
         return const AppErrorState(message: 'Hisaab load nahi hua.');
       }
@@ -101,27 +104,6 @@ class _AccountHistoryState extends State<AccountHistory> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Mojooda balance'),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Rs. ${Money.format(account.balance)}',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: account.balance < 0
-                          ? AppColors.error
-                          : AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
           if (widget.canManage) ...[
             Row(
               children: [
@@ -171,7 +153,7 @@ class _AccountHistoryState extends State<AccountHistory> {
                   message: 'Period ka hisaab load nahi hua.',
                 );
               }
-              if (!snapshot.hasData) return const AppLoading();
+              if (snapshot.connectionState == ConnectionState.waiting || !snapshot.hasData) return const AppLoading();
               final p = snapshot.data!;
               return Card(
                 margin: EdgeInsets.zero,
@@ -233,6 +215,15 @@ class _TransactionCard extends StatelessWidget {
   final Account account;
   final AccountTransaction transaction;
 
+  String get _time {
+    final date = DateTime.tryParse(transaction.createdAt);
+    if (date == null) return transaction.businessDate;
+    final pk = date.toUtc().add(const Duration(hours: 5));
+    final hour = pk.hour % 12 == 0 ? 12 : pk.hour % 12;
+    final minute = pk.minute.toString().padLeft(2, '0');
+    return '${transaction.businessDate} · $hour:$minute ${pk.hour < 12 ? 'AM' : 'PM'}';
+  }
+
   void _details(BuildContext context) {
     final t = transaction;
     showAppBottomSheet<void>(
@@ -266,7 +257,7 @@ class _TransactionCard extends StatelessWidget {
                 'Rs. ${Money.format(t.sourceTotal!)}',
               ),
             _detail('Account', account.name),
-            _detail('Tareekh', t.businessDate),
+            _detail('Tareekh aur waqt', _time),
             if (t.worker.isNotEmpty) _detail('Darj kiya', t.worker),
             if (t.counterpart.isNotEmpty)
               _detail('Doosra account', t.counterpart),
@@ -324,52 +315,35 @@ class _TransactionCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(
         margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
+          leading: Icon(
+            t.amount >= 0 ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight,
+            color: color,
+          ),
+          title: Text(t.title, style: theme.textTheme.titleSmall),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    t.amount >= 0
-                        ? LucideIcons.arrowDownLeft
-                        : LucideIcons.arrowUpRight,
-                    color: color,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(t.title, style: theme.textTheme.titleSmall),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          [
-                            t.typeLabel,
-                            if (t.person.isNotEmpty) t.person,
-                          ].join(' · '),
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    '${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
-                    style: theme.textTheme.titleSmall?.copyWith(color: color),
-                  ),
-                ],
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => _details(context),
-                  child: const Text('Details dekhein'),
-                ),
-              ),
+              Text([t.typeLabel, if (t.person.isNotEmpty) t.person].join(' · ')),
+              Text(_time, style: theme.textTheme.bodySmall),
             ],
           ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
+                style: theme.textTheme.titleSmall?.copyWith(color: color),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              const Icon(LucideIcons.chevronRight, size: 16),
+            ],
+          ),
+          onTap: () => _details(context),
         ),
       ),
     );

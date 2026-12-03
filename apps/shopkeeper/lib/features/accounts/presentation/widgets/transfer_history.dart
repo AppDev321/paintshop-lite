@@ -9,7 +9,9 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../models/transfer_record.dart';
 
 class TransferHistory extends StatefulWidget {
-  const TransferHistory({super.key, required this.load});
+  const TransferHistory({super.key, required this.load, this.initialDates});
+
+  final HistoryDates? initialDates;
 
   final Future<List<TransferRecord>> Function(
     int offset,
@@ -24,7 +26,7 @@ class TransferHistory extends StatefulWidget {
 
 class _TransferHistoryState extends State<TransferHistory> {
   final _rows = <TransferRecord>[];
-  HistoryDates _dates = HistoryDates.period('Aaj');
+  late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
   int _generation = 0;
   bool _loading = false;
   bool _more = true;
