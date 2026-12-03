@@ -6,6 +6,7 @@ import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_destinations.dart';
+import 'more_menu.dart';
 import '../../features/subscription/presentation/widgets/license_notice.dart';
 
 class AppShell extends StatelessWidget {
@@ -58,29 +59,15 @@ class AppShell extends StatelessWidget {
   }
 
   Future<void> _showMore(BuildContext context) async {
-    final index = await showModalBottomSheet<int>(
+    final path = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(sheetContext).height * .7,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (var i = 3; i < appDestinations.length; i++)
-                ListTile(
-                  leading: Icon(appDestinations[i].icon),
-                  title: Text(appDestinations[i].label),
-                  onTap: () => Navigator.of(sheetContext).pop(i),
-                ),
-            ],
-          ),
-        ),
-      ),
+      showDragHandle: true,
+      builder: (_) => const MoreMenu(),
     );
-    if (index != null && context.mounted) _go(context, index);
+    if (path != null && context.mounted && path != location) {
+      context.go(path);
+    }
   }
 
   @override
