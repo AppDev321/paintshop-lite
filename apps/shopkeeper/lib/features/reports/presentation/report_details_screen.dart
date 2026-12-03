@@ -208,7 +208,7 @@ class ReportDetailsScreen extends StatelessWidget {
               ),
             ),
 
-            if (report.corrections.isNotEmpty)
+           /* if (report.corrections.isNotEmpty)
               reportSection(
                 context,
                 title: 'Tabdeeliyon ka record',
@@ -223,7 +223,7 @@ class ReportDetailsScreen extends StatelessWidget {
                       ),
                     ),
                 ],
-              ),
+              ),*/
             const SizedBox(height: AppSpacing.md),
             reportPrintActions(report),
           ],
