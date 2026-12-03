@@ -92,6 +92,28 @@ class AccountsService {
     };
   }
 
+  Future<List<String>> historyDays(String start, String end, {String before = ''}) async {
+    final d = await setup.details();
+    await _actor(d);
+    final rows = await _query(
+      '''SELECT business_date FROM (
+        SELECT t.business_date FROM financial_transactions t
+          JOIN ledger_entries l ON l.shop_id=t.shop_id AND l.transaction_id=t.id
+          JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
+          WHERE t.shop_id=? AND a.account_category<>'system'
+        UNION
+        SELECT business_date FROM daily_openings WHERE shop_id=?
+        UNION
+        SELECT business_date FROM daily_closings WHERE shop_id=?
+      ) WHERE (?='' OR business_date>=?)
+        AND (?='' OR business_date<=?)
+        AND (?='' OR business_date<?)
+      ORDER BY business_date DESC LIMIT 21''',
+      [d.shopId, d.shopId, d.shopId, start, start, end, end, before, before],
+    );
+    return rows.map((row) => row.read<String>('business_date')).toList();
+  }
+
   Future<AccountPeriod> period(String id, String start, String end) async {
     final rows = await periods(start, end);
     return rows[id] ?? const AccountPeriod(0, 0, 0, 0);

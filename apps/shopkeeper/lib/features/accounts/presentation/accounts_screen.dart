@@ -13,6 +13,7 @@ import 'widgets/account_actions.dart';
 import 'widgets/account_card.dart';
 import 'widgets/account_forms.dart';
 import 'widgets/account_history.dart';
+import 'widgets/account_daily_history.dart';
 
 class AccountsScreen extends ConsumerWidget {
   const AccountsScreen({super.key});
@@ -182,12 +183,12 @@ class _AccountsContentState extends State<_AccountsContent> {
     }
   }
 
-  Future<void> _history(BuildContext context, Account account) async {
+  Future<void> _history(BuildContext context, Account account, {HistoryDates? dates}) async {
     final action = await showAppBottomSheet<HistoryAction>(
       context,
       title: account.name,
       builder: (_) => AccountHistory(
-        initialDates: _dates,
+        initialDates: dates ?? _dates,
         account: account,
         loadGroups: (start, end) =>
             controller.movementGroups(account.id, start, end),
@@ -211,6 +212,30 @@ class _AccountsContentState extends State<_AccountsContent> {
       await _deactivate(context, account);
     }
   }
+
+  List<Widget> _accountCards(Map<String, AccountPeriod> periods, HistoryDates dates) => [
+    for (final account in state.businessAccounts)
+      _accountCard(account, periods, dates),
+    if (state.activeAccounts.any((account) => account.isPersonal)) ...[
+      const SizedBox(height: AppSpacing.md),
+      Text('Malik ki personal raqam', style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: AppSpacing.sm),
+      for (final account in state.activeAccounts.where((account) => account.isPersonal))
+        _accountCard(account, periods, dates),
+    ],
+  ];
+
+  Widget _accountCard(Account account, Map<String, AccountPeriod> periods, HistoryDates dates) =>
+      AccountCard(
+        account: Account(
+          id: account.id,
+          name: account.name,
+          category: account.category,
+          active: account.active,
+          balance: periods[account.id]?.closing ?? 0,
+        ),
+        onTap: state.busy ? null : () => _history(context, account, dates: dates),
+      );
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -252,7 +277,9 @@ class _AccountsContentState extends State<_AccountsContent> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Shop ki kul mojood raqam'),
+                      Text(_dates.start.isNotEmpty && _dates.start == _dates.end
+                          ? 'Shop ki kul mojood raqam'
+                          : 'Period ke akhir mein mojood raqam'),
                       const SizedBox(height: AppSpacing.sm),
                       Text('Rs. ${Money.format(total)}',
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -265,28 +292,20 @@ class _AccountsContentState extends State<_AccountsContent> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              for (final account in state.businessAccounts)
-                AccountCard(
-                  account: Account(
-                    id: account.id, name: account.name, category: account.category,
-                    active: account.active, balance: periods[account.id]?.closing ?? 0,
+              if (_dates.start.isNotEmpty && _dates.start == _dates.end)
+                ..._accountCards(periods, _dates)
+              else
+                AccountDailyHistory(
+                  key: ValueKey('${_dates.start}:${_dates.end}'),
+                  dates: _dates,
+                  accounts: state.accounts,
+                  loadDays: controller.historyDays,
+                  loadPeriods: controller.periods,
+                  onAccount: (account, day) => _history(
+                    context, account, dates: HistoryDates('Custom', day, day),
                   ),
-                  onTap: state.busy ? null : () => _history(context, account),
+                  busy: state.busy,
                 ),
-              if (state.activeAccounts.any((account) => account.isPersonal)) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text('Malik ki personal raqam',
-                  style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: AppSpacing.sm),
-                for (final account in state.activeAccounts.where((account) => account.isPersonal))
-                  AccountCard(
-                    account: Account(
-                      id: account.id, name: account.name, category: account.category,
-                      active: account.active, balance: periods[account.id]?.closing ?? 0,
-                    ),
-                    onTap: state.busy ? null : () => _history(context, account),
-                  ),
-              ],
             ],
           );
         },
