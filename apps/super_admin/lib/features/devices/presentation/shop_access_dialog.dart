@@ -97,9 +97,11 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
                 value: _online,
                 onChanged: _busy ? null : (v) => setState(() => _online = v),
               ),
+              if (!_online)
+                const AdminInfo('Allowed devices: 1. Enable Online access to change the device limit.'),
               if (_online)
                 AppTextField(
-                  label: 'Device limit',
+                  label: 'Maximum active devices',
                   controller: _limit,
                   keyboardType: TextInputType.number,
                   validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1

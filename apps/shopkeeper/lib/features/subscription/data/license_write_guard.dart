@@ -4,11 +4,13 @@ import '../../activation/data/activation_provider.dart';
 import '../../activation/data/activation_storage.dart';
 import 'subscription_access_controller.dart';
 import 'subscription_access_provider.dart';
+import 'online_renewal_service.dart';
 
 final licenseWriteGuardProvider = Provider<LicenseWriteGuard>((ref) {
   return LicenseWriteGuard(
     ref.watch(activationStorageProvider),
     ref.watch(subscriptionAccessProvider),
+    renewal: ref.watch(onlineRenewalProvider),
   );
 });
 
@@ -20,7 +22,8 @@ class LicenseWriteDenied implements Exception {
 }
 
 class LicenseWriteGuard {
-  LicenseWriteGuard(this._activation, this._access);
+  LicenseWriteGuard(this._activation, this._access, {OnlineRenewalService? renewal}) : _renewal = renewal;
+  final OnlineRenewalService? _renewal;
   final ActivationStorage _activation;
   final SubscriptionAccessController _access;
 
@@ -29,13 +32,18 @@ class LicenseWriteGuard {
     if (details == null || details.shopId != shopId) {
       throw const LicenseWriteDenied('Shop ya device verify nahi hui.');
     }
+    try {
+      await _renewal?.refresh(automatic: true);
+    } catch (_) {
+      // Network failure is allowed; explicit server denial is persisted by renewal.
+    }
     final result = await _access.check(
       shopId: details.shopId,
       deviceId: details.deviceId,
     );
     if (!result.canWrite) {
-      throw const LicenseWriteDenied(
-        'Naya record save karne ke liye license renew karein.',
+      throw LicenseWriteDenied(
+        result.reason ?? 'Naya record save karne ke liye license renew karein.',
       );
     }
   }

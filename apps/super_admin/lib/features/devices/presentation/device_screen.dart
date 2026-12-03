@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/admin_ui.dart';
@@ -21,6 +22,43 @@ class DeviceScreen extends ConsumerStatefulWidget {
 class _DeviceScreenState extends ConsumerState<DeviceScreen> {
   String? _selected;
   bool _busy = false;
+  Future<void> _errorDialog(String title, String message) async {
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (context) => AlertDialog(
+      title: Text(title), content: Text(message),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+    ));
+  }
+
+  String _deviceError(Object error) {
+    final message = error is PostgrestException ? error.message.toLowerCase() : '';
+    if (message.contains('device limit')) return 'All allowed device slots are occupied. Increase the limit in Manage access or revoke an unused device.';
+    if (message.contains('shop not active')) return 'The shop is suspended or inactive. Activate the shop first.';
+    if (message.contains('subscription')) return 'An active subscription is required.';
+    return 'Could not complete the request. Check access and try again.';
+  }
+
+  Future<void> _reactivate(String shopId, Map<String, dynamic> device) async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Reactivate device?'),
+      content: Text('Restore access for ${device['device_name']} without deleting existing records?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reactivate')),
+      ],
+    ));
+    if (confirmed != true || !mounted || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(deviceControllerProvider).reactivate(shopId, device['id'].toString());
+    } catch (error) {
+      await _errorDialog('Unable to reactivate', _deviceError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _code(String id) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -59,16 +97,8 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           ],
         ),
       );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Cannot issue code. Check active subscription and device limit.',
-            ),
-          ),
-        );
-      }
+    } catch (error) {
+      await _errorDialog('Cannot generate activation code', _deviceError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -166,6 +196,9 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
               orElse: () => shops.first,
             );
             final id = shop['id'].toString();
+            final devices = ref.watch(devicesProvider(id)).asData?.value;
+            final used = devices?.where((d) => d['status'] == 'active').length;
+            final limit = shop['connectivity_mode'] == 'offline_only' ? 1 : (shop['max_devices'] as num).toInt();
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -194,6 +227,8 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                       : (v) => setState(() => _selected = v),
                 ),
                 const SizedBox(height: AppSpacing.lg),
+                AdminInfo(used == null ? 'Loading device usage…' : 'Active devices: $used / $limit · Available slots: ${limit > used ? limit - used : 0}'),
+                const SizedBox(height: AppSpacing.md),
                 Wrap(
                   spacing: AppSpacing.md,
                   runSpacing: AppSpacing.sm,
@@ -203,7 +238,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                       '${shop['status']} · ${shop['connectivity_mode'] == 'online_offline' ? 'Online + Offline' : 'Offline only'} · Limit: ${shop['max_devices']}',
                     ),
                     AppButton(
-                      label: 'Manage access',
+                      label: 'Manage access & device limit',
                       onPressed: _busy
                           ? null
                           : () => showDialog<void>(
@@ -282,7 +317,10 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                                                 ),
                                               ],
                                             )
-                                          : null,
+                                          : TextButton(
+                                              onPressed: _busy ? null : () => _reactivate(id, d),
+                                              child: const Text('Reactivate'),
+                                            ),
                                     ),
                                   );
                                 },

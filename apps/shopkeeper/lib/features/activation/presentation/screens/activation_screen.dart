@@ -46,7 +46,14 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
           .read(activationControllerProvider)
           .activate(activationCode: _code.text, deviceName: _name.text);
     } on ActivationFailure catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = error.message);
+        await showDialog<void>(context: context, builder: (context) => AlertDialog(
+          title: const Text('Activation nahi ho saki'),
+          content: Text(error.message),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Theek hai'))],
+        ));
+      }
     } catch (_) {
       if (mounted) {
         setState(

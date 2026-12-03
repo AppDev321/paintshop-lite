@@ -16,7 +16,7 @@ class LicenseNotice extends ConsumerWidget {
     final now = DateTime.now().toUtc();
     final String message;
     if (result.status == LicenseStatus.expired) {
-      message = 'Subscription expire ho gayi hai. Sirf purana record dekh sakte hain.';
+      message = result.reason ?? 'Subscription expire ho gayi hai. Sirf purana record dekh sakte hain.';
     } else if (result.status == LicenseStatus.gracePeriod) {
       message = 'Grace period chal raha hai. Subscription renew karwa lein.';
     } else if (result.status == LicenseStatus.valid &&

@@ -35,6 +35,11 @@ class DeviceController {
       ref.read(deviceRepositoryProvider).activationCode(shopId);
   Future<Object?> issueLicense(String deviceId) =>
       ref.read(deviceRepositoryProvider).issueLicense(deviceId);
+  Future<void> reactivate(String shopId, String deviceId) async {
+    await ref.read(deviceRepositoryProvider).reactivate(deviceId);
+    ref.invalidate(devicesProvider(shopId));
+  }
+
   Future<void> revoke(String shopId, String deviceId) async {
     await ref.read(deviceRepositoryProvider).revoke(deviceId);
     ref.invalidate(devicesProvider(shopId));

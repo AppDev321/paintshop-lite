@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -67,9 +68,6 @@ class OnlineRenewalService {
         deviceId: details.deviceId,
       );
       if (current.license == null ||
-          (automatic &&
-              current.license?.connectivityMode !=
-                  ConnectivityMode.onlineOffline) ||
           current.status == LicenseStatus.invalid ||
           current.status == LicenseStatus.clockRollback) {
         if (automatic) return false;
@@ -77,7 +75,7 @@ class OnlineRenewalService {
           'Online renewal ke liye durust online license zaroori hai.',
         );
       }
-      _interval = const Duration(minutes: 5);
+      _interval = const Duration(minutes: 1);
       _cooldown
         ..reset()
         ..start();
@@ -90,7 +88,7 @@ class OnlineRenewalService {
         );
       }
       if (session.isExpired) {
-        session = (await _client.auth.refreshSession()).session;
+        session = (await _client.auth.refreshSession().timeout(const Duration(seconds: 5))).session;
       }
       if (session == null ||
           session.user.id != details.authUserId ||
@@ -102,7 +100,7 @@ class OnlineRenewalService {
         'renew-license',
         headers: {'Authorization': 'Bearer ${session.accessToken}'},
         body: {'installation_id': installationId},
-      );
+      ).timeout(const Duration(seconds: 5));
       final data = result.data is String
           ? jsonDecode(result.data as String)
           : result.data;
@@ -121,7 +119,7 @@ class OnlineRenewalService {
           verification.reason ?? 'License verify nahi ho saka.',
         );
       }
-      _interval = const Duration(minutes: 15);
+      _interval = const Duration(minutes: 1);
       return true;
     } on RenewalFailure {
       rethrow;

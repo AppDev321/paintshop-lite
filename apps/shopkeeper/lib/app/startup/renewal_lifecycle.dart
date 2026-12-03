@@ -39,7 +39,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     unawaited(_renew());
     _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
       unawaited(_check());
-      if (timer.tick % 15 == 0) unawaited(_renew());
+      unawaited(_renew());
     });
   }
 
