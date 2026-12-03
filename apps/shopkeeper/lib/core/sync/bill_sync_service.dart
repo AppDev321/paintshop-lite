@@ -44,16 +44,20 @@ class BillSyncService {
       throw StateError('Device sync authentication is unavailable.');
     }
 
+    final now = DateTime.now().toUtc().toIso8601String();
     final rows = await _db.customSelect(
-      '''SELECT o.id,o.entity_id,o.payload,a.worker_id
+      '''SELECT o.id,o.entity_id,o.payload,o.attempt_count,a.worker_id
          FROM sync_outbox o
          JOIN audit_history a ON a.shop_id=o.shop_id
            AND a.entity_id=o.entity_id AND a.action='confirm_bill'
          WHERE o.shop_id=? AND o.operation_type='confirm_bill'
-           AND o.status IN ('pending','failed','processing')
+           AND ((o.status='pending' AND (o.next_retry_at IS NULL OR o.next_retry_at<=?))
+           OR (o.status IN ('failed','processing') AND o.next_retry_at IS NOT NULL AND o.next_retry_at<=?))
          ORDER BY o.created_at,o.id LIMIT ?''',
       variables: [
         Variable<String>(details.shopId),
+        Variable<String>(now),
+        Variable<String>(now),
         Variable<int>(limit),
       ],
     ).get();
@@ -80,9 +84,11 @@ class BillSyncService {
           (payload['paid'] as num? ?? -1) != (payload['total'] as num? ?? -2);
       if (unsupported) continue;
 
+      final attempt = row.read<int>('attempt_count');
+      final retryAt = DateTime.now().toUtc().add(const Duration(minutes: 2)).toIso8601String();
       await _db.customStatement(
-        "UPDATE sync_outbox SET status='processing',last_error=NULL WHERE id=? AND status IN ('pending','failed','processing')",
-        [operationId],
+        "UPDATE sync_outbox SET status='processing',last_error=NULL,next_retry_at=? WHERE id=? AND status IN ('pending','failed','processing')",
+        [retryAt, operationId],
       );
 
       try {
@@ -128,9 +134,25 @@ class BillSyncService {
   }
 
   Future<void> _markFailed(String operationId, String reason) async {
+    final row = await _db.customSelect(
+      'SELECT attempt_count FROM sync_outbox WHERE id=?',
+      variables: [Variable<String>(operationId)],
+    ).getSingleOrNull();
+    if (row == null) return;
+    final attempts = row.read<int>('attempt_count') + 1;
+    final delayMinutes = (1 << attempts.clamp(0, 4)).clamp(2, 30);
+    final retryAt = DateTime.now()
+        .toUtc()
+        .add(Duration(minutes: delayMinutes))
+        .toIso8601String();
     await _db.customStatement(
-      "UPDATE sync_outbox SET status='failed',attempt_count=attempt_count+1,last_error=? WHERE id=?",
-      [reason.length > 1000 ? reason.substring(0, 1000) : reason, operationId],
+      "UPDATE sync_outbox SET status='failed',attempt_count=?,next_retry_at=?,last_error=? WHERE id=?",
+      [
+        attempts,
+        retryAt,
+        reason.length > 1000 ? reason.substring(0, 1000) : reason,
+        operationId,
+      ],
     );
   }
 }
