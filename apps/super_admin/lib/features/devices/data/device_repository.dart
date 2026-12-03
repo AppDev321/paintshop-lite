@@ -66,7 +66,10 @@ class DeviceRepository {
   }
 
   Future<void> reactivate(String deviceId) async {
-    await client.rpc('admin_reactivate_shop_device', params: {'p_device': deviceId});
+    await client.rpc(
+      'admin_reactivate_shop_device',
+      params: {'p_device': deviceId},
+    );
   }
 
   Future<void> revoke(String deviceId) async {
