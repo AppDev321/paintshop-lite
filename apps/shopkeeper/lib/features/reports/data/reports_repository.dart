@@ -122,6 +122,17 @@ class ReportsRepository {
          WHERE shop_id = ? AND status = 'confirmed'
            AND business_date BETWEEN ? AND ?''', dates)).single;
 
+    // Net receivable created by sales and their direct settlements only.
+    // Old debt recovery and returns are separate report metrics.
+    final credit = (await _query('''SELECT
+      coalesce(sum(CASE WHEN t.transaction_type IN ('bill_sale','bill_sale_reversal','bill_payment','bill_payment_reversal','customer_advance_offset') THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS new_credit,
+      coalesce(sum(CASE WHEN t.transaction_type='customer_advance_offset' THEN l.credit_amount-l.debit_amount ELSE 0 END),0) AS advance_applied
+      FROM financial_transactions t
+      JOIN ledger_entries l ON l.shop_id=t.shop_id AND l.transaction_id=t.id
+      JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
+      WHERE t.shop_id=? AND t.business_date BETWEEN ? AND ?
+        AND a.system_code='customer_receivable' ''', dates)).single;
+
     final returns = await _sum(
       '''SELECT coalesce(sum(total_amount), 0) AS amount
          FROM returns
@@ -302,6 +313,8 @@ class ReportsRepository {
       billCount: sales.read<int>('bill_count'),
       sales: sales.read<int>('amount'),
       billReceived: billReceived,
+      newCredit: credit.read<int>('new_credit'),
+      advanceApplied: credit.read<int>('advance_applied'),
       customerRecovery: customerPayments.read<int>('recovery'),
       customerAdvance: customerPayments.read<int>('advance'),
       customerRefund: customerPayments.read<int>('refund'),

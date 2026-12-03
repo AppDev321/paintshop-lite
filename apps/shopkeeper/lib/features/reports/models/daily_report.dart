@@ -150,6 +150,8 @@ class DailyReport {
     required this.billCount,
     required this.sales,
     required this.billReceived,
+    this.newCredit = 0,
+    this.advanceApplied = 0,
     required this.customerRecovery,
     required this.customerAdvance,
     required this.customerRefund,
@@ -179,6 +181,7 @@ class DailyReport {
 
   final String startDate, endDate;
   final int billCount, sales, billReceived, customerRecovery;
+  final int newCredit, advanceApplied;
   final int customerAdvance, customerRefund, returnTotal, refundPaid;
   final int expenses, expensesPaid, painterCommission, painterPaid;
   final int painterRecovery, ownerContribution, ownerWithdrawal;
