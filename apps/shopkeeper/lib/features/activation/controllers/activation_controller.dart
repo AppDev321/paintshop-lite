@@ -25,7 +25,9 @@ class ActivationController {
     deviceName: deviceName,
   );
 
-  Future<ActivationDetails> details() => _setup.details();
+  Future<ActivationDetails> details() => _activation.loadProfile();
+
+  Future<void> confirmWelcome() => _setup.confirmWelcome();
 
   Future<void> complete({
     required String ownerName,

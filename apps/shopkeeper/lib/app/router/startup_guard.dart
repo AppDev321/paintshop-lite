@@ -51,6 +51,9 @@ class StartupGuard {
         if (!access.canWrite && access.status != LicenseStatus.expired) {
           target = restrictedPath;
         } else {
+          if (access.canWrite && !details.welcomeConfirmed) {
+            return state.uri.path == setupPath ? null : setupPath;
+          }
           final setup = await _ref.read(shopSetupProvider).state(details);
           switch (setup) {
             case ShopSetupState.needsSetup:
@@ -99,7 +102,7 @@ class StartupGuard {
       path: setupPath,
       builder: (context, state) => InitialShopSetupScreen(
         onCompleted: () {
-          if (context.mounted) context.go(workerPath);
+          if (context.mounted) context.go(startupPath);
         },
       ),
     ),

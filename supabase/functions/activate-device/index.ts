@@ -35,6 +35,28 @@ Deno.serve(async (req) => {
     raw += decoder.decode();
     let body;
     try { body = JSON.parse(raw); } catch { return response(400, {error: 'INVALID_REQUEST'}); }
+    // Recover profile for an already activated installation without consuming another code.
+    const headers = {apikey: serviceKey, Authorization: `Bearer ${serviceKey}`};
+    const profile = async (shopId: string) => {
+      const res = await fetch(`${url}/rest/v1/shops?select=id,name,owner_name,phone,address&id=eq.${shopId}&status=eq.active`, {headers});
+      if (!res.ok) throw new Error('Profile unavailable');
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length !== 1) throw new Error('Profile unavailable');
+      return rows[0];
+    };
+    if (body?.action === 'shop_profile') {
+      if (typeof body.installation_id !== 'string' || !uuid.test(body.installation_id)) {
+        return response(400, {error: 'INVALID_REQUEST'});
+      }
+      const res = await fetch(`${url}/rest/v1/shop_devices?select=id,shop_id,device_code&auth_user_id=eq.${user.id}&installation_id=eq.${body.installation_id}&status=eq.active`, {headers});
+      if (!res.ok) return response(503, {error: 'ACTIVATION_UNAVAILABLE'});
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length !== 1) return response(403, {error: 'ACTIVATION_DENIED'});
+      const device = rows[0];
+      const shop = await profile(device.shop_id);
+      return response(200, {shop_id: shop.id, device_id: device.id, device_code: device.device_code,
+        shop_name: shop.name, owner_name: shop.owner_name, phone: shop.phone, address: shop.address});
+    }
     if (!body || typeof body !== 'object' || typeof body.activation_code !== 'string' ||
         typeof body.installation_id !== 'string' || !uuid.test(body.installation_id) ||
         typeof body.device_name !== 'string' || !body.device_name.trim() || body.device_name.length > 100 ||
@@ -58,8 +80,10 @@ Deno.serve(async (req) => {
     if (result.error) return response(result.error === 'RATE_LIMITED' ? 429 : 403, {error: result.error});
     const grant = result.grant as LicenseGrant;
     const signedLicense = await signLicense(grant, privateKey);
+    const shop = await profile(grant.shop_id);
     return response(200, {shop_id: grant.shop_id, device_id: grant.device_id, device_code: result.device_code,
-      shop_name: result.shop_name, signed_license: signedLicense});
+      shop_name: shop.name, owner_name: shop.owner_name, phone: shop.phone, address: shop.address,
+      signed_license: signedLicense});
   } catch {
     // Never log credentials, codes, license keys or request bodies.
     return response(503, {error: 'ACTIVATION_UNAVAILABLE'});

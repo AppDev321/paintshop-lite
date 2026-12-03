@@ -9,6 +9,10 @@ class ActivationDetails {
     required this.deviceCode,
     required this.shopName,
     required this.authUserId,
+    this.ownerName,
+    this.phone,
+    this.address,
+    this.welcomeConfirmed = true,
   });
 
   final String shopId;
@@ -16,6 +20,9 @@ class ActivationDetails {
   final String deviceCode;
   final String shopName;
   final String authUserId;
+  final String? ownerName, phone, address;
+  final bool welcomeConfirmed;
+  bool get hasProfile => (ownerName?.trim().isNotEmpty ?? false) && (phone?.trim().isNotEmpty ?? false);
 
   factory ActivationDetails.fromJson(Map<String, dynamic> json) {
     final uuid = RegExp(
@@ -37,6 +44,10 @@ class ActivationDetails {
       deviceCode: code,
       shopName: name,
       authUserId: user,
+      ownerName: json['owner_name'] as String?,
+      phone: json['phone'] as String?,
+      address: json['address'] as String?,
+      welcomeConfirmed: json['welcome_confirmed'] != false,
     );
   }
 
@@ -46,6 +57,10 @@ class ActivationDetails {
     'device_code': deviceCode,
     'shop_name': shopName,
     'auth_user_id': authUserId,
+    'owner_name': ownerName,
+    'phone': phone,
+    'address': address,
+    'welcome_confirmed': welcomeConfirmed,
   };
 }
 

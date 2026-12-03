@@ -83,6 +83,20 @@ class ShopSetupService {
         : ShopSetupState.needsWorker;
   }
 
+  Future<void> confirmWelcome() async {
+    final profile = await details();
+    if (!profile.hasProfile) throw StateError('Shop profile required');
+    final access = await _access.check(shopId: profile.shopId, deviceId: profile.deviceId);
+    if (!access.canWrite) throw StateError('License required');
+    if (await state(profile) == ShopSetupState.needsSetup) {
+      await complete(ownerName: profile.ownerName!, phone: profile.phone!, address: profile.address ?? '');
+    }
+    await _activation.save(ActivationDetails.fromJson({
+      ...profile.toJson(),
+      'welcome_confirmed': true,
+    }));
+  }
+
   Future<void> complete({
     required String ownerName,
     required String phone,
@@ -178,8 +192,8 @@ class ShopSetupService {
         [const Uuid().v4(), details.shopId, now, now],
       );
       await _db.customStatement(
-        'INSERT INTO local_device_state (device_id) VALUES (?)',
-        [details.deviceId],
+        'INSERT INTO local_device_state (device_id, last_selected_worker_id) VALUES (?, ?)',
+        [details.deviceId, ownerId],
       );
     });
   }
