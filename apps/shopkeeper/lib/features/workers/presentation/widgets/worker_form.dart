@@ -43,12 +43,14 @@ class _WorkerFormState extends State<WorkerForm> {
       children: [
         AppTextField(
           label: 'Worker ka naam',
+          prefixIcon: Icons.person_outline,
           controller: _name,
           validator: WorkerDetails.validateName,
         ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
           label: 'Mobile number (optional)',
+          prefixIcon: Icons.phone_outlined,
           controller: _phone,
           keyboardType: TextInputType.phone,
           validator: WorkerDetails.validatePhone,

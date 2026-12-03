@@ -7,9 +7,10 @@ import '../../models/bill.dart';
 import 'bill_status_chip.dart';
 
 class SaleHistoryCard extends StatelessWidget {
-  const SaleHistoryCard({super.key, required this.bill, required this.onTap});
+  const SaleHistoryCard({super.key, required this.bill, required this.onTap, this.actionLabel = 'Sale Details',});
   final BillSummary bill;
   final VoidCallback onTap;
+  final String actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -86,8 +87,7 @@ class SaleHistoryCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Flexible(
-                    child: Text(
-                      'Sale Details',
+                    child: Text(actionLabel,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: colors.primary,
                       ),

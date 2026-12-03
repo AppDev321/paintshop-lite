@@ -2,9 +2,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/finance_metrics.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../../../core/widgets/app_amount_row.dart';
 import '../../../billing/models/bill.dart';
 
 class RefundForm extends StatefulWidget {
@@ -35,13 +35,11 @@ class _RefundFormState extends State<RefundForm> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppAmountRow(
-          label: 'Baqi refund',
-          amount: widget.maximum,
-          strong: true,
-        ),
+        ReportMetrics(items: [ReportMetric('Baqi refund', widget.maximum,
+          color: Theme.of(context).colorScheme.error)]),
+        const SizedBox(height: AppSpacing.md),
         AppTextField(
-          label: 'Refund raqam',
+          label: 'Refund raqam (Rs.)',
           controller: _amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (v) {
@@ -57,7 +55,7 @@ class _RefundFormState extends State<RefundForm> {
         ),
         const SizedBox(height: AppSpacing.md),
         AppSelectionField(
-          label: 'Account',
+          label: 'Refund kis account se dein?',
           value: _account,
           options: widget.accounts
               .map((a) => AppSelectionOption(a.id, a.name))

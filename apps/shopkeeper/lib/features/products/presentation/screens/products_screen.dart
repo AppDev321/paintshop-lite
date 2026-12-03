@@ -176,7 +176,7 @@ class _ProductListState extends State<_ProductList> {
   @override
   Widget build(BuildContext context) => ListView.separated(
     itemCount: _items.length + (_more ? 1 : 0),
-    separatorBuilder: (_, _) => const Divider(height: 1),
+    separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
     itemBuilder: (context, index) {
       if (index == _items.length) {
         return AppButton(
@@ -187,17 +187,26 @@ class _ProductListState extends State<_ProductList> {
         );
       }
       final product = _items[index];
-      return ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        title: Text(product.name),
-        subtitle: Text('${product.details}${product.active ? '' : ' · Band'}'),
-        trailing: Text(
-          product.rate == null
-              ? 'Rate nahi'
-              : 'Rs. ${Money.format(product.rate!)}',
-          style: Theme.of(context).textTheme.titleMedium,
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
+      return Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: widget.onEdit == null ? null : () => widget.onEdit!(product),
+          child: Padding(padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(children: [
+              CircleAvatar(backgroundColor: colors.primaryContainer, foregroundColor: colors.primary,
+                child: const Icon(Icons.inventory_2_outlined)),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(product.name, style: theme.textTheme.titleMedium),
+                Text('${product.details}${product.active ? '' : ' · Band'}', style: theme.textTheme.bodySmall),
+                const SizedBox(height: AppSpacing.xs),
+                Text(product.rate == null ? 'Rate darj nahi' : 'Rs. ${Money.format(product.rate!)}',
+                  style: theme.textTheme.titleMedium?.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
+              ])),
+              if (widget.onEdit != null) Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+            ]),
+          ),
         ),
-        onTap: widget.onEdit == null ? null : () => widget.onEdit!(product),
       );
     },
   );

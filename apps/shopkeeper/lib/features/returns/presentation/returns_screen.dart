@@ -7,10 +7,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/finance_metrics.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
-import '../../../core/widgets/app_amount_row.dart';
 import '../../billing/models/bill.dart';
 import '../../billing/presentation/screens/bill_details_screen.dart';
 import '../controllers/returns_controller.dart';
@@ -330,7 +330,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                       child: Card(
                         margin: EdgeInsets.zero,
                         child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          padding: const EdgeInsets.all(AppSpacing.md),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -444,42 +444,14 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                   ),
                                 ),
                               ],
-                              const Divider(height: 24),
-                              AppAmountRow(
-                                label: 'Kul wapsi',
-                                amount: r.total,
-                                strong: true,
-                              ),
-                              if (r.offset > 0)
-                                AppAmountRow(
-                                  label: 'Udhaar adjust',
-                                  amount: r.offset,
-                                ),
-                              AppAmountRow(
-                                label: 'Refund paid',
-                                amount: r.refund,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: AppSpacing.xs,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: r.pending > 0
-                                      ? colors.errorContainer
-                                      : colors.primaryContainer,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: AppAmountRow(
-                                  label: 'Baqi refund',
-                                  amount: r.pending,
-                                  strong: true,
-                                  color: color,
-                                ),
-                              ),
                               const SizedBox(height: AppSpacing.md),
-                              const Divider(height: 16),
+                              ReportMetrics(items: [
+                                ReportMetric('Kul wapsi', r.total),
+                                ReportMetric('Refund diya', r.refund, color: colors.error),
+                                ReportMetric('Baqi refund', r.pending, color: colors.error),
+                                if (r.offset > 0) ReportMetric('Udhaar adjust', r.offset),
+                              ]),
+                              const SizedBox(height: AppSpacing.sm),
                               Wrap(
                                 alignment: WrapAlignment.center,
                                 spacing: AppSpacing.sm,

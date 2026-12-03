@@ -4,9 +4,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/finance_metrics.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../../../core/widgets/app_amount_row.dart';
 import '../../../billing/models/bill.dart';
 import '../../models/return_record.dart';
 
@@ -74,10 +74,8 @@ class _ReturnLineFormState extends State<ReturnLineForm> {
                   Text(
                     'Available: ${formatReturnQuantity(widget.item!.quantity)} ${widget.item!.unit}',
                   ),
-                  AppAmountRow(
-                    label: 'Original rate',
-                    amount: widget.item!.rate,
-                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  ReportMetrics(items: [ReportMetric('Asal rate', widget.item!.rate)]),
                 ],
               ),
             ),
@@ -97,7 +95,7 @@ class _ReturnLineFormState extends State<ReturnLineForm> {
         ],
         const SizedBox(height: AppSpacing.md),
         AppTextField(
-          label: 'Quantity',
+          label: 'Wapsi ki tadaad',
           controller: _qty,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (v) {
@@ -131,7 +129,7 @@ class _ReturnLineFormState extends State<ReturnLineForm> {
         ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
-          label: 'Agreed refund (Rs.)',
+          label: 'Wapsi ki raqam (Rs.)',
           controller: _amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (v) {

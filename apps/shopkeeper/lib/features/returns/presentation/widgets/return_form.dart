@@ -4,10 +4,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/finance_metrics.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/app_amount_row.dart';
-import '../../../../core/widgets/app_financial_summary.dart';
 import '../../../billing/models/bill.dart';
 import '../../../billing/presentation/widgets/bill_status_chip.dart';
 import '../../models/return_record.dart';
@@ -118,32 +118,29 @@ class _ReturnFormState extends State<ReturnForm> {
                         : widget.bill!.customer,
                     style: theme.textTheme.bodyMedium,
                   ),
-                  AppAmountRow(
-                    label: 'Original bill total',
-                    amount: widget.bill!.total,
-                  ),
-                  AppAmountRow(
-                    label: 'Is sale ka baqi',
-                    amount: widget.bill!.due,
-                    color: widget.bill!.due > 0 ? colors.error : colors.primary,
-                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  ReportMetrics(items: [
+                    ReportMetric('Kul bill', widget.bill!.total),
+                    ReportMetric('Baqi udhaar', widget.bill!.due, color: colors.error),
+                  ]),
                 ],
               ),
             ),
           ),
         const SizedBox(height: AppSpacing.md),
         if (widget.bill != null) ...[
-          Text('Available maal', style: theme.textTheme.titleMedium),
+          Text('Wapsi ke liye maal', style: theme.textTheme.titleMedium),
           const SizedBox(height: AppSpacing.sm),
           for (final item in widget.items.where(
             (i) => !_lines.any((l) => l.itemId == i.id),
           ))
             Card(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: ListTile(
                 leading: Icon(LucideIcons.package, color: colors.primary),
                 title: Text(item.name),
                 subtitle: Text(
-                  'Available: ${formatReturnQuantity(item.quantity)} ${item.unit} · Rs. ${Money.format(item.rate)} / ${item.unit}',
+                  'Mojood: ${formatReturnQuantity(item.quantity)} ${item.unit} · Rs. ${Money.format(item.rate)} / ${item.unit}',
                 ),
                 trailing: Icon(LucideIcons.plus, color: colors.primary),
                 onTap: () => _add(item),
@@ -166,6 +163,7 @@ class _ReturnFormState extends State<ReturnForm> {
           const SizedBox(height: AppSpacing.sm),
           for (final line in _lines)
             Card(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: ListTile(
                 title: Text(line.name),
                 subtitle: Text(
@@ -228,7 +226,7 @@ class _ReturnFormState extends State<ReturnForm> {
           if (refund > 0) ...[
             const SizedBox(height: AppSpacing.md),
             AppSelectionField(
-              label: 'Refund account',
+              label: 'Refund kis account se dein?',
               value: _account,
               options: widget.accounts
                   .map((a) => AppSelectionOption(a.id, a.name))
@@ -237,16 +235,20 @@ class _ReturnFormState extends State<ReturnForm> {
             ),
           ],
           const SizedBox(height: AppSpacing.md),
-          AppFinancialSummary(
-            title: 'Settlement Summary',
-            balanceLabel: 'Pending refund',
-            balance: pending,
-            children: [
-              AppAmountRow(label: 'Kul wapsi', amount: _total, strong: true),
-              AppAmountRow(label: 'Udhaar adjust', amount: offset),
-              AppAmountRow(label: 'Refund', amount: refund),
-            ],
-          ),
+          Card(margin: EdgeInsets.zero, child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Wapsi ka hisaab', style: theme.textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.sm),
+              ReportMetrics(items: [
+                ReportMetric('Kul wapsi', _total),
+                ReportMetric('Udhaar adjust', offset),
+                ReportMetric('Refund diya', refund, color: colors.error),
+              ]),
+              const SizedBox(height: AppSpacing.sm),
+              ReportMetrics(items: [ReportMetric('Baqi refund', pending, color: colors.error)]),
+            ]),
+          )),
         ],
         if (_lines.isNotEmpty && widget.commissions.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
