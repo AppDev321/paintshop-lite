@@ -33,6 +33,7 @@ class SubscriptionAccessController {
   Future<LicenseVerification> blockFromServer({
     required String shopId,
     required String deviceId,
+    String reason = 'Admin ne access rok di hai. Admin se rabta karein.',
   }) => _serialize(() async {
     final stored = await _storage.read();
     if (stored == null) {
@@ -48,12 +49,13 @@ class SubscriptionAccessController {
         lastObservedAt: DateTime.now().toUtc().isAfter(stored.lastObservedAt)
           ? DateTime.now().toUtc() : stored.lastObservedAt,
         serverBlocked: true,
+        blockReason: reason,
       ),
     );
     return LicenseVerification(
       LicenseStatus.expired,
       license: result.license,
-      reason: 'Admin ne access rok di hai. Admin se rabta karein.',
+      reason: reason,
     );
   });
 
@@ -108,7 +110,7 @@ class SubscriptionAccessController {
         return LicenseVerification(
           LicenseStatus.expired,
           license: license,
-          reason: 'Admin ne access rok di hai. Naya license hasil karein.',
+          reason: stored!.blockReason ?? 'Admin ne access rok di hai. Naya license hasil karein.',
         );
       }
       // An expired renewal must not replace a usable license.

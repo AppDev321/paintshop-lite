@@ -47,6 +47,11 @@ Deno.serve(async (req: Request) => {
       return response(503, {error: 'RENEWAL_UNAVAILABLE'});
     }
     const result = await rpc.json();
+    // Explicit authenticated business denials must survive client transport
+    // error decoding. Authentication and infrastructure errors remain non-2xx.
+    if (['DEVICE_NOT_FOUND', 'SHOP_INACTIVE', 'SUBSCRIPTION_REQUIRED'].includes(result.error)) {
+      return response(200, {access_denied: true, error: result.error});
+    }
     if (result.error) return response(result.error === 'RATE_LIMITED' ? 429 : 403, {error: result.error});
     const signedLicense = await signLicense(result.grant as LicenseGrant, privateKey);
     return response(200, {signed_license: signedLicense});

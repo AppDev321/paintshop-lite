@@ -39,7 +39,7 @@ class OnlineRenewalService {
   final DeviceIdentity _identity;
   final ActivationStorage _storage;
   final SubscriptionAccessController _access;
-  bool _busy = false;
+  Future<bool>? _inFlight;
   final Stopwatch _cooldown = Stopwatch();
   Duration _interval = const Duration(minutes: 5);
 
@@ -52,14 +52,23 @@ class OnlineRenewalService {
   }
 
   Future<bool> refresh({bool automatic = false}) async {
-    if (_busy) {
-      if (automatic) return false;
-      throw const RenewalFailure('License check pehle se chal raha hai.');
-    }
+    final pending = _inFlight;
+    if (pending != null) return pending;
+    final task = _refresh(automatic: automatic);
+    _inFlight = task;
+    try { return await task; } finally { _inFlight = null; }
+  }
+
+  String _denialMessage(Object? code) => switch (code) {
+    'DEVICE_NOT_FOUND' => 'Yeh device admin ne revoke kar di hai. Nayi sale ya payment nahi kar sakte.',
+    'SHOP_INACTIVE' => 'Shop admin ne suspend kar di hai. Nayi sale ya payment nahi kar sakte.',
+    _ => 'Subscription active nahi hai. Admin se renewal karwayein.',
+  };
+
+  Future<bool> _refresh({required bool automatic}) async {
     if (automatic && _cooldown.isRunning && _cooldown.elapsed < _interval) {
       return false;
     }
-    _busy = true;
     try {
       final details = await _storage.read();
       if (details == null) return false;
@@ -104,6 +113,12 @@ class OnlineRenewalService {
       final data = result.data is String
           ? jsonDecode(result.data as String)
           : result.data;
+      if (result.status == 200 && data is Map && data['access_denied'] == true &&
+          const ['DEVICE_NOT_FOUND', 'SHOP_INACTIVE', 'SUBSCRIPTION_REQUIRED'].contains(data['error'])) {
+        final reason = _denialMessage(data['error']);
+        await _access.blockFromServer(shopId: details.shopId, deviceId: details.deviceId, reason: reason);
+        throw RenewalFailure(reason);
+      }
       if (data is! Map ||
           result.status != 200 ||
           data['signed_license'] is! String) {
@@ -138,6 +153,7 @@ class OnlineRenewalService {
           await _access.blockFromServer(
             shopId: details.shopId,
             deviceId: details.deviceId,
+            reason: _denialMessage(code),
           );
         }
       }
@@ -157,8 +173,6 @@ class OnlineRenewalService {
       throw const RenewalFailure(
         'Online renewal nahi ho saki. Internet check karein.',
       );
-    } finally {
-      _busy = false;
     }
   }
 }

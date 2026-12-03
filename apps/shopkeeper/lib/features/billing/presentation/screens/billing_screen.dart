@@ -17,6 +17,8 @@ import '../widgets/bill_product_picker.dart';
 import '../widgets/held_bills_list.dart';
 import '../widgets/sale_cart_widgets.dart';
 import '../../../../core/widgets/finance_metrics.dart';
+import '../../../subscription/data/license_lifecycle_state.dart';
+import '../../../subscription/data/license_write_guard.dart';
 
 class BillingScreen extends ConsumerStatefulWidget {
   const BillingScreen({super.key});
@@ -132,11 +134,15 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       }
     } catch (error) {
       if (mounted) {
-        showAppMessage(
-          context,
-          BillingController.errorMessage(error),
-          isError: true,
-        );
+        if (error is LicenseWriteDenied) {
+          await showDialog<void>(context: context, builder: (context) => AlertDialog(
+            title: const Text('Sale ki ijazat nahi hai'),
+            content: Text(error.message),
+            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Theek hai'))],
+          ));
+        } else {
+          showAppMessage(context, BillingController.errorMessage(error), isError: true);
+        }
       }
     } finally {
       if (mounted) {
@@ -227,18 +233,32 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
   Widget build(BuildContext context) {
     final lines = ref.watch(billingControllerProvider);
     final subtotal = ref.watch(billSubtotalProvider);
+    final access = ref.watch(licenseLifecycleProvider);
+    final blocked = access != null && !access.canWrite;
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (blocked) ...[
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                const Icon(Icons.lock_outline),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(access.reason ?? 'Nayi sale aur payment ki ijazat nahi hai. Admin se rabta karein.')),
+              ]),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           Row(
             children: [
               Expanded(
                 child: AppButton(
                   label: 'Maal Add',
                   icon: LucideIcons.plus,
-                  onPressed: _busy ? null : () => _add(),
+                  onPressed: _busy || blocked ? null : () => _add(),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -256,7 +276,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             children: [
               Expanded(
                 child: TextButton.icon(
-                  onPressed: _busy ? null : _held,
+                  onPressed: _busy || blocked ? null : _held,
                   icon: const Icon(LucideIcons.circlePause),
                   label: const Text('Ruki hui sales'),
                 ),
@@ -285,7 +305,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                       final line = lines[index];
                       return SaleLineCard(
                         line: line,
-                        onEdit: _busy ? null : () => _edit(index, line),
+                        onEdit: _busy || blocked ? null : () => _edit(index, line),
                         onRemove: _busy
                             ? null
                             : () {
@@ -300,8 +320,8 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           SaleCartFooter(
             count: lines.length,
             total: subtotal,
-            onHold: _busy ? null : _hold,
-            onPay: _busy || lines.isEmpty ? null : () => _pay(subtotal),
+            onHold: _busy || blocked ? null : _hold,
+            onPay: _busy || blocked || lines.isEmpty ? null : () => _pay(subtotal),
           ),
         ],
       ),
