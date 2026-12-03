@@ -1,7 +1,9 @@
 import 'dart:typed_data';
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+
 import '../../../core/utils/money.dart';
 import '../models/daily_report.dart';
 import '../data/reports_repository.dart';
@@ -23,7 +25,10 @@ class ReportPdf {
   );
 
   Future<Uint8List> _pdf(DailyReport report) async {
-    final expenses = await _repository.expenseDetails(report.startDate, report.endDate);
+    final expenses = await _repository.expenseDetails(
+      report.startDate,
+      report.endDate,
+    );
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
@@ -289,5 +294,4 @@ class ReportPdf {
       filename: 'paint-shop-report-${report.startDate}.pdf',
     );
   }
-
 }

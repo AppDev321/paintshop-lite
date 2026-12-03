@@ -175,8 +175,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       final input = await showAppBottomSheet<BillPaymentPart>(
         context,
         title: 'Pending Refund',
-        builder: (_) =>
-            RefundForm(accounts: accounts, maximum: record.pending),
+        builder: (_) => RefundForm(accounts: accounts, maximum: record.pending),
       );
       if (input == null || !mounted) {
         return;

@@ -699,11 +699,7 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
   final _reason = TextEditingController();
   late final _fields = {
     for (final a in widget.accounts)
-      a.id: TextEditingController(
-        text: Money.format(
-          a.savedOpening ?? 0,
-        ),
-      ),
+      a.id: TextEditingController(text: Money.format(a.savedOpening ?? 0)),
   };
   int? _parse(String value) {
     try {
@@ -844,7 +840,7 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
                     FinanceChip(
                       'Raqam ka farq',
                       amount:
-                      (_parse(_fields[a.id]!.text) ?? 0) -
+                          (_parse(_fields[a.id]!.text) ?? 0) -
                           (a.savedOpening ?? a.openingBalance),
                       color:
                           (_parse(_fields[a.id]!.text) ?? 0) <
@@ -858,7 +854,10 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
-          FinanceChip('Worker ki raqam (nahi badlegi)', amount: widget.workerBalance),
+          FinanceChip(
+            'Worker ki raqam (nahi badlegi)',
+            amount: widget.workerBalance,
+          ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
             label: 'Farq ki wajah (optional)',

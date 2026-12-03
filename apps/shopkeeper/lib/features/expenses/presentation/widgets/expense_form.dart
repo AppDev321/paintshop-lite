@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -10,7 +11,8 @@ import '../../../billing/models/bill.dart';
 import '../../models/expense.dart';
 
 class ExpenseForm extends StatefulWidget {
-  const ExpenseForm({super.key, 
+  const ExpenseForm({
+    super.key,
     required this.accounts,
     this.expense,
     this.editing = false,

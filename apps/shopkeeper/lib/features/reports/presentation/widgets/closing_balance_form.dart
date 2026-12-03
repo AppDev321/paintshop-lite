@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_amount_row.dart';
@@ -13,8 +14,11 @@ class DailyBalanceInput {
 }
 
 class ClosingBalanceForm extends StatefulWidget {
-  const ClosingBalanceForm({super.key, required this.accounts, required this.buttonLabel})
-    : opening = false;
+  const ClosingBalanceForm({
+    super.key,
+    required this.accounts,
+    required this.buttonLabel,
+  }) : opening = false;
   final List<Map<String, Object?>> accounts;
   final String buttonLabel;
   final bool opening;
@@ -73,7 +77,13 @@ class _BalanceFormState extends State<ClosingBalanceForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FinanceChip('Accounts ka hisaab (worker ke baghair)', amount: widget.accounts.fold<int>(0, (sum, a) => sum + (a['expected'] as int? ?? 0))),
+          FinanceChip(
+            'Accounts ka hisaab (worker ke baghair)',
+            amount: widget.accounts.fold<int>(
+              0,
+              (sum, a) => sum + (a['expected'] as int? ?? 0),
+            ),
+          ),
           const SizedBox(height: AppSpacing.md),
           if (cash != null) ...[
             Card(
@@ -150,29 +160,51 @@ class _BalanceFormState extends State<ClosingBalanceForm> {
               margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text(account['name']! as String, style: theme.textTheme.titleMedium),
-                  AppAmountRow(label: 'Hisaab ke mutabiq', amount: (account['expected'] as int? ?? 0) - (account == cash ? withdrawal : 0)),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppTextField(
-                    label: 'Asal raqam (Rs.)',
-                    controller: _fields[account['id']],
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setState(() {}),
-                    validator: (value) {
-                      final amount = _parse(value ?? '');
-                      return amount == null || amount < 0 ? 'Sahi balance likhein.' : null;
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (_parse(_fields[account['id']]!.text) != null)
-                    FinanceChip('Farq',
-                      amount: _parse(_fields[account['id']]!.text)! -
-                        ((account['expected'] as int? ?? 0) - (account == cash ? withdrawal : 0)),
-                      color: _parse(_fields[account['id']]!.text) ==
-                        ((account['expected'] as int? ?? 0) - (account == cash ? withdrawal : 0))
-                        ? colors.primary : colors.error),
-                ]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      account['name']! as String,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    AppAmountRow(
+                      label: 'Hisaab ke mutabiq',
+                      amount:
+                          (account['expected'] as int? ?? 0) -
+                          (account == cash ? withdrawal : 0),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppTextField(
+                      label: 'Asal raqam (Rs.)',
+                      controller: _fields[account['id']],
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      validator: (value) {
+                        final amount = _parse(value ?? '');
+                        return amount == null || amount < 0
+                            ? 'Sahi balance likhein.'
+                            : null;
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    if (_parse(_fields[account['id']]!.text) != null)
+                      FinanceChip(
+                        'Farq',
+                        amount:
+                            _parse(_fields[account['id']]!.text)! -
+                            ((account['expected'] as int? ?? 0) -
+                                (account == cash ? withdrawal : 0)),
+                        color:
+                            _parse(_fields[account['id']]!.text) ==
+                                ((account['expected'] as int? ?? 0) -
+                                    (account == cash ? withdrawal : 0))
+                            ? colors.primary
+                            : colors.error,
+                      ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.md),

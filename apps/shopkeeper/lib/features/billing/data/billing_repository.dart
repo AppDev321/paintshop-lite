@@ -77,9 +77,16 @@ class BillingRepository {
          ORDER BY a.name''',
       [d.shopId, date],
     );
-    final previousDate = DateTime.parse(date).subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
-    final balances = await AccountBalances(_db).period(d.shopId, previousDate, previousDate);
-    final previous = {for (final row in balances) row.read<String>('id'): row.read<int>('closing')};
+    final previousDate = DateTime.parse(date)
+        .subtract(const Duration(days: 1))
+        .toIso8601String()
+        .substring(0, 10);
+    final balances = await AccountBalances(_db)
+        .period(d.shopId, previousDate, previousDate);
+    final previous = {
+      for (final row in balances)
+        row.read<String>('id'): row.read<int>('closing'),
+    };
     return rows
         .map(
           (row) => BillAccount(
@@ -207,9 +214,16 @@ class BillingRepository {
          ORDER BY a.account_category='cash' DESC,a.name''',
       [date, d.shopId, date],
     );
-    final previousDate = DateTime.parse(date).subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
-    final balances = await AccountBalances(_db).period(d.shopId, previousDate, previousDate);
-    final previous = {for (final row in balances) row.read<String>('id'): row.read<int>('closing')};
+    final previousDate = DateTime.parse(date)
+        .subtract(const Duration(days: 1))
+        .toIso8601String()
+        .substring(0, 10);
+    final balances = await AccountBalances(_db)
+        .period(d.shopId, previousDate, previousDate);
+    final previous = {
+      for (final row in balances)
+        row.read<String>('id'): row.read<int>('closing'),
+    };
     return rows
         .map(
           (r) => BillAccount(

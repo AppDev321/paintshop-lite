@@ -237,9 +237,14 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   }
 
   Widget _actionCard(
-    IconData icon, String title, String subtitle, VoidCallback? onTap,
-    {String? status, Color? statusColor, int? amount}
-  ) {
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback? onTap, {
+    String? status,
+    Color? statusColor,
+    int? amount,
+  }) {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
@@ -253,22 +258,27 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: Icon(icon, color: theme.colorScheme.primary),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(subtitle, style: theme.textTheme.bodySmall),
-                  if (status != null) ...[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
                     const SizedBox(height: AppSpacing.xs),
-                    FinanceChip(status, amount: amount, color: statusColor),
+                    Text(subtitle, style: theme.textTheme.bodySmall),
+                    if (status != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      FinanceChip(status, amount: amount, color: statusColor),
+                    ],
                   ],
-                ],
-              )),
+                ),
+              ),
               const SizedBox(width: AppSpacing.sm),
               const Icon(LucideIcons.chevronRight, size: 18),
             ],
@@ -306,7 +316,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
   void _openDetails(DailyReport report) {
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(builder: (_) => ReportDetailsScreen(report: report)),
+      MaterialPageRoute<void>(
+        builder: (_) => ReportDetailsScreen(report: report),
+      ),
     );
   }
 
@@ -358,7 +370,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           'Worker Hisaab',
           'Worker se len den karein',
           _busy ? null : () => _openWorkers(report),
-          status: 'Worker balance', amount: workerCash,
+          status: 'Worker balance',
+          amount: workerCash,
           statusColor: workerCash < 0 ? colors.error : colors.primary,
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -367,7 +380,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           'Kharchay',
           'Naya kharcha aur payment',
           _busy ? null : _openExpenses,
-          status: 'Aaj ada kiya', amount: report.expensesPaid, statusColor: colors.error,
+          status: 'Aaj ada kiya',
+          amount: report.expensesPaid,
+          statusColor: colors.error,
         ),
         const SizedBox(height: AppSpacing.sm),
         _actionCard(
@@ -375,7 +390,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           'Doosri Payment',
           'Doosri raqam ada karein',
           _busy ? null : () => _otherPayment(report),
-          status: 'Aaj ada kiya', amount: report.otherPayments, statusColor: colors.error,
+          status: 'Aaj ada kiya',
+          amount: report.otherPayments,
+          statusColor: colors.error,
         ),
       ],
     );

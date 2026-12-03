@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -14,7 +15,11 @@ import 'widgets/khata_movement_form.dart';
 import 'widgets/khata_non_cash_form.dart';
 
 class KhataDetailsScreen extends ConsumerStatefulWidget {
-  const KhataDetailsScreen({super.key, required this.painter, required this.person});
+  const KhataDetailsScreen({
+    super.key,
+    required this.painter,
+    required this.person,
+  });
   final bool painter;
   final KhataPerson person;
   @override
@@ -126,8 +131,13 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
       if (result == null || !mounted) {
         return;
       }
-      await _repo.nonCash(widget.painter, _person.id, result.amount,
-        opening: opening, advance: result.advance);
+      await _repo.nonCash(
+        widget.painter,
+        _person.id,
+        result.amount,
+        opening: opening,
+        advance: result.advance,
+      );
       await _refresh();
     } catch (error) {
       if (mounted) {

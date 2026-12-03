@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -13,7 +14,8 @@ class WorkerSettlementInput {
 }
 
 class WorkerSettlementForm extends StatefulWidget {
-  const WorkerSettlementForm({super.key, 
+  const WorkerSettlementForm({
+    super.key,
     required this.accounts,
     required this.worker,
     required this.payWorker,
@@ -97,8 +99,10 @@ class _WorkerSettlementFormState extends State<WorkerSettlementForm> {
             for (final amount in [50000, 100000, 150000, 200000])
               ActionChip(
                 label: Text('Rs. ${Money.format(amount)}'),
-                onPressed: () =>
-                    setState(() { _amount.text = Money.format(amount); _advance = false; }),
+                onPressed: () => setState(() {
+                  _amount.text = Money.format(amount);
+                  _advance = false;
+                }),
               ),
             if (widget.worker.balance > 0 && !widget.payWorker)
               ActionChip(

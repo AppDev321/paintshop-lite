@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../theme/app_spacing.dart';
 import '../utils/money.dart';
 
@@ -13,7 +14,10 @@ class FinanceChip extends StatelessWidget {
     final theme = Theme.of(context);
     final tint = color ?? theme.colorScheme.onSurfaceVariant;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
         color: tint.withValues(alpha: .09),
         borderRadius: BorderRadius.circular(10),
@@ -24,8 +28,13 @@ class FinanceChip extends StatelessWidget {
         children: [
           Text(label, style: theme.textTheme.bodySmall?.copyWith(color: tint)),
           if (amount != null)
-            Text('Rs. ${Money.format(amount!)}',
-              style: theme.textTheme.titleSmall?.copyWith(color: tint, fontWeight: FontWeight.w700)),
+            Text(
+              'Rs. ${Money.format(amount!)}',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: tint,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
         ],
       ),
     );

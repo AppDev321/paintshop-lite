@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/finance_chip.dart';
@@ -114,19 +115,31 @@ class _WorkerHistoryState extends ConsumerState<WorkerHistory> {
                       const SizedBox(height: AppSpacing.sm),
                       Text(entry.date, style: theme.textTheme.bodySmall),
                       const SizedBox(height: AppSpacing.sm),
-                      Align(alignment: Alignment.centerLeft, child: FinanceChip(
-                        entry.incoming > 0 ? '↓ Raqam aayi' : '↑ Raqam gayi',
-                        amount: entry.incoming > 0 ? entry.incoming : entry.outgoing,
-                        color: entry.incoming > 0 ? theme.colorScheme.primary : theme.colorScheme.error,
-                      )),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FinanceChip(
+                          entry.incoming > 0 ? '↓ Raqam aayi' : '↑ Raqam gayi',
+                          amount: entry.incoming > 0
+                              ? entry.incoming
+                              : entry.outgoing,
+                          color: entry.incoming > 0
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.error,
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.sm),
                       if (entry.counterpart.isNotEmpty)
                         Text('Doosra account: ${entry.counterpart}'),
                       if (entry.worker.isNotEmpty)
                         Text('Darj kiya: ${entry.worker}'),
                       const SizedBox(height: AppSpacing.sm),
-                      FinanceChip('Entry ke baad balance', amount: entry.runningBalance,
-                        color: entry.runningBalance < 0 ? theme.colorScheme.error : null),
+                      FinanceChip(
+                        'Entry ke baad balance',
+                        amount: entry.runningBalance,
+                        color: entry.runningBalance < 0
+                            ? theme.colorScheme.error
+                            : null,
+                      ),
                       if (entry.canCorrect && entry.sourceId != null)
                         TextButton.icon(
                           onPressed: () => _cancel(entry),
