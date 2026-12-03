@@ -281,13 +281,15 @@ class _TransactionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(t.typeLabel, style: theme.textTheme.labelLarge),
-            const SizedBox(height: AppSpacing.sm),
-            Text(t.title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
-              style: theme.textTheme.headlineSmall?.copyWith(color: color),
-            ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(t.title, style: theme.textTheme.titleLarge),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      '${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: color,
+                      ),
+                    ),
                   ],
                 ),
               ),

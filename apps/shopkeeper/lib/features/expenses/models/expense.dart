@@ -31,13 +31,26 @@ class ExpenseInput {
 }
 
 class ExpensePayment {
-  const ExpensePayment(this.amount, this.date, this.createdAt, this.account, this.worker);
+  const ExpensePayment(
+    this.amount,
+    this.date,
+    this.createdAt,
+    this.account,
+    this.worker,
+  );
   final int amount;
   final String date, createdAt, account, worker;
 }
 
 class ExpenseEdit {
-  const ExpenseEdit(this.before, this.after, this.oldName, this.newName, this.createdAt, this.worker);
+  const ExpenseEdit(
+    this.before,
+    this.after,
+    this.oldName,
+    this.newName,
+    this.createdAt,
+    this.worker,
+  );
   final int? before, after;
   final String oldName, newName, createdAt, worker;
 }

@@ -80,7 +80,12 @@ class AccountActions extends StatelessWidget {
       const SizedBox(height: AppSpacing.sm),
       Row(
         children: [
-          Expanded(child: Text('Mere Accounts', style: Theme.of(context).textTheme.titleMedium)),
+          Expanded(
+            child: Text(
+              'Mere Accounts',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
           AppButton(
             label: 'Naya Account',
             icon: Icons.add,

@@ -232,7 +232,7 @@ class ReportsRepository {
       AND NOT EXISTS (SELECT 1 FROM daily_openings o WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id AND o.business_date=? AND t.business_date=o.business_date AND t.created_at<=o.created_at)
       GROUP BY t.id,t.transaction_type HAVING sum(l.debit_amount-l.credit_amount)<>0
       ) GROUP BY kind, person, CASE WHEN amount>0 THEN 1 ELSE 0 END ORDER BY kind,person''',
-      [startDate,endDate,...dates, startDate],
+      [startDate, endDate, ...dates, startDate],
     );
     final cashMovements = cashRows
         .map(

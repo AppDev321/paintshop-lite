@@ -143,26 +143,44 @@ class ExpensesRepository {
       JOIN accounts a ON a.shop_id=p.shop_id AND a.id=p.account_id
       LEFT JOIN workers w ON w.shop_id=p.shop_id AND w.id=p.worker_id
       WHERE p.shop_id=? AND p.expense_id=? AND p.status='confirmed'
-      ORDER BY p.business_date,p.created_at,p.id''', [d.shopId,id],
+      ORDER BY p.business_date,p.created_at,p.id''',
+      [d.shopId, id],
     );
     final edits = await _query(
       '''SELECT h.before_data,h.after_data,h.created_at,coalesce(w.name,'') AS worker
       FROM audit_history h LEFT JOIN workers w ON w.shop_id=h.shop_id AND w.id=h.worker_id
       WHERE h.shop_id=? AND h.entity_id=? AND h.action='edit_expense'
-      ORDER BY h.created_at,h.id''', [d.shopId,id],
+      ORDER BY h.created_at,h.id''',
+      [d.shopId, id],
     );
     return ExpenseHistory(
       expense,
-      payments.map((r) => ExpensePayment(
-        r.read<int>('amount'),r.read<String>('business_date'),
-        r.read<String>('created_at'),r.read<String>('account'),r.read<String>('worker'),
-      )).toList(),
+      payments
+          .map(
+            (r) => ExpensePayment(
+              r.read<int>('amount'),
+              r.read<String>('business_date'),
+              r.read<String>('created_at'),
+              r.read<String>('account'),
+              r.read<String>('worker'),
+            ),
+          )
+          .toList(),
       edits.map((r) {
-        final before = jsonDecode(r.readNullable<String>('before_data') ?? '{}') as Map<String,dynamic>;
-        final after = jsonDecode(r.readNullable<String>('after_data') ?? '{}') as Map<String,dynamic>;
-        return ExpenseEdit(before['amount'] as int?,after['amount'] as int?,
-          before['name'] as String? ?? '',after['name'] as String? ?? '',
-          r.read<String>('created_at'),r.read<String>('worker'));
+        final before = jsonDecode(
+          r.readNullable<String>('before_data') ?? '{}',
+        ) as Map<String, dynamic>;
+        final after = jsonDecode(
+          r.readNullable<String>('after_data') ?? '{}',
+        ) as Map<String, dynamic>;
+        return ExpenseEdit(
+          before['amount'] as int?,
+          after['amount'] as int?,
+          before['name'] as String? ?? '',
+          after['name'] as String? ?? '',
+          r.read<String>('created_at'),
+          r.read<String>('worker'),
+        );
       }).toList(),
     );
   }
@@ -177,9 +195,29 @@ class ExpensesRepository {
       (SELECT coalesce(sum(p.amount),0) FROM expense_payments p JOIN expenses e ON e.shop_id=p.shop_id AND e.id=p.expense_id WHERE p.shop_id=? AND p.status='confirmed' AND p.business_date BETWEEN ? AND ? AND e.business_date<?) AS old_paid,
       (SELECT coalesce(sum(e.amount),0) FROM expenses e WHERE e.shop_id=? AND e.status='confirmed' AND e.business_date<=?) -
       (SELECT coalesce(sum(p.amount),0) FROM expense_payments p WHERE p.shop_id=? AND p.status='confirmed' AND p.business_date<=?) AS due''',
-      [d.shopId,start,end,d.shopId,start,end,d.shopId,start,end,start,d.shopId,end,d.shopId,end],
+      [
+        d.shopId,
+        start,
+        end,
+        d.shopId,
+        start,
+        end,
+        d.shopId,
+        start,
+        end,
+        start,
+        d.shopId,
+        end,
+        d.shopId,
+        end,
+      ],
     )).single;
-    return ExpensePeriod(row.read<int>('total'),row.read<int>('paid'),row.read<int>('old_paid'),row.read<int>('due'));
+    return ExpensePeriod(
+      row.read<int>('total'),
+      row.read<int>('paid'),
+      row.read<int>('old_paid'),
+      row.read<int>('due'),
+    );
   }
 
   Future<List<Expense>> recentNames() async {

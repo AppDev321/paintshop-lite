@@ -34,7 +34,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   late Future<List<Expense>> _future = ref
       .read(expensesRepositoryProvider)
       .list('', startDate: _dates.start, endDate: _dates.end);
-  late Future<ExpensePeriod> _period = ref.read(expensesRepositoryProvider).period(_dates.start, _dates.end);
+  late Future<ExpensePeriod> _period = ref
+      .read(expensesRepositoryProvider)
+      .period(_dates.start, _dates.end);
   bool _busy = false;
   int _limit = 40;
   @override
@@ -56,7 +58,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         );
     setState(() {
       _future = future;
-      _period = ref.read(expensesRepositoryProvider).period(_dates.start, _dates.end);
+      _period = ref
+          .read(expensesRepositoryProvider)
+          .period(_dates.start, _dates.end);
     });
   }
 
@@ -239,7 +243,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 }
                 final rows = snapshot.data ?? [];
                 return ListView.separated(
-                  itemCount: 1 + (rows.isEmpty ? 1 : rows.length + (rows.length == _limit ? 1 : 0)),
+                  itemCount:
+                      1 +
+                      (rows.isEmpty
+                          ? 1
+                          : rows.length + (rows.length == _limit ? 1 : 0)),
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
@@ -247,7 +255,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       return FutureBuilder<ExpensePeriod>(
                         future: _period,
                         builder: (context, snapshot) {
-                          if (snapshot.hasError) return AppErrorState(message: 'Hisaab load nahi hua.', onRetry: _reload);
+                          if (snapshot.hasError) {
+                            return AppErrorState(
+                              message: 'Hisaab load nahi hua.',
+                              onRetry: _reload,
+                            );
+                          }
                           if (!snapshot.hasData) return const AppLoading();
                           final p = snapshot.data!;
                           return AppFinancialSummary(
@@ -255,15 +268,30 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                             balanceLabel: 'Akhir tak kul baqi (tamam kharchay)',
                             balance: p.due,
                             children: [
-                              AppAmountRow(label: 'Naye kharchay', amount: p.total, strong: true),
-                              AppAmountRow(label: 'Kul ada kiya', amount: p.paid, color: colors.error),
-                              AppAmountRow(label: 'Purana kharcha ada kiya (shamil)', amount: p.oldPaid),
+                              AppAmountRow(
+                                label: 'Naye kharchay',
+                                amount: p.total,
+                                strong: true,
+                              ),
+                              AppAmountRow(
+                                label: 'Kul ada kiya',
+                                amount: p.paid,
+                                color: colors.error,
+                              ),
+                              AppAmountRow(
+                                label: 'Purana kharcha ada kiya (shamil)',
+                                amount: p.oldPaid,
+                              ),
                             ],
                           );
                         },
                       );
                     }
-                    if (rows.isEmpty) return const AppEmptyState(message: 'Is tareekh ko koi naya kharcha nahi.');
+                    if (rows.isEmpty) {
+                      return const AppEmptyState(
+                        message: 'Is tareekh ko koi naya kharcha nahi.',
+                      );
+                    }
                     final i = index - 1;
                     if (i == rows.length) {
                       return TextButton(
@@ -368,8 +396,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: TextButton.icon(
-                                  onPressed: () => openExpenseDetails(context, e.id),
-                                  icon: const Icon(LucideIcons.receiptText, size: 18),
+                                  onPressed: () =>
+                                      openExpenseDetails(context, e.id),
+                                  icon: const Icon(
+                                    LucideIcons.receiptText,
+                                    size: 18,
+                                  ),
                                   label: const Text('Details dekhein'),
                                 ),
                               ),
@@ -384,7 +416,16 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                       LucideIcons.pencil,
                                       size: 18,
                                     ),
-                                    label: Text(e.date == businessDate(DateTime.now().toUtc().toIso8601String()) ? 'Edit' : 'Correction'),
+                                    label: Text(
+                                      e.date ==
+                                              businessDate(
+                                                DateTime.now()
+                                                    .toUtc()
+                                                    .toIso8601String(),
+                                              )
+                                          ? 'Edit'
+                                          : 'Correction',
+                                    ),
                                   ),
                                 ),
                               if (!e.cancelled && e.due > 0) ...[
@@ -554,22 +595,24 @@ class _ExpenseFormState extends State<_ExpenseForm> {
             ),
             const SizedBox(height: AppSpacing.md),
             OutlinedButton.icon(
-              onPressed: widget.editing ? null : () async {
-                final today = DateTime.parse(
-                  businessDate(DateTime.now().toUtc().toIso8601String()),
-                );
-                final date = await showDatePicker(
-                  context: context,
-                  initialDate: DateTime.parse(_date),
-                  firstDate: DateTime(2000),
-                  lastDate: today,
-                );
-                if (date != null && mounted) {
-                  setState(
-                    () => _date = date.toIso8601String().substring(0, 10),
-                  );
-                }
-              },
+              onPressed: widget.editing
+                  ? null
+                  : () async {
+                      final today = DateTime.parse(
+                        businessDate(DateTime.now().toUtc().toIso8601String()),
+                      );
+                      final date = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.parse(_date),
+                        firstDate: DateTime(2000),
+                        lastDate: today,
+                      );
+                      if (date != null && mounted) {
+                        setState(
+                          () => _date = date.toIso8601String().substring(0, 10),
+                        );
+                      }
+                    },
               icon: const Icon(LucideIcons.calendarDays),
               label: Text(
                 'Tareekh: ${MaterialLocalizations.of(context).formatMediumDate(DateTime.parse(_date))}',

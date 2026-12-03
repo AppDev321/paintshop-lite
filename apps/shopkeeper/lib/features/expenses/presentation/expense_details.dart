@@ -9,12 +9,14 @@ import '../data/expenses_repository.dart';
 import '../models/expense.dart';
 
 void openExpenseDetails(BuildContext context, String id) {
-  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-    builder: (_) => Scaffold(
-      appBar: AppBar(title: const Text('Kharcha Details')),
-      body: SafeArea(child: _ExpenseDetails(id: id)),
+  Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Kharcha Details')),
+        body: SafeArea(child: _ExpenseDetails(id: id)),
+      ),
     ),
-  ));
+  );
 }
 
 class _ExpenseDetails extends ConsumerStatefulWidget {
@@ -41,7 +43,9 @@ class _ExpenseDetailsState extends ConsumerState<_ExpenseDetails> {
     return FutureBuilder<ExpenseHistory>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.hasError) return const AppErrorState(message: 'Kharcha load nahi hua.');
+        if (snapshot.hasError) {
+          return const AppErrorState(message: 'Kharcha load nahi hua.');
+        }
         if (!snapshot.hasData) return const AppLoading();
         final h = snapshot.data!;
         final e = h.expense;
@@ -53,32 +57,67 @@ class _ExpenseDetailsState extends ConsumerState<_ExpenseDetails> {
               Text(e.date, style: theme.textTheme.bodySmall),
               if (e.cancelled) const Text('Cancelled'),
               const Divider(),
-              AppAmountRow(label: 'Asal kharcha', amount: h.edits.firstOrNull?.before ?? e.amount),
-              AppAmountRow(label: 'Kul kharcha (ab)', amount: e.amount, strong: true),
-              AppAmountRow(label: 'Ada kiya', amount: e.paid, color: theme.colorScheme.primary),
-              AppAmountRow(label: 'Baqi', amount: e.due, strong: true, color: e.due > 0 ? theme.colorScheme.error : theme.colorScheme.primary),
+              AppAmountRow(
+                label: 'Asal kharcha',
+                amount: h.edits.firstOrNull?.before ?? e.amount,
+              ),
+              AppAmountRow(
+                label: 'Kul kharcha (ab)',
+                amount: e.amount,
+                strong: true,
+              ),
+              AppAmountRow(
+                label: 'Ada kiya',
+                amount: e.paid,
+                color: theme.colorScheme.primary,
+              ),
+              AppAmountRow(
+                label: 'Baqi',
+                amount: e.due,
+                strong: true,
+                color: e.due > 0
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.primary,
+              ),
               if (e.notes.isNotEmpty) Text(e.notes),
             ]),
             const SizedBox(height: AppSpacing.lg),
             Text('Payment history', style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
             if (h.payments.isEmpty) const Text('Abhi koi payment nahi.'),
-            for (final p in h.payments) _card([
-              AppAmountRow(label: 'Ada kiya', amount: p.amount, strong: true, color: theme.colorScheme.primary),
-              Text(p.account),
-              Text('Payment: ${p.date}'),
-              Text('Darj: ${_time(context,p.createdAt)} · ${p.worker}', style: theme.textTheme.bodySmall),
-            ]),
+            for (final p in h.payments)
+              _card([
+                AppAmountRow(
+                  label: 'Ada kiya',
+                  amount: p.amount,
+                  strong: true,
+                  color: theme.colorScheme.primary,
+                ),
+                Text(p.account),
+                Text('Payment: ${p.date}'),
+                Text(
+                  'Darj: ${_time(context, p.createdAt)} · ${p.worker}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ]),
             const SizedBox(height: AppSpacing.lg),
             Text('Update history', style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
             if (h.edits.isEmpty) const Text('Koi correction nahi hui.'),
-            for (final edit in h.edits) _card([
-              if (edit.before != null && edit.after != null)
-                Text('Rs. ${Money.format(edit.before!)} → Rs. ${Money.format(edit.after!)}', style: theme.textTheme.titleMedium),
-              if (edit.oldName != edit.newName) Text('${edit.oldName} → ${edit.newName}'),
-              Text('${_time(context,edit.createdAt)} · ${edit.worker}', style: theme.textTheme.bodySmall),
-            ]),
+            for (final edit in h.edits)
+              _card([
+                if (edit.before != null && edit.after != null)
+                  Text(
+                    'Rs. ${Money.format(edit.before!)} → Rs. ${Money.format(edit.after!)}',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                if (edit.oldName != edit.newName)
+                  Text('${edit.oldName} → ${edit.newName}'),
+                Text(
+                  '${_time(context, edit.createdAt)} · ${edit.worker}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ]),
           ],
         );
       },
