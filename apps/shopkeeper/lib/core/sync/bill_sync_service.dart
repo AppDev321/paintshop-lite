@@ -31,6 +31,9 @@ class BillSyncService {
   /// Sends queued, fully-paid bills only. Unsupported bill features remain queued
   /// for a later handler; this method never deletes or silently skips an operation.
   Future<int> syncPendingBills({int limit = 10}) async {
+    if (!const bool.fromEnvironment('ENABLE_CLOUD_BILL_SYNC', defaultValue: false)) {
+      throw StateError('Cloud bill sync is disabled until validation is complete.');
+    }
     if (limit < 1 || limit > 50) {
       throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 50');
     }
