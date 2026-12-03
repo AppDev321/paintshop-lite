@@ -9,7 +9,7 @@ DECLARE
  billrow public.bills%ROWTYPE; purrow public.bill_purchases%ROWTYPE; tx public.financial_transactions%ROWTYPE;
  li public.bill_items%ROWTYPE; bp public.bill_payments%ROWTYPE; le public.ledger_entries%ROWTYPE;
  actor public.workers%ROWTYPE; customer uuid; total bigint; subtotal bigint; discount bigint; sum_pay bigint:=0;
- sum_items bigint:=0; sum_dr numeric; sum_cr numeric; sales_account uuid; receivable_account uuid; posting_type text; dr_account uuid; cr_account uuid; dr_amount bigint; cr_amount bigint; dr_customer uuid; cr_customer uuid; dr_painter uuid; cr_painter uuid; result jsonb; now_at timestamptz:=clock_timestamp();
+ sum_items bigint:=0; sum_dr numeric; sum_cr numeric; sales_account uuid; receivable_account uuid; posting_type text; dr_account uuid; cr_account uuid; dr_amount bigint; cr_amount bigint; dr_customer uuid; cr_customer uuid; dr_painter uuid; cr_painter uuid; ledger_count integer; result jsonb; now_at timestamptz:=clock_timestamp();
 BEGIN
  c:=private.sync_begin_operation(p_installation_id,p_operation_id,'confirm_bill',p_entity_id,p_payload);
  IF (c->>'replayed')::boolean THEN RETURN c->'response'; END IF;
@@ -72,9 +72,18 @@ BEGIN
    SELECT id INTO receivable_account FROM public.accounts WHERE shop_id=s AND system_code='customer_receivable' AND account_type='asset';
    IF receivable_account IS NULL THEN RAISE EXCEPTION 'SYNC_RECEIVABLE_ACCOUNT_NOT_FOUND'; END IF;
  END IF;
+ SELECT count(*) INTO ledger_count FROM jsonb_array_elements(p_payload->'ledger') x;
+ IF customer IS NULL THEN
+   IF ledger_count<>(SELECT count(*) FROM public.bill_payments WHERE shop_id=s AND bill_id=p_entity_id)
+   THEN RAISE EXCEPTION 'SYNC_LEDGER_PAYMENT_COUNT_MISMATCH'; END IF;
+ ELSE
+   IF (SELECT count(*) FROM jsonb_array_elements(p_payload->'ledger') x WHERE x.value->>'transaction_type'='bill_sale')<>1
+   OR (SELECT count(*) FROM jsonb_array_elements(p_payload->'ledger') x WHERE x.value->>'transaction_type'='bill_payment')<>(SELECT count(*) FROM public.bill_payments WHERE shop_id=s AND bill_id=p_entity_id)
+   THEN RAISE EXCEPTION 'SYNC_LEDGER_PAYMENT_COUNT_MISMATCH'; END IF;
+ END IF;
  FOR posting IN SELECT value FROM jsonb_array_elements(p_payload->'ledger') LOOP
  IF jsonb_typeof(posting->'entries') IS DISTINCT FROM 'array' OR jsonb_array_length(posting->'entries')<>2 OR posting->>'reversal_of_id' IS NOT NULL
- OR (posting->>'business_date')::date<>billrow.business_date THEN RAISE EXCEPTION 'SYNC_INVALID_LEDGER'; END IF;
+ OR (posting->>'business_date')::date IS DISTINCT FROM billrow.business_date THEN RAISE EXCEPTION 'SYNC_INVALID_LEDGER'; END IF;
  SELECT coalesce(sum((value->>'debit_amount')::numeric),0),coalesce(sum((value->>'credit_amount')::numeric),0) INTO sum_dr,sum_cr FROM jsonb_array_elements(posting->'entries');
  IF sum_dr<=0 OR sum_dr<>sum_cr OR sum_dr>99999999999 THEN RAISE EXCEPTION 'SYNC_UNBALANCED_LEDGER'; END IF;
  SELECT (value->>'account_id')::uuid,(value->>'debit_amount')::bigint,nullif(value->>'customer_id','')::uuid,nullif(value->>'painter_id','')::uuid
