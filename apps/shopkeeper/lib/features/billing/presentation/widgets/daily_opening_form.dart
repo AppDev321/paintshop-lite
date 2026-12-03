@@ -34,7 +34,7 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
   String? _error;
 
   Future<void> _submit() async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving || !_form.currentState!.validate()) {\n      return;\n    }
     final input = DailyOpeningInput(
       {for (final e in _fields.entries) e.key: _parse(e.value.text)!},
       _reason.text.trim(),
@@ -43,12 +43,12 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
     setState(() { _saving = true; _error = null; });
     try {
       await widget.onSave?.call(input);
-      if (mounted) Navigator.pop(context, input);
+      if (mounted) {\n        Navigator.pop(context, input);\n      }
     } catch (error) {
       if (mounted) setState(() => _error = error is StateError
           ? error.message.toString() : 'Opening save nahi hui. Dobara koshish karein.');
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {\n        setState(() => _saving = false);\n      }
     }
   }
   late final _fields = {

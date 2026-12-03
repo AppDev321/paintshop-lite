@@ -188,7 +188,7 @@ class ActivationService {
       'auth_user_id': existing.authUserId,
       'welcome_confirmed': existing.welcomeConfirmed,
     });
-    if (!updated.hasProfile) throw const ActivationFailure('Admin se shop ki maloomat mukammal karwayein.');
+    if (!updated.hasProfile) {\n      throw const ActivationFailure('Admin se shop ki maloomat mukammal karwayein.');\n    }
     await _storage.save(updated);
     return updated;
   }

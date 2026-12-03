@@ -26,15 +26,15 @@ class _InitialShopSetupScreenState extends ConsumerState<InitialShopSetupScreen>
   }
 
   Future<void> _continue() async {
-    if (_saving) return;
+    if (_saving) {\n      return;\n    }
     setState(() { _saving = true; _error = null; });
     try {
       await ref.read(activationControllerProvider).confirmWelcome();
-      if (mounted) widget.onCompleted();
+      if (mounted) {\n        widget.onCompleted();\n      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Shop setup nahi ho saka. Admin se maloomat check karwayein aur dobara koshish karein.');
+      if (mounted) {\n        setState(() => _error = 'Shop setup nahi ho saka. Admin se maloomat check karwayein aur dobara koshish karein.');\n      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {\n        setState(() => _saving = false);\n      }
     }
   }
 

@@ -12,7 +12,7 @@ class LicenseNotice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final result = ref.watch(licenseLifecycleProvider);
     final license = result?.license;
-    if (result == null || license == null || GoRouterState.of(context).uri.path == '/settings') return const SizedBox.shrink();
+    if (result == null || license == null || GoRouterState.of(context).uri.path == '/settings') {\n      return const SizedBox.shrink();\n    }
     final now = DateTime.now().toUtc();
     final String message;
     if (result.status == LicenseStatus.expired) {

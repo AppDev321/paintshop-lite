@@ -18,12 +18,12 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
   bool _syncing = false;
 
   Future<void> _syncNow() async {
-    if (_syncing) return;
+    if (_syncing) {\n      return;\n    }
     setState(() => _syncing = true);
     try {
       await ref.read(billSyncServiceProvider).syncPendingBills();
       ref.invalidate(syncStatusProvider);
-      if (mounted) showAppMessage(context, 'Sync check complete.');
+      if (mounted) {\n        showAppMessage(context, 'Sync check complete.');\n      }
     } catch (error) {
       if (mounted) showAppMessage(
         context,
@@ -31,7 +31,7 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
         isError: true,
       );
     } finally {
-      if (mounted) setState(() => _syncing = false);
+      if (mounted) {\n        setState(() => _syncing = false);\n      }
     }
   }
 
