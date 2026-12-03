@@ -213,60 +213,84 @@ class _AccountsContentState extends State<_AccountsContent> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView.builder(
+  Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(AppSpacing.lg),
-    itemCount: state.activeAccounts.length + 1,
-    itemBuilder: (context, index) {
-      if (index == 0) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-          child: Column(
+    children: [
+      AccountActions(
+        state: state,
+        onAdd: () => _add(context),
+        onTransfer: () => _transfer(context),
+        onTransferHistory: () => _transferHistory(context),
+        onAdjust: () => _action(context, AccountAction.adjust),
+        onOwnerFunds: () => _action(context, AccountAction.ownerFunds),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      AppHistoryDates(
+        value: _dates,
+        onChanged: (value) => setState(() => _dates = value),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      FutureBuilder<Map<String, AccountPeriod>>(
+        future: controller.periods(_dates.start, _dates.end),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const AppLoading();
+          }
+          if (snapshot.hasError || !snapshot.hasData) {
+            return const AppErrorState(message: 'Accounts ka hisaab load nahi hua.');
+          }
+          final periods = snapshot.data!;
+          final total = state.businessAccounts.fold<int>(
+            0, (sum, account) => sum + (periods[account.id]?.closing ?? 0),
+          );
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AccountActions(
-                state: state,
-                onAdd: () => _add(context),
-                onTransfer: () => _transfer(context),
-                onTransferHistory: () => _transferHistory(context),
-                onAdjust: () => _action(context, AccountAction.adjust),
-                onOwnerFunds: () => _action(context, AccountAction.ownerFunds),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Shop ki kul mojood raqam'),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text('Rs. ${Money.format(total)}',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: total < 0 ? Theme.of(context).colorScheme.error
+                              : Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
-              AppHistoryDates(
-                value: _dates,
-                onChanged: (value) => setState(() => _dates = value),
-              ),
-              const SizedBox(height: AppSpacing.md),
+              for (final account in state.businessAccounts)
+                AccountCard(
+                  account: Account(
+                    id: account.id, name: account.name, category: account.category,
+                    active: account.active, balance: periods[account.id]?.closing ?? 0,
+                  ),
+                  onTap: state.busy ? null : () => _history(context, account),
+                ),
+              if (state.activeAccounts.any((account) => account.isPersonal)) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text('Malik ki personal raqam',
+                  style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: AppSpacing.sm),
+                for (final account in state.activeAccounts.where((account) => account.isPersonal))
+                  AccountCard(
+                    account: Account(
+                      id: account.id, name: account.name, category: account.category,
+                      active: account.active, balance: periods[account.id]?.closing ?? 0,
+                    ),
+                    onTap: state.busy ? null : () => _history(context, account),
+                  ),
+              ],
             ],
-          ),
-        );
-      }
-      final account = state.activeAccounts[index - 1];
-      return FutureBuilder<AccountPeriod>(
-        key: ValueKey(
-          '${account.id}:${_dates.start}:${_dates.end}:${account.balance}',
-        ),
-        future: controller.period(account.id, _dates.start, _dates.end),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const AppErrorState(
-              message: 'Account ka hisaab load nahi hua.',
-            );
-          }
-          if (!snapshot.hasData) return const AppLoading();
-          final p = snapshot.data!;
-          return AccountCard(
-            account: Account(
-              id: account.id,
-              name: account.name,
-              category: account.category,
-              active: account.active,
-              balance: p.closing,
-            ),
-            onTap: state.busy ? null : () => _history(context, account),
           );
         },
-      );
-    },
+      ),
+    ],
   );
 }

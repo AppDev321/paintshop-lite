@@ -287,6 +287,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           _pdfRow('Business opening balance', report.businessOpening),
           _pdfRow('Total money in', report.cashIn),
           _pdfRow('Total money out', report.cashOut),
+          if (report.openingChange != 0)
+            _pdfRow('Opening balance difference', report.openingChange),
           _pdfRow('Business balance at period end', report.businessBalance),
           for (final movement in report.cashMovements)
             _pdfRow(
@@ -402,7 +404,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     (e) => [
                       e.date,
                       e.name,
-                      Money.format(e.amount),
+                      Money.format(e.accrued),
                       Money.format(e.paid),
                       Money.format(e.pending),
                       e.cancelled
@@ -600,6 +602,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               color: colors.error,
               strong: true,
             ),
+            if (report.openingChange != 0)
+              _row('Opening ka farq', report.openingChange),
           ],
         ),
       ),
@@ -958,9 +962,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                                 report.expenses,
                                 strong: true,
                               ),
-                              _row('Paid', report.expensesPaid),
+                              _row('Is period mein ada kiya', report.expensesPaid),
                               _row(
-                                'Baqi kharcha',
+                                'Kul baqi kharcha',
                                 report.expensesPending,
                                 color: report.expensesPending > 0
                                     ? colors.error
@@ -975,7 +979,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                                   style: theme.textTheme.titleSmall,
                                 ),
                                 _row('Total', category.amount),
-                                _row('Paid', category.paid),
+                                _row('Ada kiya', category.paid),
                                 _row(
                                   'Pending',
                                   category.pending,

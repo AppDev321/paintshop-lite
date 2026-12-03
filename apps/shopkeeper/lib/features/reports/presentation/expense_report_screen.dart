@@ -146,9 +146,9 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                   }
                   final rows = snapshot.data ?? [];
                   final active = rows.where((e) => !e.cancelled).toList();
-                  final total = active.fold<int>(0, (sum, e) => sum + e.amount);
+                  final total = active.fold<int>(0, (sum, e) => sum + e.accrued);
                   final paid = active.fold<int>(0, (sum, e) => sum + e.paid);
-                  final pending = (total - paid).clamp(0, total);
+                  final pending = active.fold<int>(0, (sum, e) => sum + e.pending);
                   if (rows.isEmpty) {
                     return const AppEmptyState(
                       message: 'Is period mein koi expense record nahi.',
@@ -176,7 +176,7 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                                 strong: true,
                               ),
                               Text(
-                                '${active.length} expenses',
+                                '${active.where((e) => e.accrued > 0).length} naye kharchay',
                                 style: theme.textTheme.bodySmall,
                               ),
                             ],
@@ -220,7 +220,7 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                                             ? 'Cancelled'
                                             : expense.pending == 0
                                             ? 'Paid'
-                                            : expense.paid == 0
+                                            : expense.pending == expense.amount
                                             ? 'Pending'
                                             : 'Partial',
                                         style: TextStyle(
@@ -246,11 +246,11 @@ class _ExpenseReportScreenState extends ConsumerState<ExpenseReportScreen> {
                                 ),
                                 if (!expense.cancelled) ...[
                                   AppAmountRow(
-                                    label: 'Paid',
+                                    label: 'Is period mein ada kiya',
                                     amount: expense.paid,
                                   ),
                                   AppAmountRow(
-                                    label: 'Pending',
+                                    label: 'Abhi baqi',
                                     amount: expense.pending,
                                     color: expense.pending > 0
                                         ? colors.error

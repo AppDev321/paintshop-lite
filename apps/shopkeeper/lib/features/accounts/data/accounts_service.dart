@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/operation_recorder.dart';
 import '../../../core/finance/ledger_repository.dart';
+import '../../../core/finance/account_balances.dart';
 import '../models/account.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
@@ -56,15 +57,8 @@ class AccountsService {
   Future<List<Account>> list() async {
     final d = await setup.details();
     await _actor(d);
-    final rows = await _query(
-      '''SELECT a.id,a.name,a.account_category,a.worker_id,a.is_active,w.role AS worker_role,
-      COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS balance
-      FROM accounts a LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
-      LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
-      WHERE a.shop_id=? AND a.account_category<>'system'
-      GROUP BY a.id ORDER BY a.is_active DESC,a.name COLLATE NOCASE''',
-      [d.shopId],
-    );
+    final today = businessDate(DateTime.now().toUtc().toIso8601String());
+    final rows = await AccountBalances(db).period(d.shopId, today, today);
     return rows
         .map(
           (row) => Account(
@@ -83,46 +77,24 @@ class AccountsService {
         .toList();
   }
 
-  Future<AccountPeriod> period(String id, String start, String end) async {
+  Future<Map<String, AccountPeriod>> periods(String start, String end) async {
     final d = await setup.details();
     await _actor(d);
-    final rows = await _query(
-      '''SELECT
-         coalesce(sum(CASE WHEN t.business_date<? OR
-           (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
-           THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
-         coalesce(sum(CASE WHEN (?='' OR t.business_date>=?) AND
-           NOT (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
-           THEN l.debit_amount ELSE 0 END),0) AS incoming,
-         coalesce(sum(CASE WHEN (?='' OR t.business_date>=?) AND
-           NOT (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
-           THEN l.credit_amount ELSE 0 END),0) AS outgoing,
-         coalesce(sum(l.debit_amount-l.credit_amount),0) AS closing
-         FROM ledger_entries l JOIN financial_transactions t
-           ON t.shop_id=l.shop_id AND t.id=l.transaction_id
-         WHERE l.shop_id=? AND l.account_id=? AND (?='' OR t.business_date<=?)''',
-      [
-        start,
-        start,
-        start,
-        start,
-        start,
-        start,
-        start,
-        start,
-        d.shopId,
-        id,
-        end,
-        end,
-      ],
-    );
-    final r = rows.single;
-    return AccountPeriod(
-      r.read<int>('opening'),
-      r.read<int>('incoming'),
-      r.read<int>('outgoing'),
-      r.read<int>('closing'),
-    );
+    final rows = await AccountBalances(db).period(d.shopId, start, end);
+    return {
+      for (final row in rows)
+        row.read<String>('id'): AccountPeriod(
+          row.read<int>('opening'),
+          row.read<int>('incoming'),
+          row.read<int>('outgoing'),
+          row.read<int>('closing'),
+        ),
+    };
+  }
+
+  Future<AccountPeriod> period(String id, String start, String end) async {
+    final rows = await periods(start, end);
+    return rows[id] ?? const AccountPeriod(0, 0, 0, 0);
   }
 
   static const _movementGroup = """CASE
@@ -152,7 +124,8 @@ class AccountsService {
           ON t.shop_id=l.shop_id AND t.id=l.transaction_id
         WHERE l.shop_id=? AND l.account_id=?
           AND (?='' OR t.business_date>=?) AND (?='' OR t.business_date<=?)
-          AND NOT (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
+          AND t.transaction_type<>'daily_opening_reconcile'
+          AND NOT EXISTS (SELECT 1 FROM daily_openings o WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id AND o.business_date=? AND t.business_date=o.business_date AND t.created_at<=o.created_at)
         GROUP BY kind ORDER BY kind''',
       [d.shopId, id, start, start, end, end, start],
     );
@@ -189,7 +162,15 @@ class AccountsService {
       coalesce(w.name,'') AS worker,
       coalesce((SELECT group_concat(a.name, ', ') FROM ledger_entries other JOIN accounts a ON a.shop_id=other.shop_id AND a.id=other.account_id WHERE other.shop_id=l.shop_id AND other.transaction_id=l.transaction_id AND other.account_id<>l.account_id AND a.account_category<>'system'),'') AS counterpart,
       coalesce((SELECT reason FROM audit_history h WHERE h.shop_id=t.shop_id AND h.entity_id=t.source_id AND h.reason IS NOT NULL ORDER BY h.created_at DESC LIMIT 1),'') AS reason,
-      sum(l.debit_amount-l.credit_amount) OVER (ORDER BY t.created_at,l.id ROWS UNBOUNDED PRECEDING) AS running_balance
+      coalesce((SELECT o.actual_amount FROM daily_openings o WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id AND o.business_date<=t.business_date AND (o.business_date<t.business_date OR o.created_at<t.created_at) ORDER BY o.business_date DESC LIMIT 1),0) +
+      coalesce((SELECT sum(le.debit_amount-le.credit_amount) FROM ledger_entries le
+        JOIN financial_transactions tx ON tx.shop_id=le.shop_id AND tx.id=le.transaction_id
+        WHERE le.shop_id=l.shop_id AND le.account_id=l.account_id
+        AND tx.transaction_type<>'daily_opening_reconcile'
+        AND (tx.business_date<t.business_date OR (tx.business_date=t.business_date AND (tx.created_at<t.created_at OR (tx.created_at=t.created_at AND le.id<=l.id))))
+        AND NOT EXISTS (SELECT 1 FROM daily_openings o WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id
+          AND (o.business_date<t.business_date OR (o.business_date=t.business_date AND o.created_at<t.created_at))
+          AND (tx.business_date<o.business_date OR (tx.business_date=o.business_date AND tx.created_at<=o.created_at)))),0) AS running_balance
       FROM ledger_entries l
       JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
       LEFT JOIN workers w ON w.shop_id=t.shop_id AND w.id=t.worker_id
@@ -208,7 +189,8 @@ class AccountsService {
       WHERE l.shop_id=? AND l.account_id=?) AS history
       WHERE (?='' OR business_date>=?) AND (?='' OR business_date<=?)
       AND (?='' OR movement_group=?)
-      AND NOT (business_date=? AND kind='daily_opening_reconcile')
+      AND kind<>'daily_opening_reconcile'
+      AND NOT EXISTS (SELECT 1 FROM daily_openings o WHERE o.shop_id=? AND o.account_id=? AND o.business_date=? AND history.business_date=o.business_date AND history.created_at<=o.created_at)
       ORDER BY business_date DESC,created_at DESC,entry_id DESC LIMIT 30 OFFSET CAST(? AS INTEGER)''',
       [
         d.shopId,
@@ -219,6 +201,8 @@ class AccountsService {
         endDate,
         group,
         group,
+        d.shopId,
+        id,
         startDate,
         offset.toString(),
       ],
@@ -423,13 +407,9 @@ class AccountsService {
   });
 
   Future<QueryRow> _account(ActivationDetails d, String id) async {
-    final rows = await _query(
-      '''SELECT a.id,a.name,a.account_category,a.is_active,a.version,
-      COALESCE(SUM(l.debit_amount-l.credit_amount),0) AS balance
-      FROM accounts a LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
-      WHERE a.shop_id=? AND a.id=? AND a.account_category<>'system' GROUP BY a.id''',
-      [d.shopId, id],
-    );
+    final today = businessDate(DateTime.now().toUtc().toIso8601String());
+    final rows = (await AccountBalances(db).period(d.shopId, today, today))
+        .where((row) => row.read<String>('id') == id).toList();
     if (rows.length != 1 || rows.single.read<int>('is_active') != 1) {
       throw StateError('Account active nahi hai.');
     }
@@ -538,13 +518,9 @@ class AccountsService {
     if (actor.read<String>('role') != 'owner') {
       throw StateError('Sirf malik account hata sakta hai.');
     }
-    final rows = await _query(
-      '''SELECT a.id,a.account_category,a.name,
-          coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance
-          FROM accounts a LEFT JOIN ledger_entries l ON l.shop_id=a.shop_id AND l.account_id=a.id
-          WHERE a.shop_id=? AND a.id=? GROUP BY a.id''',
-      [d.shopId, id],
-    );
+    final today = businessDate(DateTime.now().toUtc().toIso8601String());
+    final rows = (await AccountBalances(db).period(d.shopId, today, today))
+        .where((row) => row.read<String>('id') == id).toList();
     if (rows.length != 1 ||
         ![
           'bank',

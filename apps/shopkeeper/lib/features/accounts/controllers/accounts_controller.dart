@@ -140,6 +140,9 @@ class AccountsController extends AsyncNotifier<AccountsState> {
 
   Future<void> deactivate(String id) => _run(() => _service.removeUnused(id));
 
+  Future<Map<String, AccountPeriod>> periods(String start, String end) =>
+      _service.periods(start, end);
+
   Future<AccountPeriod> period(String id, String start, String end) =>
       _service.period(id, start, end);
 

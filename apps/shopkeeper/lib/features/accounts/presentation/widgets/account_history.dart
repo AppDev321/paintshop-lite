@@ -182,6 +182,8 @@ class _AccountHistoryState extends State<AccountHistory> {
                       ),
                       _amount('Raqam gayi', p.outgoing, color: AppColors.error),
                       const Divider(),
+                      if (p.openingChange != 0)
+                        _amount('Opening ka farq', p.openingChange),
                       _amount('Akhir mein baqi', p.closing),
                     ],
                   ),

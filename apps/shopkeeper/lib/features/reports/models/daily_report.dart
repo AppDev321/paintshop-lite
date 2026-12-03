@@ -88,11 +88,13 @@ class ExpenseLineReport {
     required this.paid,
     required this.cancelled,
     required this.notes,
+    required this.accrued,
+    required this.outstanding,
   });
   final String date, name, category, notes;
-  final int amount, paid;
+  final int amount, paid, accrued, outstanding;
   final bool cancelled;
-  int get pending => (amount - paid).clamp(0, amount);
+  int get pending => cancelled ? 0 : outstanding;
 }
 
 class CorrectionReport {
@@ -111,10 +113,11 @@ class ExpenseCategoryReport {
     required this.name,
     required this.amount,
     required this.paid,
+    required this.outstanding,
   });
   final String name;
-  final int amount, paid;
-  int get pending => (amount - paid).clamp(0, amount);
+  final int amount, paid, outstanding;
+  int get pending => outstanding;
 }
 
 class SyncReportStatus {
@@ -193,5 +196,6 @@ class DailyReport {
       .where((m) => m.amount < 0)
       .fold(0, (sum, m) => sum - m.amount);
 
-  int get expensesPending => (expenses - expensesPaid).clamp(0, expenses);
+  int get expensesPending => expenseCategories.fold<int>(0, (sum, row) => sum + row.pending);
+  int get openingChange => businessBalance - businessOpening - cashIn + cashOut;
 }

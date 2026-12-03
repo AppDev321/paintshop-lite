@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/operation_recorder.dart';
 import '../../../core/finance/ledger_repository.dart';
+import '../../../core/finance/account_balances.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../accounts/data/accounts_service.dart';
 import '../../activation/data/shop_setup_service.dart';
@@ -114,31 +115,27 @@ class ReportsRepository {
            AND business_date BETWEEN ? AND ?''', dates);
 
     final expenseCategoryRows = await _query(
-      '''SELECT coalesce(c.name, 'Other') AS name,
-           sum(e.amount) AS amount,
-           sum(coalesce(p.paid, 0)) AS paid
-         FROM expenses e LEFT JOIN expense_categories c
-           ON c.shop_id=e.shop_id AND c.id=e.category_id
+      '''WITH dates AS (SELECT ? AS shop, ? AS first_day, ? AS last_day)
+         SELECT coalesce(c.name,'Other') AS name,
+           sum(CASE WHEN e.business_date>=d.first_day THEN e.amount ELSE 0 END) AS amount,
+           sum(coalesce(p.paid_period,0)) AS paid,
+           sum(max(e.amount-coalesce(p.paid_total,0),0)) AS pending
+         FROM expenses e CROSS JOIN dates d
+         LEFT JOIN expense_categories c ON c.shop_id=e.shop_id AND c.id=e.category_id
          LEFT JOIN (
-           SELECT shop_id,expense_id,sum(amount) AS paid
-           FROM expense_payments WHERE status='confirmed' AND business_date <= ?
-           GROUP BY shop_id,expense_id
+           SELECT p.shop_id,p.expense_id,sum(p.amount) AS paid_total,
+             sum(CASE WHEN p.business_date>=d.first_day THEN p.amount ELSE 0 END) AS paid_period
+           FROM expense_payments p CROSS JOIN dates d
+           WHERE p.shop_id=d.shop AND p.status='confirmed' AND p.business_date<=d.last_day
+           GROUP BY p.shop_id,p.expense_id
          ) p ON p.shop_id=e.shop_id AND p.expense_id=e.id
-         WHERE e.shop_id=? AND e.status='confirmed'
-           AND e.business_date BETWEEN ? AND ?
-         GROUP BY c.id,c.name ORDER BY amount DESC''',
-      [endDate, shopId, startDate, endDate],
+         WHERE e.shop_id=d.shop AND e.status='confirmed' AND e.business_date<=d.last_day
+         GROUP BY c.id,c.name
+         HAVING amount<>0 OR paid<>0 OR pending<>0
+         ORDER BY amount DESC''', dates,
     );
-
-    final expensesPaid = await _sum(
-      '''SELECT coalesce(sum(p.amount), 0) AS amount
-         FROM expense_payments p
-         JOIN expenses e ON e.shop_id = p.shop_id AND e.id = p.expense_id
-         WHERE p.shop_id = ? AND p.status = 'confirmed'
-           AND p.business_date <= ?
-           AND e.business_date BETWEEN ? AND ?
-           AND e.status = 'confirmed' ''',
-      [shopId, endDate, startDate, endDate],
+    final expensesPaid = expenseCategoryRows.fold<int>(
+      0, (sum, row) => sum + row.read<int>('paid'),
     );
 
     final painterRows = await _query(
@@ -216,7 +213,8 @@ class ReportsRepository {
       dates,
     );
 
-    final accounts = await _accountReports(shopId, startDate, endDate);
+    final balanceRows = await AccountBalances(db).period(shopId, startDate, endDate);
+    final accounts = _accountReports(balanceRows);
     final workers = await _workerReports(shopId, startDate, endDate);
     final corrections = await _corrections(shopId, startDate, endDate);
     final sync = await _syncStatus(shopId);
@@ -230,7 +228,8 @@ class ReportsRepository {
       JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
       LEFT JOIN expenses e ON e.shop_id=t.shop_id AND e.id=t.source_id AND t.transaction_type='expense_payment'
       WHERE t.shop_id=? AND t.business_date BETWEEN ? AND ? AND a.account_category IN ('cash','bank','wallet')
-      AND NOT (t.transaction_type='daily_opening_reconcile' AND t.business_date=?)
+      AND t.transaction_type<>'daily_opening_reconcile'
+      AND NOT EXISTS (SELECT 1 FROM daily_openings o WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id AND o.business_date=? AND t.business_date=o.business_date AND t.created_at<=o.created_at)
       GROUP BY t.id,t.transaction_type HAVING sum(l.debit_amount-l.credit_amount)<>0
       ) GROUP BY kind, person, CASE WHEN amount>0 THEN 1 ELSE 0 END ORDER BY kind,person''',
       [startDate,endDate,...dates, startDate],
@@ -244,19 +243,18 @@ class ReportsRepository {
           ),
         )
         .toList();
-    final balances = (await _query(
-      '''SELECT coalesce(sum(CASE WHEN t.business_date < ? OR (t.business_date=? AND t.transaction_type='daily_opening_reconcile') THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
-      coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance FROM ledger_entries l JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id WHERE l.shop_id=? AND t.business_date<=? AND a.account_category IN ('cash','bank','wallet')''',
-      [startDate, startDate, shopId, endDate],
-    )).single;
+    final businessRows = balanceRows.where((row) =>
+        ['cash','bank','wallet'].contains(row.read<String>('account_category')));
+    final opening = businessRows.fold<int>(0, (sum, row) => sum + row.read<int>('opening'));
+    final closing = businessRows.fold<int>(0, (sum, row) => sum + row.read<int>('closing'));
     final returnOffset = await _sum(
       '''SELECT coalesce(sum(amount),0) AS amount FROM return_settlements WHERE shop_id=? AND business_date BETWEEN ? AND ? AND status='confirmed' AND settlement_type='credit_offset' ''',
       dates,
     );
     return DailyReport(
       cashMovements: cashMovements,
-      businessOpening: balances.read<int>('opening'),
-      businessBalance: balances.read<int>('balance'),
+      businessOpening: opening,
+      businessBalance: closing,
       returnOffset: returnOffset,
       startDate: startDate,
       endDate: endDate,
@@ -307,6 +305,7 @@ class ReportsRepository {
               name: r.read<String>('name'),
               amount: r.read<int>('amount'),
               paid: r.read<int>('paid'),
+              outstanding: r.read<int>('pending'),
             ),
           )
           .toList(),
@@ -315,92 +314,34 @@ class ReportsRepository {
     );
   }
 
-  Future<List<AccountDailyReport>> _accountReports(
-    String shopId,
-    String startDate,
-    String endDate,
-  ) async {
-    final rows = await _query(
-      '''SELECT a.id,CASE WHEN a.account_category='cash' AND w.role='owner' THEN 'Cash in Hand' ELSE a.name END AS name,a.account_category,
-           coalesce(o.actual_amount,0) AS opening,
-           coalesce(m.incoming,0) AS incoming,
-           coalesce(m.outgoing,0) AS outgoing,
-           coalesce(c.actual_amount,0) AS actual_closing,
-           coalesce(f.ledger_balance,0) AS ledger_balance,
-           coalesce(f.full_incoming,0) AS full_incoming,
-           coalesce(f.full_outgoing,0) AS full_outgoing,
-           CASE WHEN o.id IS NULL THEN 0 ELSE 1 END AS has_opening,
-           CASE WHEN c.id IS NULL THEN 0 ELSE 1 END AS has_closing
-         FROM accounts a
-         LEFT JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
-         LEFT JOIN daily_openings o ON o.shop_id=a.shop_id AND o.account_id=a.id
-           AND o.business_date=?
-         LEFT JOIN daily_closings c ON c.shop_id=a.shop_id AND c.account_id=a.id
-           AND c.business_date=?
-         LEFT JOIN (
-           SELECT l.shop_id,l.account_id,
-             sum(l.debit_amount) AS incoming,
-             sum(l.credit_amount) AS outgoing
-           FROM ledger_entries l
-           JOIN financial_transactions t ON t.shop_id=l.shop_id
-             AND t.id=l.transaction_id
-           WHERE l.shop_id=? AND t.business_date BETWEEN ? AND ?
-             AND NOT (t.transaction_type='daily_opening_reconcile' AND t.business_date=(SELECT o.business_date FROM daily_openings o WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id AND o.business_date=?))
-             AND t.created_at > coalesce((
-               SELECT o.created_at FROM daily_openings o
-               WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id
-                 AND o.business_date=?
-             ), '0000')
-           GROUP BY l.shop_id,l.account_id
-         ) m ON m.account_id=a.id AND m.shop_id=a.shop_id
-         LEFT JOIN (SELECT l.shop_id,l.account_id,
-           sum(CASE WHEN t.business_date<=? THEN l.debit_amount-l.credit_amount ELSE 0 END) AS ledger_balance,
-           sum(CASE WHEN t.business_date BETWEEN ? AND ? THEN l.debit_amount ELSE 0 END) AS full_incoming,
-           sum(CASE WHEN t.business_date BETWEEN ? AND ? THEN l.credit_amount ELSE 0 END) AS full_outgoing
-           FROM ledger_entries l JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
-           WHERE l.shop_id=? GROUP BY l.shop_id,l.account_id) f ON f.shop_id=a.shop_id AND f.account_id=a.id
-         WHERE a.shop_id=? AND a.is_active=1
-           AND (a.account_category IN ('bank','wallet')
-             OR (a.account_category='cash' AND w.role='owner'))
-         ORDER BY a.account_category,a.name COLLATE NOCASE''',
-      [
-        startDate,
-        endDate,
-        shopId,
-        startDate,
-        endDate,
-        startDate,
-        startDate,
-        endDate,
-        startDate,
-        endDate,
-        startDate,
-        endDate,
-        shopId,
-        shopId,
-      ],
-    );
-    return rows.map((r) {
-      final opening = r.read<int>('opening');
-      final incoming = r.read<int>('incoming');
-      final outgoing = r.read<int>('outgoing');
-      return AccountDailyReport(
-        id: r.read<String>('id'),
-        name: r.read<String>('name'),
-        category: r.read<String>('account_category'),
-        ledgerBalance: r.read<int>('ledger_balance'),
-        fullIncoming: r.read<int>('full_incoming'),
-        fullOutgoing: r.read<int>('full_outgoing'),
-        opening: opening,
-        incoming: incoming,
-        outgoing: outgoing,
-        expected: opening + incoming - outgoing,
-        actualClosing: r.read<int>('actual_closing'),
-        hasOpening: r.read<int>('has_opening') == 1,
-        hasClosing: r.read<int>('has_closing') == 1,
-      );
-    }).toList();
-  }
+  List<AccountDailyReport> _accountReports(List<QueryRow> rows) =>
+      rows.where((r) {
+        final category = r.read<String>('account_category');
+        return r.read<int>('is_active') == 1 &&
+            (category == 'bank' || category == 'wallet' ||
+             (category == 'cash' && r.readNullable<String>('worker_role') == 'owner'));
+      }).map((r) {
+        final opening = r.read<int>('opening');
+        final incoming = r.read<int>('incoming');
+        final outgoing = r.read<int>('outgoing');
+        final closing = r.read<int>('closing');
+        final category = r.read<String>('account_category');
+        return AccountDailyReport(
+          id: r.read<String>('id'),
+          name: category == 'cash' ? 'Cash in Hand' : r.read<String>('name'),
+          category: category,
+          opening: opening,
+          incoming: incoming,
+          outgoing: outgoing,
+          expected: closing,
+          actualClosing: r.read<int>('actual_closing'),
+          hasOpening: r.read<int>('has_opening') == 1,
+          hasClosing: r.read<int>('has_closing') == 1,
+          ledgerBalance: closing,
+          fullIncoming: incoming,
+          fullOutgoing: outgoing,
+        );
+      }).toList();
 
   Future<List<WorkerFundsReport>> _workerReports(
     String shopId,
@@ -409,7 +350,7 @@ class ReportsRepository {
   ) async {
     final rows = await _query(
       '''SELECT w.id,w.name,w.status,a.id AS account_id,
-           coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance,
+           coalesce(sum(CASE WHEN t.business_date<=? THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS balance,
            coalesce(sum(CASE WHEN t.business_date BETWEEN ? AND ?
              THEN l.debit_amount ELSE 0 END),0) AS incoming,
            coalesce(sum(CASE WHEN t.business_date BETWEEN ? AND ?
@@ -421,7 +362,7 @@ class ReportsRepository {
          LEFT JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
          WHERE w.shop_id=? AND w.role<>'owner'
          GROUP BY w.id,a.id,w.status ORDER BY w.status='active' DESC,w.name COLLATE NOCASE''',
-      [startDate, endDate, startDate, endDate, shopId],
+      [endDate, startDate, endDate, startDate, endDate, shopId],
     );
     return rows
         .map(
@@ -922,21 +863,26 @@ class ReportsRepository {
     }
     final (details, _) = await _actor();
     final rows = await _query(
-      '''SELECT e.business_date,e.name,coalesce(c.name,'Other') AS category,
+      '''WITH dates AS (SELECT ? AS shop, ? AS first_day, ? AS last_day)
+         SELECT e.business_date,e.name,coalesce(c.name,'Other') AS category,
            e.amount,e.status,coalesce(e.notes,'') AS notes,
-           coalesce(p.paid,0) AS paid
-         FROM expenses e
-         LEFT JOIN expense_categories c
-           ON c.shop_id=e.shop_id AND c.id=e.category_id
+           CASE WHEN e.business_date>=d.first_day THEN e.amount ELSE 0 END AS accrued,
+           coalesce(p.paid_period,0) AS paid,
+           max(e.amount-coalesce(p.paid_total,0),0) AS pending
+         FROM expenses e CROSS JOIN dates d
+         LEFT JOIN expense_categories c ON c.shop_id=e.shop_id AND c.id=e.category_id
          LEFT JOIN (
-           SELECT shop_id,expense_id,sum(amount) AS paid
-           FROM expense_payments
-           WHERE status='confirmed' AND business_date <= ?
-           GROUP BY shop_id,expense_id
+           SELECT p.shop_id,p.expense_id,sum(p.amount) AS paid_total,
+             sum(CASE WHEN p.business_date>=d.first_day THEN p.amount ELSE 0 END) AS paid_period
+           FROM expense_payments p CROSS JOIN dates d
+           WHERE p.shop_id=d.shop AND p.status='confirmed' AND p.business_date<=d.last_day
+           GROUP BY p.shop_id,p.expense_id
          ) p ON p.shop_id=e.shop_id AND p.expense_id=e.id
-         WHERE e.shop_id=? AND e.business_date BETWEEN ? AND ?
+         WHERE e.shop_id=d.shop AND e.business_date<=d.last_day
+           AND (e.business_date>=d.first_day OR coalesce(p.paid_period,0)>0
+                OR (e.status='confirmed' AND e.amount>coalesce(p.paid_total,0)))
          ORDER BY e.business_date DESC,e.created_at DESC''',
-      [endDate, details.shopId, startDate, endDate],
+      [details.shopId, startDate, endDate],
     );
     return rows
         .map(
@@ -946,6 +892,8 @@ class ReportsRepository {
             category: r.read<String>('category'),
             amount: r.read<int>('amount'),
             paid: r.read<int>('paid'),
+            accrued: r.read<int>('accrued'),
+            outstanding: r.read<int>('pending'),
             cancelled: r.read<String>('status') == 'cancelled',
             notes: r.read<String>('notes'),
           ),

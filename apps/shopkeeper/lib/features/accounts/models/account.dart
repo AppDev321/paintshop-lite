@@ -67,6 +67,7 @@ class AccountTransaction {
 class AccountPeriod {
   const AccountPeriod(this.opening, this.incoming, this.outgoing, this.closing);
   final int opening, incoming, outgoing, closing;
+  int get openingChange => closing - opening - incoming + outgoing;
 }
 
 class AccountMovementGroup {
