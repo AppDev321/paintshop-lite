@@ -615,7 +615,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     for (final movement in report.cashMovements) {
       if (incoming ? movement.amount <= 0 : movement.amount >= 0) continue;
       final name = _cashLabel(movement.type);
-      final label = name;
+      final label = movement.person.isEmpty ? name : '$name · ${movement.person}';
       grouped.update(
         label,
         (value) => value + movement.amount.abs(),

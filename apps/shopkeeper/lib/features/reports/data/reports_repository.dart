@@ -222,15 +222,18 @@ class ReportsRepository {
     final sync = await _syncStatus(shopId);
 
     final cashRows = await _query(
-      '''SELECT kind, '' AS person, sum(amount) AS amount FROM (
-      SELECT t.transaction_type AS kind, sum(l.debit_amount-l.credit_amount) AS amount
+      '''SELECT kind, person, sum(amount) AS amount FROM (
+      SELECT t.transaction_type AS kind,
+      CASE WHEN t.transaction_type='expense_payment' AND ?=? THEN coalesce(e.name,'') ELSE '' END AS person,
+      sum(l.debit_amount-l.credit_amount) AS amount
       FROM financial_transactions t JOIN ledger_entries l ON l.shop_id=t.shop_id AND l.transaction_id=t.id
       JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
+      LEFT JOIN expenses e ON e.shop_id=t.shop_id AND e.id=t.source_id AND t.transaction_type='expense_payment'
       WHERE t.shop_id=? AND t.business_date BETWEEN ? AND ? AND a.account_category IN ('cash','bank','wallet')
       AND NOT (t.transaction_type='daily_opening_reconcile' AND t.business_date=?)
       GROUP BY t.id,t.transaction_type HAVING sum(l.debit_amount-l.credit_amount)<>0
-      ) GROUP BY kind, CASE WHEN amount>0 THEN 1 ELSE 0 END ORDER BY kind''',
-      [...dates, startDate],
+      ) GROUP BY kind, person, CASE WHEN amount>0 THEN 1 ELSE 0 END ORDER BY kind,person''',
+      [startDate,endDate,...dates, startDate],
     );
     final cashMovements = cashRows
         .map(

@@ -2,6 +2,7 @@ import '../../../../core/widgets/app_date_group.dart';
 import '../../../billing/presentation/screens/bill_details_screen.dart';
 import '../../../billing/presentation/screens/bill_history_screen.dart';
 import '../../../expenses/presentation/expenses_screen.dart';
+import '../../../expenses/presentation/expense_details.dart';
 import '../../../returns/presentation/returns_screen.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -270,7 +271,14 @@ class _TransactionCard extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(t.typeLabel, style: theme.textTheme.labelLarge),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.typeLabel, style: theme.textTheme.labelLarge),
             const SizedBox(height: AppSpacing.sm),
             Text(t.title, style: theme.textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),
@@ -278,7 +286,11 @@ class _TransactionCard extends StatelessWidget {
               '${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
               style: theme.textTheme.headlineSmall?.copyWith(color: color),
             ),
-            const Divider(height: 24),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
             if (t.saleNumber.isNotEmpty) _detail('Sale no.', t.saleNumber),
             if (t.person.isNotEmpty)
               _detail(
@@ -309,6 +321,15 @@ class _TransactionCard extends StatelessWidget {
               'Rs. ${Money.format(t.runningBalance - t.amount)}',
             ),
             _detail('Entry ke baad', 'Rs. ${Money.format(t.runningBalance)}'),
+            if (t.sourceId != null && t.kind == 'expense_payment') ...[
+              const SizedBox(height: AppSpacing.md),
+              AppButton(
+                label: 'Kharchay ki details dekhein',
+                icon: LucideIcons.receiptText,
+                fullWidth: true,
+                onPressed: () => openExpenseDetails(sheetContext, t.sourceId!),
+              ),
+            ],
             if (t.sourceId != null &&
                 (t.kind == 'bill_sale' ||
                     t.kind == 'bill_payment' ||

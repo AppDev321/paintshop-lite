@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -129,6 +131,55 @@ class ExpensesRepository {
           ),
         )
         .toList();
+  }
+
+  Future<ExpenseHistory> history(String id) async {
+    final d = await setup.details();
+    await _actor(d);
+    final expense = (await _list(d, '', id: id)).single;
+    final payments = await _query(
+      '''SELECT p.amount,p.business_date,p.created_at,a.name AS account,
+      coalesce(w.name,'') AS worker FROM expense_payments p
+      JOIN accounts a ON a.shop_id=p.shop_id AND a.id=p.account_id
+      LEFT JOIN workers w ON w.shop_id=p.shop_id AND w.id=p.worker_id
+      WHERE p.shop_id=? AND p.expense_id=? AND p.status='confirmed'
+      ORDER BY p.business_date,p.created_at,p.id''', [d.shopId,id],
+    );
+    final edits = await _query(
+      '''SELECT h.before_data,h.after_data,h.created_at,coalesce(w.name,'') AS worker
+      FROM audit_history h LEFT JOIN workers w ON w.shop_id=h.shop_id AND w.id=h.worker_id
+      WHERE h.shop_id=? AND h.entity_id=? AND h.action='edit_expense'
+      ORDER BY h.created_at,h.id''', [d.shopId,id],
+    );
+    return ExpenseHistory(
+      expense,
+      payments.map((r) => ExpensePayment(
+        r.read<int>('amount'),r.read<String>('business_date'),
+        r.read<String>('created_at'),r.read<String>('account'),r.read<String>('worker'),
+      )).toList(),
+      edits.map((r) {
+        final before = jsonDecode(r.readNullable<String>('before_data') ?? '{}') as Map<String,dynamic>;
+        final after = jsonDecode(r.readNullable<String>('after_data') ?? '{}') as Map<String,dynamic>;
+        return ExpenseEdit(before['amount'] as int?,after['amount'] as int?,
+          before['name'] as String? ?? '',after['name'] as String? ?? '',
+          r.read<String>('created_at'),r.read<String>('worker'));
+      }).toList(),
+    );
+  }
+
+  Future<ExpensePeriod> period(String start, String end) async {
+    final d = await setup.details();
+    await _actor(d);
+    final row = (await _query(
+      '''SELECT
+      (SELECT coalesce(sum(amount),0) FROM expenses WHERE shop_id=? AND status='confirmed' AND business_date BETWEEN ? AND ?) AS total,
+      (SELECT coalesce(sum(p.amount),0) FROM expense_payments p WHERE p.shop_id=? AND p.status='confirmed' AND p.business_date BETWEEN ? AND ?) AS paid,
+      (SELECT coalesce(sum(p.amount),0) FROM expense_payments p JOIN expenses e ON e.shop_id=p.shop_id AND e.id=p.expense_id WHERE p.shop_id=? AND p.status='confirmed' AND p.business_date BETWEEN ? AND ? AND e.business_date<?) AS old_paid,
+      (SELECT coalesce(sum(e.amount),0) FROM expenses e WHERE e.shop_id=? AND e.status='confirmed' AND e.business_date<=?) -
+      (SELECT coalesce(sum(p.amount),0) FROM expense_payments p WHERE p.shop_id=? AND p.status='confirmed' AND p.business_date<=?) AS due''',
+      [d.shopId,start,end,d.shopId,start,end,d.shopId,start,end,start,d.shopId,end,d.shopId,end],
+    )).single;
+    return ExpensePeriod(row.read<int>('total'),row.read<int>('paid'),row.read<int>('old_paid'),row.read<int>('due'));
   }
 
   Future<List<Expense>> recentNames() async {
@@ -403,6 +454,9 @@ class ExpensesRepository {
       final old = (await _list(d, '', id: id)).single;
       if (old.cancelled || input.amount < old.paid) {
         throw StateError('Naya total paid raqam se kam nahi ho sakta.');
+      }
+      if (input.date != old.date) {
+        throw StateError('Purane kharchay ki tareekh change nahi ho sakti.');
       }
       final op = _uuid.v4();
       final category = await _category(d, input.category, now);

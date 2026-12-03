@@ -26,14 +26,17 @@ class AccountActions extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      Text('Raqam ka len den', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: AppSpacing.sm),
       Row(
         children: [
           Expanded(
             child: AppButton(
-              label: 'Naya Account',
-              icon: Icons.add,
+              label: 'Owner Funds',
+              icon: Icons.account_balance_wallet_outlined,
+              style: AppButtonStyle.secondary,
               fullWidth: true,
-              onPressed: state.busy || !state.isOwner ? null : onAdd,
+              onPressed: state.busy ? null : onOwnerFunds,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -63,21 +66,28 @@ class AccountActions extends StatelessWidget {
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: AppButton(
-              label: 'Owner Funds',
-              icon: Icons.account_balance_wallet_outlined,
+              label: 'Transfer History',
+              icon: Icons.history,
               style: AppButtonStyle.secondary,
               fullWidth: true,
-              onPressed: state.busy ? null : onOwnerFunds,
+              onPressed: state.busy ? null : onTransferHistory,
             ),
           ),
         ],
       ),
-      const SizedBox(height: AppSpacing.md),
-      AppButton(
-        label: 'Transfer History',
-        icon: Icons.history,
-        style: AppButtonStyle.text,
-        onPressed: state.busy ? null : onTransferHistory,
+      const SizedBox(height: AppSpacing.lg),
+      const Divider(),
+      const SizedBox(height: AppSpacing.sm),
+      Row(
+        children: [
+          Expanded(child: Text('Mere Accounts', style: Theme.of(context).textTheme.titleMedium)),
+          AppButton(
+            label: 'Naya Account',
+            icon: Icons.add,
+            style: AppButtonStyle.text,
+            onPressed: state.busy || !state.isOwner ? null : onAdd,
+          ),
+        ],
       ),
     ],
   );
