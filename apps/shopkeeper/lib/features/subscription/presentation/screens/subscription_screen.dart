@@ -52,7 +52,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     _license = _load();
   }
 
-  Future<LicenseVerification> _load() => ref.read(subscriptionControllerProvider).load();
+  Future<LicenseVerification> _load() =>
+      ref.read(subscriptionControllerProvider).load();
 
   void _refresh() {
     setState(() => _license = _load());

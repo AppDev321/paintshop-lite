@@ -10,9 +10,13 @@ import '../data/subscription_access_provider.dart';
 import '../data/online_renewal_service.dart';
 import '../domain/shop_license.dart';
 
-final subscriptionControllerProvider = Provider<SubscriptionController>((ref) =>
-    SubscriptionController(ref.watch(activationStorageProvider),
-      ref.watch(subscriptionAccessProvider), ref.watch(onlineRenewalProvider)));
+final subscriptionControllerProvider = Provider<SubscriptionController>(
+  (ref) => SubscriptionController(
+    ref.watch(activationStorageProvider),
+    ref.watch(subscriptionAccessProvider),
+    ref.watch(onlineRenewalProvider),
+  ),
+);
 
 class SubscriptionController {
   SubscriptionController(this._storage, this._access, this._renewal);
@@ -24,7 +28,10 @@ class SubscriptionController {
   Future<LicenseVerification> load() async {
     final details = await _storage.read();
     if (details == null) {
-      return const LicenseVerification(LicenseStatus.invalid, reason: 'Pehle device activate karein.');
+      return const LicenseVerification(
+        LicenseStatus.invalid,
+        reason: 'Pehle device activate karein.',
+      );
     }
     return _access.check(shopId: details.shopId, deviceId: details.deviceId);
   }
@@ -39,7 +46,10 @@ class SubscriptionController {
     return details;
   }
 
-  Future<LicenseVerification> importFile(XFile file, ActivationDetails details) async {
+  Future<LicenseVerification> importFile(
+    XFile file,
+    ActivationDetails details,
+  ) async {
     if (!file.name.toLowerCase().endsWith('.license')) {
       throw const FormatException('Sirf .license file select karein.');
     }
@@ -63,6 +73,10 @@ class SubscriptionController {
     } on FormatException {
       throw const FormatException('License file ka format durust nahi hai.');
     }
-    return _access.accept(signedLicense: envelope, shopId: details.shopId, deviceId: details.deviceId);
+    return _access.accept(
+      signedLicense: envelope,
+      shopId: details.shopId,
+      deviceId: details.deviceId,
+    );
   }
 }

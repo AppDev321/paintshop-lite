@@ -110,17 +110,29 @@ class BillRecordsController {
   final BillingRepository _repo;
 
   Future<List<BillSummary>> recent({
-    String search = '', int offset = 0, String startDate = '',
-    String endDate = '', String status = 'all',
-  }) => _repo.recent(search: search, offset: offset, startDate: startDate,
-      endDate: endDate, status: status);
+    String search = '',
+    int offset = 0,
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
+  }) => _repo.recent(
+    search: search,
+    offset: offset,
+    startDate: startDate,
+    endDate: endDate,
+    status: status,
+  );
 
   Future<BillReceipt> receipt(String id) => _repo.receipt(id);
-  Future<void> correctBill(String id, BillCorrection input) => _repo.correctBill(id, input);
+  Future<void> correctBill(String id, BillCorrection input) =>
+      _repo.correctBill(id, input);
 
-  Future<({List<BillAccount> accounts, int workerBalance})> missingOpening() async {
+  Future<({List<BillAccount> accounts, int workerBalance})>
+  missingOpening() async {
     final accounts = await _repo.openingAccounts();
-    final workerBalance = accounts.isEmpty ? 0 : await _repo.workerOpeningBalance();
+    final workerBalance = accounts.isEmpty
+        ? 0
+        : await _repo.workerOpeningBalance();
     return (accounts: accounts, workerBalance: workerBalance);
   }
 
