@@ -5,7 +5,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 
 class KhataNonCashForm extends StatefulWidget {
-  const KhataNonCashForm({required this.opening, required this.maximum});
+  const KhataNonCashForm({super.key, required this.opening, required this.maximum});
   final bool opening;
   final int maximum;
   @override

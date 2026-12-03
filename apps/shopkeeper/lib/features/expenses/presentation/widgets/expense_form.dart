@@ -10,7 +10,7 @@ import '../../../billing/models/bill.dart';
 import '../../models/expense.dart';
 
 class ExpenseForm extends StatefulWidget {
-  const ExpenseForm({
+  const ExpenseForm({super.key, 
     required this.accounts,
     this.expense,
     this.editing = false,

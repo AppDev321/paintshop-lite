@@ -13,7 +13,7 @@ class DailyBalanceInput {
 }
 
 class ClosingBalanceForm extends StatefulWidget {
-  const ClosingBalanceForm({required this.accounts, required this.buttonLabel})
+  const ClosingBalanceForm({super.key, required this.accounts, required this.buttonLabel})
     : opening = false;
   final List<Map<String, Object?>> accounts;
   final String buttonLabel;

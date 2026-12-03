@@ -1,3 +1,4 @@
+import '../models/return_quantity.dart';
 import '../../../core/widgets/app_date_group.dart';
 
 import 'dart:async';
@@ -231,7 +232,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
               pw.Padding(
                 padding: const pw.EdgeInsets.symmetric(vertical: 5),
                 child: pw.Text(
-                  '${item.name} - ${_quantity(item.quantity)} ${item.unit} - Rs. ${Money.format(item.amount)}',
+                  '${item.name} - ${formatReturnQuantity(item.quantity)} ${item.unit} - Rs. ${Money.format(item.amount)}',
                 ),
               ),
             pw.Divider(),

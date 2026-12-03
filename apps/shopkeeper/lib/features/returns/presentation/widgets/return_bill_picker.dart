@@ -5,10 +5,9 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/app_amount_row.dart';
 import '../../../billing/models/bill.dart';
 import '../../../billing/presentation/widgets/bill_status_chip.dart';
-import '../../models/return_record.dart';
 
 class ReturnBillPicker extends StatefulWidget {
-  const ReturnBillPicker({required this.search});
+  const ReturnBillPicker({super.key, required this.search});
   final Future<List<BillSummary>> Function(String) search;
   @override
   State<ReturnBillPicker> createState() => _ReturnBillPickerState();

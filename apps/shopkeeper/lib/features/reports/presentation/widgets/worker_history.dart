@@ -9,7 +9,7 @@ import '../../models/daily_report.dart';
 import '../../controllers/reports_controller.dart';
 
 class WorkerHistory extends ConsumerStatefulWidget {
-  const WorkerHistory({required this.worker});
+  const WorkerHistory({super.key, required this.worker});
   final WorkerFundsReport worker;
 
   @override

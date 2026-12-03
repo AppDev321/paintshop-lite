@@ -5,10 +5,9 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/app_amount_row.dart';
 import '../../../billing/models/bill.dart';
-import '../../models/return_record.dart';
 
 class RefundForm extends StatefulWidget {
-  const RefundForm({required this.accounts, required this.maximum});
+  const RefundForm({super.key, required this.accounts, required this.maximum});
   final List<BillAccount> accounts;
   final int maximum;
   @override

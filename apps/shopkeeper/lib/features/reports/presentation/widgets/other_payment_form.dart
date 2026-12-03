@@ -12,7 +12,7 @@ class OtherPaymentInput {
 }
 
 class OtherPaymentForm extends StatefulWidget {
-  const OtherPaymentForm({required this.accounts});
+  const OtherPaymentForm({super.key, required this.accounts});
   final List<AccountDailyReport> accounts;
 
   @override

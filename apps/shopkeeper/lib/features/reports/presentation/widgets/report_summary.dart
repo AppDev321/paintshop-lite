@@ -1,3 +1,5 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/reports_repository.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -165,11 +167,12 @@ import '../../use_cases/report_pdf.dart';
     );
   }
 
-  Widget reportPrintActions(DailyReport report) => Row(
+  Widget reportPrintActions(DailyReport report) => Consumer(
+    builder: (context, ref, _) => Row(
     children: [
       Expanded(
         child: OutlinedButton.icon(
-          onPressed: () => ReportPdf().printReport(report),
+          onPressed: () => ReportPdf(ref.read(reportsRepositoryProvider)).printReport(report),
           icon: const Icon(LucideIcons.printer),
           label: const Text('Print'),
         ),
@@ -177,10 +180,11 @@ import '../../use_cases/report_pdf.dart';
       const SizedBox(width: AppSpacing.sm),
       Expanded(
         child: OutlinedButton.icon(
-          onPressed: () => ReportPdf().shareReport(report),
+          onPressed: () => ReportPdf(ref.read(reportsRepositoryProvider)).shareReport(report),
           icon: const Icon(LucideIcons.share2),
           label: const Text('Share PDF'),
         ),
       ),
     ],
+  ),
   );

@@ -5,7 +5,7 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../models/khata.dart';
 
 class KhataPersonForm extends StatefulWidget {
-  const KhataPersonForm({required this.painter, this.person});
+  const KhataPersonForm({super.key, required this.painter, this.person});
   final bool painter;
   final KhataPerson? person;
   @override

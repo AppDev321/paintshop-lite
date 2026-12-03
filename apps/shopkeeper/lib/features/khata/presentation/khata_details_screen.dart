@@ -14,7 +14,7 @@ import 'widgets/khata_movement_form.dart';
 import 'widgets/khata_non_cash_form.dart';
 
 class KhataDetailsScreen extends ConsumerStatefulWidget {
-  const KhataDetailsScreen({required this.painter, required this.person});
+  const KhataDetailsScreen({super.key, required this.painter, required this.person});
   final bool painter;
   final KhataPerson person;
   @override

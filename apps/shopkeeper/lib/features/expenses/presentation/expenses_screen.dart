@@ -13,7 +13,6 @@ import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/app_amount_row.dart';
 import '../../../core/widgets/app_financial_summary.dart';
 import '../../billing/data/billing_repository.dart';
-import '../../billing/models/bill.dart';
 import '../data/expenses_repository.dart';
 import '../models/expense.dart';
 import 'expense_details.dart';

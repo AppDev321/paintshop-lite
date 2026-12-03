@@ -7,7 +7,7 @@ import '../../../billing/models/bill.dart';
 import '../../models/khata.dart';
 
 class KhataMovementForm extends StatefulWidget {
-  const KhataMovementForm({
+  const KhataMovementForm({super.key, 
     required this.accounts,
     required this.advance,
     required this.maximum,

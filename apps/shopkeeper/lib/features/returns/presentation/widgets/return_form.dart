@@ -1,3 +1,4 @@
+import '../../models/return_quantity.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -11,7 +12,7 @@ import '../../models/return_record.dart';
 import 'return_line_form.dart';
 
 class ReturnForm extends StatefulWidget {
-  const ReturnForm({
+  const ReturnForm({super.key, 
     required this.bill,
     required this.items,
     required this.accounts,
@@ -139,7 +140,7 @@ class _ReturnFormState extends State<ReturnForm> {
                 leading: Icon(LucideIcons.package, color: colors.primary),
                 title: Text(item.name),
                 subtitle: Text(
-                  'Available: ${_quantity(item.quantity)} ${item.unit} · Rs. ${Money.format(item.rate)} / ${item.unit}',
+                  'Available: ${formatReturnQuantity(item.quantity)} ${item.unit} · Rs. ${Money.format(item.rate)} / ${item.unit}',
                 ),
                 trailing: Icon(LucideIcons.plus, color: colors.primary),
                 onTap: () => _add(item),
@@ -165,7 +166,7 @@ class _ReturnFormState extends State<ReturnForm> {
               child: ListTile(
                 title: Text(line.name),
                 subtitle: Text(
-                  '${_quantity(line.quantity)} ${line.unit} · Rs. ${Money.format(line.amount)}',
+                  '${formatReturnQuantity(line.quantity)} ${line.unit} · Rs. ${Money.format(line.amount)}',
                 ),
                 trailing: IconButton(
                   icon: Icon(LucideIcons.trash2, color: colors.error),
@@ -318,11 +319,4 @@ class _ReturnFormState extends State<ReturnForm> {
       ],
     );
   }
-}
-
-String _quantity(int value) {
-  if (value % 1000 == 0) {
-    return '${value ~/ 1000}';
-  }
-  return '${value ~/ 1000}.${(value % 1000).toString().padLeft(3, '0').replaceFirst(RegExp(r'0+$'), '')}';
 }

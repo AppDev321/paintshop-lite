@@ -1,3 +1,4 @@
+import '../../models/return_quantity.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -8,7 +9,7 @@ import '../../../billing/models/bill.dart';
 import '../../models/return_record.dart';
 
 class ReturnLineForm extends StatefulWidget {
-  const ReturnLineForm({this.item});
+  const ReturnLineForm({super.key, this.item});
   final ReturnableItem? item;
   @override
   State<ReturnLineForm> createState() => _ReturnLineFormState();
@@ -69,7 +70,7 @@ class _ReturnLineFormState extends State<ReturnLineForm> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Available: ${_quantity(widget.item!.quantity)} ${widget.item!.unit}',
+                    'Available: ${formatReturnQuantity(widget.item!.quantity)} ${widget.item!.unit}',
                   ),
                   AppAmountRow(
                     label: 'Original rate',
