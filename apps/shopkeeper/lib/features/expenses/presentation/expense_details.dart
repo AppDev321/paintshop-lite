@@ -55,7 +55,6 @@ class _ExpenseDetailsState extends ConsumerState<_ExpenseDetails> {
             _card([
               Text(e.name, style: theme.textTheme.titleLarge),
               Text(e.date, style: theme.textTheme.bodySmall),
-              if (e.category.isNotEmpty) Text(e.category),
               if (e.cancelled) const Text('Cancel ho gaya'),
               if (!e.cancelled && !e.canEdit)
                 Text(

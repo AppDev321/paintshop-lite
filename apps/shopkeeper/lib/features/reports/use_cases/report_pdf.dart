@@ -162,29 +162,6 @@ class ReportPdf {
               cellStyle: const pw.TextStyle(fontSize: 10),
             ),
           ],
-          if (report.expenseCategories.isNotEmpty) ...[
-            pw.SizedBox(height: 14),
-            pw.Text(
-              'Kharchay ki qisam',
-              style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
-            ),
-            pw.TableHelper.fromTextArray(
-              headers: ['Qisam', 'Kul', 'Ada', 'Baqi'],
-              data: report.expenseCategories
-                  .map(
-                    (e) => [
-                      e.name,
-                      Money.format(e.amount),
-                      Money.format(e.paid),
-                      Money.format(e.pending),
-                    ],
-                  )
-                  .toList(),
-              headerDecoration: const pw.BoxDecoration(color: PdfStyle.pale),
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
-              cellStyle: const pw.TextStyle(fontSize: 10),
-            ),
-          ],
           if (report.painters.isNotEmpty) ...[
             pw.SizedBox(height: 14),
             pw.Text(

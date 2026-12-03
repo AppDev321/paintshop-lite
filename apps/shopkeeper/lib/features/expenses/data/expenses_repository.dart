@@ -100,7 +100,7 @@ class ExpensesRepository {
       '''SELECT e.*,coalesce(c.name,'') AS category,
         coalesce((SELECT sum(p.amount) FROM expense_payments p WHERE p.shop_id=e.shop_id AND p.expense_id=e.id AND p.status='confirmed'),0) AS paid
         FROM expenses e LEFT JOIN expense_categories c ON c.shop_id=e.shop_id AND c.id=e.category_id
-        WHERE e.shop_id=? AND (?='' OR e.id=?) AND (instr(lower(e.name),?)>0 OR instr(e.business_date,?)>0 OR instr(lower(coalesce(c.name,'')),?)>0)
+        WHERE e.shop_id=? AND (?='' OR e.id=?) AND (instr(lower(e.name),?)>0 OR instr(e.business_date,?)>0)
         AND (?='' OR e.business_date>=?) AND (?='' OR e.business_date<=?)
         ORDER BY e.business_date DESC,e.created_at DESC,e.id DESC LIMIT 40 OFFSET CAST(? AS INTEGER)''',
       [
@@ -109,7 +109,6 @@ class ExpensesRepository {
         id ?? '',
         search.toLowerCase(),
         search,
-        search.toLowerCase(),
         startDate,
         startDate,
         endDate,
@@ -246,29 +245,6 @@ class ExpensesRepository {
         .toList();
   }
 
-  Future<String?> _category(
-    ActivationDetails d,
-    String name,
-    String now,
-  ) async {
-    if (name.trim().isEmpty) {
-      return null;
-    }
-    final rows = await _query(
-      'SELECT id FROM expense_categories WHERE shop_id=? AND lower(name)=lower(?) AND is_active=1',
-      [d.shopId, name.trim()],
-    );
-    if (rows.isNotEmpty) {
-      return rows.first.read<String>('id');
-    }
-    final id = _uuid.v4();
-    await db.customStatement(
-      'INSERT INTO expense_categories (id,shop_id,name,created_at,updated_at) VALUES (?,?,?,?,?)',
-      [id, d.shopId, name.trim(), now, now],
-    );
-    return id;
-  }
-
   Future<void> save(ExpenseInput input) async {
     final now = DateTime.now().toUtc().toIso8601String();
     final date = DateTime.tryParse(input.date);
@@ -287,7 +263,7 @@ class ExpensesRepository {
     await db.transaction(() async {
       final actor = await _actor(d);
       final id = _uuid.v4(), op = _uuid.v4();
-      final category = await _category(d, input.category, now);
+      const String? category = null;
       await db.customStatement(
         'INSERT INTO expenses (id,shop_id,worker_id,device_id,business_date,name,category_id,amount,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
         [
@@ -503,7 +479,7 @@ class ExpensesRepository {
         throw StateError('Purane kharchay ki tareekh change nahi ho sakti.');
       }
       final op = _uuid.v4();
-      final category = await _category(d, input.category, now);
+      final category = (await _query('SELECT category_id FROM expenses WHERE shop_id=? AND id=?', [d.shopId, id])).single.readNullable<String>('category_id');
       final entries = <Map<String, Object?>>[];
       if (old.amount != input.amount || old.date != input.date) {
         final original = (await _query(

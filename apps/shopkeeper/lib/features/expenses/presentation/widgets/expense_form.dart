@@ -34,9 +34,6 @@ class _ExpenseFormState extends State<ExpenseForm> {
   late final _amount = TextEditingController(
     text: widget.editing ? Money.format(widget.expense!.amount) : '',
   );
-  late final _category = TextEditingController(
-    text: widget.editing ? widget.expense!.category : '',
-  );
   late final _notes = TextEditingController(
     text: widget.editing ? widget.expense!.notes : '',
   );
@@ -60,7 +57,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _amount, _category, _notes, _paid]) {
+    for (final c in [_name, _amount, _notes, _paid]) {
       c.dispose();
     }
     super.dispose();
@@ -100,7 +97,6 @@ class _ExpenseFormState extends State<ExpenseForm> {
                       label: Text(item.name),
                       onPressed: () => setState(() {
                         _name.text = item.name;
-                        _category.text = item.category;
                       }),
                     ),
                 ],
@@ -114,12 +110,6 @@ class _ExpenseFormState extends State<ExpenseForm> {
               controller: _name,
               validator: (v) =>
                   (v ?? '').trim().isEmpty ? 'Naam likhein.' : null,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Category (optional)',
-              controller: _category,
-              prefixIcon: LucideIcons.tag,
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
@@ -249,7 +239,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                           amount,
                           paid,
                           _account,
-                          _category.text,
+                          '',
                           _notes.text,
                         ),
                       );

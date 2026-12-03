@@ -203,7 +203,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
-            label: 'Naam, category ya tareekh',
+            label: 'Naam ya tareekh',
             controller: _search,
             prefixIcon: LucideIcons.search,
             onChanged: (_) {
@@ -353,9 +353,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            e.category.isEmpty
-                                                ? status
-                                                : '${e.category} · $status',
+                                            status,
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(color: color),
                                           ),

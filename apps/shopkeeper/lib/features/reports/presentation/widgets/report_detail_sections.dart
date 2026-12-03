@@ -45,15 +45,7 @@ class ReportDetailSections extends StatelessWidget {
           ReportMetric('Ada kiya', report.expensesPaid, color: colors.error),
           ReportMetric('Kul baqi', report.expensesPending, color: colors.error),
         ]),
-        for (final category in report.expenseCategories) ...[
-          const SizedBox(height: AppSpacing.md),
-          Text(category.name, style: theme.textTheme.titleSmall),
-          const SizedBox(height: AppSpacing.sm),
-          ReportMetrics(items: [
-            ReportMetric('Naya kharcha', category.amount),
-            ReportMetric('Ada kiya', category.paid, color: colors.error),
-            ReportMetric('Baqi', category.pending, color: colors.error),
-          ]),
+      ]),
         ],
       ]),
       const SizedBox(height: AppSpacing.md),
