@@ -539,7 +539,7 @@ class AccountsService {
       op,
       'deactivate_account',
       id,
-      {'id': id, 'is_active': false},
+      {'id': id, 'is_active': false, 'version': account.read<int>('version') + 1},
     );
   });
 
@@ -574,7 +574,7 @@ class AccountsService {
       op,
       'archive_account',
       id,
-      {'id': id, 'is_active': false},
+      {'id': id, 'is_active': false, 'version': rows.single.read<int>('version') + 1},
     );
   });
 

@@ -2,10 +2,11 @@
 -- Verify create worker + cash account atomicity, same operation replay,
 -- changed payload rejection, duplicate name, stale worker version,
 -- nonzero cash deactivation rejection, cross-tenant actor and target denial.
--- Zero-opening bank/wallet create is supported; nonzero opening must fail
--- without inserting account, ledger, audit, change log or receipt.
--- Account rename/archive/deactivate and repair initialization need explicit
--- versioned payloads and financial handlers before enabling client dispatch.
+-- Test zero and nonzero opening, balanced postings, exact replay, invalid entry IDs,
+-- wrong account/amount, stale version, and competing opening-equity IDs.
+-- Account rename/archive/deactivate now require the next record version.
+-- Legacy queued status operations without version need explicit reconciliation.
+-- Repair initialization and other financial handlers remain pending.
 -- Existing outbox lacks actor ID: preserve actor from durable audit/operation
 -- envelope in a subsequent local schema change; never infer current worker.
 BEGIN;
