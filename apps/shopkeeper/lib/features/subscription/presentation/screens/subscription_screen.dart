@@ -132,15 +132,15 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                               if (license.isLifetime)
                                 const Text('Lifetime — koi expiry nahi')
                               else ...[
-                              Text('Expiry: ${_date(license.expiresAt)}'),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Baqi din: ${_remainingDays(license.expiresAt)}',
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Grace period khatam: ${_date(license.graceEndsAt)}',
-                              ),
+                                Text('Expiry: ${_date(license.expiresAt)}'),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Baqi din: ${_remainingDays(license.expiresAt)}',
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Grace period khatam: ${_date(license.graceEndsAt)}',
+                                ),
                               ],
                               if (status == LicenseStatus.gracePeriod) ...[
                                 const SizedBox(height: 8),
@@ -183,11 +183,13 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                     ),
                     const SizedBox(height: 24),
                     FilledButton.icon(
-                        onPressed: () => context.go('/license-renewal'),
-                        icon: const Icon(Icons.upload_file),
-                        label: const Text('Offline License Import'),
-                      ),
-                    if (license != null && status != LicenseStatus.invalid && status != LicenseStatus.clockRollback)
+                      onPressed: () => context.go('/license-renewal'),
+                      icon: const Icon(Icons.upload_file),
+                      label: const Text('Offline License Import'),
+                    ),
+                    if (license != null &&
+                        status != LicenseStatus.invalid &&
+                        status != LicenseStatus.clockRollback)
                       OutlinedButton.icon(
                         onPressed: _renewing ? null : _renew,
                         icon: const Icon(Icons.sync),

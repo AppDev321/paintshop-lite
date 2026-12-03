@@ -105,7 +105,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                       'Grace period',
                       'Expired',
                       'Active',
-                        'Lifetime',
+                      'Lifetime',
                       'No subscription',
                       'Suspended',
                     ])
@@ -141,7 +141,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                             children: [
                               Chip(label: Text(r.status)),
                               Text(
-                                r.isLifetime ? 'No expiry' : 'Due: ${billingDate(r.subscription?['expires_at'])}',
+                                r.isLifetime
+                                    ? 'No expiry'
+                                    : 'Due: ${billingDate(r.subscription?['expires_at'])}',
                               ),
                               if (r.daysRemaining != null)
                                 Text(
@@ -154,7 +156,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                                   'Last payment: ${rupees(r.subscription?['amount'])}',
                                 ),
                               AppButton(
-                                label: r.isLifetime ? 'Change plan' : 'Renew / change plan',
+                                label: r.isLifetime
+                                    ? 'Change plan'
+                                    : 'Renew / change plan',
                                 onPressed: () => showDialog<bool>(
                                   context: context,
                                   builder: (_) => PaymentDialog(summary: r),

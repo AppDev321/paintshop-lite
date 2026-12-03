@@ -43,7 +43,11 @@ class OnlineRenewalService {
   Duration _interval = const Duration(minutes: 5);
 
   Object? _decodeError(String raw) {
-    try { return jsonDecode(raw); } catch (_) { return null; }
+    try {
+      return jsonDecode(raw);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> refresh({bool automatic = false}) async {
@@ -63,7 +67,9 @@ class OnlineRenewalService {
         deviceId: details.deviceId,
       );
       if (current.license == null ||
-          (automatic && current.license?.connectivityMode != ConnectivityMode.onlineOffline) ||
+          (automatic &&
+              current.license?.connectivityMode !=
+                  ConnectivityMode.onlineOffline) ||
           current.status == LicenseStatus.invalid ||
           current.status == LicenseStatus.clockRollback) {
         if (automatic) return false;
@@ -123,10 +129,18 @@ class OnlineRenewalService {
       final raw = error.details;
       final data = raw is String ? _decodeError(raw) : raw;
       final code = data is Map ? data['error'] : null;
-      if (error.status == 403 && const ['DEVICE_NOT_FOUND', 'SHOP_INACTIVE', 'SUBSCRIPTION_REQUIRED'].contains(code)) {
+      if (error.status == 403 &&
+          const [
+            'DEVICE_NOT_FOUND',
+            'SHOP_INACTIVE',
+            'SUBSCRIPTION_REQUIRED',
+          ].contains(code)) {
         final details = await _storage.read();
         if (details != null) {
-          await _access.blockFromServer(shopId: details.shopId, deviceId: details.deviceId);
+          await _access.blockFromServer(
+            shopId: details.shopId,
+            deviceId: details.deviceId,
+          );
         }
       }
       throw RenewalFailure(switch (code) {

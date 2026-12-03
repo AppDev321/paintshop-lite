@@ -121,25 +121,30 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<String>(
                 initialValue: _plan,
-                decoration: const InputDecoration(labelText: 'Subscription plan'),
+                decoration: const InputDecoration(
+                  labelText: 'Subscription plan',
+                ),
                 items: const [
                   DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
                   DropdownMenuItem(value: 'lifetime', child: Text('Lifetime')),
                 ],
-                onChanged: _attempted ? null : (v) => setState(() => _plan = v!),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (_plan == 'monthly') DropdownButtonFormField<int>(
-                initialValue: _months,
-                decoration: const InputDecoration(labelText: 'Months'),
-                items: [
-                  for (final n in [1, 2, 3, 6, 12])
-                    DropdownMenuItem(value: n, child: Text('$n month(s)')),
-                ],
                 onChanged: _attempted
                     ? null
-                    : (v) => setState(() => _months = v!),
+                    : (v) => setState(() => _plan = v!),
               ),
+              const SizedBox(height: AppSpacing.md),
+              if (_plan == 'monthly')
+                DropdownButtonFormField<int>(
+                  initialValue: _months,
+                  decoration: const InputDecoration(labelText: 'Months'),
+                  items: [
+                    for (final n in [1, 2, 3, 6, 12])
+                      DropdownMenuItem(value: n, child: Text('$n month(s)')),
+                  ],
+                  onChanged: _attempted
+                      ? null
+                      : (v) => setState(() => _months = v!),
+                ),
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<String>(
                 initialValue: _method,
@@ -165,11 +170,13 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
                 enabled: !_attempted,
               ),
               const SizedBox(height: AppSpacing.md),
-              Text(_plan == 'lifetime'
-                ? 'Lifetime has no automatic expiry. A new signed license is required on each device.'
-                : widget.summary.isLifetime
-                  ? 'Monthly access replaces lifetime access. The new cycle begins on the payment date. Update the device license to enforce this change.'
-                  : 'Early renewals extend the current period. Late payments start a new period on the payment date.'),
+              Text(
+                _plan == 'lifetime'
+                    ? 'Lifetime has no automatic expiry. A new signed license is required on each device.'
+                    : widget.summary.isLifetime
+                    ? 'Monthly access replaces lifetime access. The new cycle begins on the payment date. Update the device license to enforce this change.'
+                    : 'Early renewals extend the current period. Late payments start a new period on the payment date.',
+              ),
               if (_error != null)
                 Text(
                   _error!,

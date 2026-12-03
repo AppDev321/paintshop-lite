@@ -48,9 +48,13 @@ class ShopLicense {
       throw const FormatException('Lifetime expiry must be null');
     }
     // Internal compatibility value only; lifetime validity never depends on it.
-    final expiresAt = lifetime ? DateTime.utc(9999, 1, 1) : _utcDate(json['expires_at']);
-    if (issuedAt.isBefore(startsAt) || (!lifetime &&
-        (!expiresAt.isAfter(startsAt) || !issuedAt.isBefore(expiresAt.add(Duration(days: grace)))))) {
+    final expiresAt = lifetime
+        ? DateTime.utc(9999, 1, 1)
+        : _utcDate(json['expires_at']);
+    if (issuedAt.isBefore(startsAt) ||
+        (!lifetime &&
+            (!expiresAt.isAfter(startsAt) ||
+                !issuedAt.isBefore(expiresAt.add(Duration(days: grace)))))) {
       throw const FormatException('Invalid license dates');
     }
     return ShopLicense(

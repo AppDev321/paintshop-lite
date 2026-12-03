@@ -89,10 +89,24 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                                   : 'Offline only',
                             ].join(' · '),
                           ),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            IconButton(tooltip: 'Manage access', icon: const Icon(Icons.settings_outlined), onPressed: () => showDialog<void>(context: context, builder: (_) => ShopAccessDialog(shop: s))),
-                            IconButton(tooltip: 'Edit shop', icon: const Icon(Icons.edit_outlined), onPressed: () => _edit(s)),
-                          ]),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Manage access',
+                                icon: const Icon(Icons.settings_outlined),
+                                onPressed: () => showDialog<void>(
+                                  context: context,
+                                  builder: (_) => ShopAccessDialog(shop: s),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Edit shop',
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => _edit(s),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },

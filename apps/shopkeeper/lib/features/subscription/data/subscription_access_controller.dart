@@ -40,16 +40,20 @@ class SubscriptionAccessController {
     }
     final result = await _evaluate(shopId: shopId, deviceId: deviceId);
     if (result.license == null) return result;
-    await _storage.save(StoredLicense(
-      envelope: stored.envelope,
-      revision: stored.revision,
-      payload: stored.payload,
-      lastObservedAt: stored.lastObservedAt,
-      serverBlocked: true,
-    ));
-    return LicenseVerification(LicenseStatus.expired,
+    await _storage.save(
+      StoredLicense(
+        envelope: stored.envelope,
+        revision: stored.revision,
+        payload: stored.payload,
+        lastObservedAt: stored.lastObservedAt,
+        serverBlocked: true,
+      ),
+    );
+    return LicenseVerification(
+      LicenseStatus.expired,
       license: result.license,
-      reason: 'Admin ne access rok di hai. Admin se rabta karein.');
+      reason: 'Admin ne access rok di hai. Admin se rabta karein.',
+    );
   });
 
   Future<LicenseVerification> _serialize(
@@ -100,8 +104,11 @@ class SubscriptionAccessController {
       }
       if (stored?.serverBlocked == true &&
           (candidate == null || license.revision <= stored!.revision)) {
-        return LicenseVerification(LicenseStatus.expired, license: license,
-          reason: 'Admin ne access rok di hai. Naya license hasil karein.');
+        return LicenseVerification(
+          LicenseStatus.expired,
+          license: license,
+          reason: 'Admin ne access rok di hai. Naya license hasil karein.',
+        );
       }
       // An expired renewal must not replace a usable license.
       if (candidate != null && result.status == LicenseStatus.expired) {

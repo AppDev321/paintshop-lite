@@ -51,7 +51,8 @@ List<SubscriptionSummary> summarize(
     final id = row['shop_id'].toString();
     final previous = latest[id];
     if (previous == null ||
-        DateTime.parse(row['created_at'].toString()).isAfter(DateTime.parse(previous['created_at'].toString()))) {
+        DateTime.parse(row['created_at'].toString())
+            .isAfter(DateTime.parse(previous['created_at'].toString()))) {
       latest[id] = row;
     }
   }
@@ -59,8 +60,9 @@ List<SubscriptionSummary> summarize(
       .map((s) => SubscriptionSummary(s, latest[s['id']], pakistanDay(now)))
       .toList();
   result.sort(
-    (a, b) =>
-        (a.daysRemaining ?? (a.isLifetime ? 999999 : -999999)).compareTo(b.daysRemaining ?? (b.isLifetime ? 999999 : -999999)),
+    (a, b) => (a.daysRemaining ?? (a.isLifetime ? 999999 : -999999)).compareTo(
+      b.daysRemaining ?? (b.isLifetime ? 999999 : -999999),
+    ),
   );
   return result;
 }
