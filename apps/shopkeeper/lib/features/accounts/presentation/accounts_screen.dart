@@ -189,11 +189,13 @@ class _AccountsContentState extends State<_AccountsContent> {
       builder: (_) => AccountHistory(
         initialDates: _dates,
         account: account,
-        load: (offset, start, end) => controller.history(
+        loadGroups: (start, end) => controller.movementGroups(account.id, start, end),
+        load: (offset, start, end, group) => controller.history(
           account.id,
           offset: offset,
           startDate: start,
           endDate: end,
+          group: group,
         ),
         loadPeriod: (start, end) => controller.period(account.id, start, end),
         canManage: state.isOwner && (account.canManage || account.canRemove),

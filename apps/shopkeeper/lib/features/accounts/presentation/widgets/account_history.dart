@@ -20,6 +20,7 @@ class AccountHistory extends StatefulWidget {
     required this.load,
     required this.canManage,
     required this.loadPeriod,
+    required this.loadGroups,
     this.initialDates,
   });
 
@@ -29,8 +30,10 @@ class AccountHistory extends StatefulWidget {
     int offset,
     String start,
     String end,
+    String group,
   )
   load;
+  final Future<List<AccountMovementGroup>> Function(String start, String end) loadGroups;
   final bool canManage;
   final Future<AccountPeriod> Function(String start, String end) loadPeriod;
 
@@ -40,38 +43,23 @@ class AccountHistory extends StatefulWidget {
 
 class _AccountHistoryState extends State<AccountHistory> {
   late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
-  late Future<List<AccountTransaction>> _history = widget.load(
-    0,
-    _dates.start,
-    _dates.end,
-  );
-  late Future<AccountPeriod> _period = widget.loadPeriod(
-    _dates.start,
-    _dates.end,
-  );
-  bool _more = true, _busy = false;
-  int _generation = 0;
+  late Future<List<AccountMovementGroup>> _groups =
+      widget.loadGroups(_dates.start, _dates.end);
+  late Future<AccountPeriod> _period = widget.loadPeriod(_dates.start, _dates.end);
   Account get account => widget.account;
-  Future<void> _next() async {
-    if (_busy) return;
-    final generation = _generation;
-    setState(() => _busy = true);
-    try {
-      final current = await _history;
-      final next = await widget.load(current.length, _dates.start, _dates.end);
-      if (mounted && generation == _generation) {
-        setState(() {
-          _more = next.length == 30;
-          _history = Future.value([...current, ...next]);
-        });
-      }
-    } catch (_) {
-      if (mounted && generation == _generation) {
-        showAppMessage(context, 'History load nahi hui.', isError: true);
-      }
-    } finally {
-      if (mounted && generation == _generation) setState(() => _busy = false);
-    }
+
+  void _openGroup(AccountMovementGroup group) {
+    final dates = _dates;
+    showAppBottomSheet<void>(
+      context,
+      title: group.label,
+      builder: (_) => _GroupHistory(
+        account: account,
+        dates: dates,
+        group: group,
+        load: widget.load,
+      ),
+    );
   }
 
   Widget _amount(String label, int amount, {Color? color}) => Padding(
@@ -89,8 +77,8 @@ class _AccountHistoryState extends State<AccountHistory> {
   );
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<AccountTransaction>>(
-    future: _history,
+  Widget build(BuildContext context) => FutureBuilder<List<AccountMovementGroup>>(
+    future: _groups,
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) return const AppLoading();
       if (snapshot.hasError) {
@@ -99,7 +87,7 @@ class _AccountHistoryState extends State<AccountHistory> {
       if (!snapshot.hasData) {
         return const AppLoading();
       }
-      final transactions = snapshot.data!;
+      final groups = snapshot.data!;
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,10 +125,7 @@ class _AccountHistoryState extends State<AccountHistory> {
             value: _dates,
             onChanged: (value) => setState(() {
               _dates = value;
-              _generation++;
-              _busy = false;
-              _more = true;
-              _history = widget.load(0, value.start, value.end);
+              _groups = widget.loadGroups(value.start, value.end);
               _period = widget.loadPeriod(value.start, value.end);
             }),
           ),
@@ -183,27 +168,41 @@ class _AccountHistoryState extends State<AccountHistory> {
             },
           ),
           const SizedBox(height: AppSpacing.lg),
-          if (transactions.isEmpty)
-            const AppEmptyState(
-              message: 'Abhi koi entry nahi hai.',
-              icon: Icons.receipt_long_outlined,
-            )
-          else
-            for (var i = 0; i < transactions.length; i++)
-              AppDateGroup(
-                date: transactions[i].businessDate,
-                previous: i == 0 ? null : transactions[i - 1].businessDate,
-                child: _TransactionCard(
-                  account: account,
-                  transaction: transactions[i],
+          if (groups.isEmpty)
+            const AppEmptyState(message: 'Abhi koi entry nahi hai.', icon: Icons.receipt_long_outlined)
+          else ...[
+            Text('Raqam ki tafseel', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            for (final group in groups)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    title: Text(group.label),
+                    subtitle: Text('${group.count} entries'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            if (group.incoming > 0)
+                              Text('+ Rs. ${Money.format(group.incoming)}', style: const TextStyle(color: AppColors.primary)),
+                            if (group.outgoing > 0)
+                              Text('- Rs. ${Money.format(group.outgoing)}', style: const TextStyle(color: AppColors.error)),
+                          ],
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        const Icon(LucideIcons.chevronRight, size: 16),
+                      ],
+                    ),
+                    onTap: () => _openGroup(group),
+                  ),
                 ),
               ),
-          if (_more && transactions.isNotEmpty && transactions.length % 30 == 0)
-            AppButton(
-              label: 'Aur dekhein',
-              onPressed: _busy ? null : _next,
-              style: AppButtonStyle.text,
-            ),
+          ],
         ],
       );
     },
@@ -348,4 +347,60 @@ class _TransactionCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _GroupHistory extends StatefulWidget {
+  const _GroupHistory({required this.account, required this.dates, required this.group, required this.load});
+  final Account account;
+  final HistoryDates dates;
+  final AccountMovementGroup group;
+  final Future<List<AccountTransaction>> Function(int, String, String, String) load;
+  @override
+  State<_GroupHistory> createState() => _GroupHistoryState();
+}
+
+class _GroupHistoryState extends State<_GroupHistory> {
+  final _rows = <AccountTransaction>[];
+  bool _busy = false, _more = true, _error = false;
+  @override
+  void initState() {
+    super.initState();
+    _next();
+  }
+
+  Future<void> _next() async {
+    if (_busy || !_more) return;
+    setState(() { _busy = true; _error = false; });
+    try {
+      final rows = await widget.load(_rows.length, widget.dates.start, widget.dates.end, widget.group.kind);
+      if (!mounted) return;
+      setState(() { _rows.addAll(rows); _more = rows.length == 30; });
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(widget.dates.label == 'Sab' ? 'Tamam tareekhein' : '${widget.dates.start} se ${widget.dates.end}'),
+      const SizedBox(height: AppSpacing.md),
+      if (widget.group.incoming > 0)
+        Text('Raqam aayi: Rs. ${Money.format(widget.group.incoming)}', style: const TextStyle(color: AppColors.primary)),
+      if (widget.group.outgoing > 0)
+        Text('Raqam gayi: Rs. ${Money.format(widget.group.outgoing)}', style: const TextStyle(color: AppColors.error)),
+      const SizedBox(height: AppSpacing.md),
+      for (var i = 0; i < _rows.length; i++)
+        AppDateGroup(
+          date: _rows[i].businessDate,
+          previous: i == 0 ? null : _rows[i - 1].businessDate,
+          child: _TransactionCard(account: widget.account, transaction: _rows[i]),
+        ),
+      if (_busy) const AppLoading()
+      else if (_more) AppButton(label: _error ? 'Dobara koshish karein' : 'Aur dekhein', onPressed: _next, style: AppButtonStyle.text),
+    ],
+  );
 }

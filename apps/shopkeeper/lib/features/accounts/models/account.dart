@@ -68,3 +68,21 @@ class AccountPeriod {
   const AccountPeriod(this.opening, this.incoming, this.outgoing, this.closing);
   final int opening, incoming, outgoing, closing;
 }
+
+class AccountMovementGroup {
+  const AccountMovementGroup(this.kind, this.incoming, this.outgoing, this.count);
+  final String kind;
+  final int incoming, outgoing, count;
+  String get label => switch (kind) {
+    'sales' => 'Sales ki payment',
+    'expenses' => 'Kharchay',
+    'returns' => 'Maal wapsi',
+    'customers' => 'Customer hisaab',
+    'painters' => 'Painter hisaab',
+    'transfers' => 'Raqam transfer',
+    'adjustments' => 'Balance adjustment',
+    'opening' => 'Opening balance',
+    'owner' => 'Malik ki raqam',
+    _ => 'Doosri raqam',
+  };
+}

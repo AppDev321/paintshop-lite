@@ -125,16 +125,52 @@ class AccountsService {
     );
   }
 
+  static const _movementGroup = """CASE
+        WHEN t.transaction_type IN ('bill_sale','bill_payment','bill_sale_reversal') THEN 'sales'
+        WHEN t.transaction_type LIKE 'expense_%' THEN 'expenses'
+        WHEN t.transaction_type LIKE 'return_%' THEN 'returns'
+        WHEN t.transaction_type LIKE 'customer_%' THEN 'customers'
+        WHEN t.transaction_type LIKE 'painter_%' THEN 'painters'
+        WHEN t.transaction_type LIKE '%transfer%' THEN 'transfers'
+        WHEN t.transaction_type LIKE '%adjustment%' THEN 'adjustments'
+        WHEN t.transaction_type IN ('account_opening','daily_opening_reconcile') THEN 'opening'
+        WHEN t.transaction_type LIKE 'owner_%' THEN 'owner'
+        ELSE 'other' END""";
+
+  Future<List<AccountMovementGroup>> movementGroups(
+    String id, String start, String end,
+  ) async {
+    final d = await setup.details();
+    await _actor(d);
+    final rows = await _query(
+      '''SELECT $_movementGroup AS kind,
+        sum(l.debit_amount) AS incoming, sum(l.credit_amount) AS outgoing,
+        count(*) AS entry_count
+        FROM ledger_entries l JOIN financial_transactions t
+          ON t.shop_id=l.shop_id AND t.id=l.transaction_id
+        WHERE l.shop_id=? AND l.account_id=?
+          AND (?='' OR t.business_date>=?) AND (?='' OR t.business_date<=?)
+          AND NOT (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
+        GROUP BY kind ORDER BY kind''',
+      [d.shopId,id,start,start,end,end,start],
+    );
+    return rows.map((r) => AccountMovementGroup(
+      r.read<String>('kind'), r.read<int>('incoming'),
+      r.read<int>('outgoing'), r.read<int>('entry_count'),
+    )).toList();
+  }
+
   Future<List<AccountTransaction>> history(
     String id, {
     int offset = 0,
     String startDate = '',
     String endDate = '',
+    String group = '',
   }) async {
     final d = await setup.details();
     await _actor(d);
     final rows = await _query(
-      '''SELECT * FROM (SELECT t.id,t.description,t.business_date,t.created_at,
+      '''SELECT * FROM (SELECT $_movementGroup AS movement_group, t.id,t.description,t.business_date,t.created_at,
       l.id AS entry_id,t.transaction_type AS kind,t.source_id,
       coalesce(b.bill_number,rb.bill_number,'') AS sale_number,
       coalesce(nullif(b.customer_name,''),nullif(rb.customer_name,''),c.name,rc.name,p.name,'') AS person,
@@ -161,8 +197,10 @@ class AccountsService {
       LEFT JOIN painters p ON p.shop_id=pp.shop_id AND p.id=pp.painter_id
       WHERE l.shop_id=? AND l.account_id=?) AS history
       WHERE (?='' OR business_date>=?) AND (?='' OR business_date<=?)
+      AND (?='' OR movement_group=?)
+      AND NOT (business_date=? AND kind='daily_opening_reconcile')
       ORDER BY created_at DESC,entry_id DESC LIMIT 30 OFFSET CAST(? AS INTEGER)''',
-      [d.shopId, id, startDate, startDate, endDate, endDate, offset.toString()],
+      [d.shopId, id, startDate, startDate, endDate, endDate, group, group, startDate, offset.toString()],
     );
     return rows
         .map(
