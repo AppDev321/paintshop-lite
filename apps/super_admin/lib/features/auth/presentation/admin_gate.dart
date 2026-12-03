@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -160,6 +161,23 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
                         'Add this setup key to your authenticator app:',
                       ),
                       SelectableText(_secret!),
+                      TextButton.icon(
+                        onPressed: () async {
+                          try {
+                            await Clipboard.setData(ClipboardData(text: _secret!));
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Setup key copied')),
+                            );
+                          } catch (_) {
+                            if (mounted) {
+                              setState(() => _error = 'Could not copy. Select the key manually.');
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.copy),
+                        label: const Text('Copy setup key'),
+                      ),
                     ],
                     if (_factor != null)
                       AppTextField(
