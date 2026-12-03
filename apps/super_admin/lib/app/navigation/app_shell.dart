@@ -5,6 +5,7 @@ import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_destinations.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AppShell extends StatelessWidget {
@@ -52,7 +53,13 @@ class AppShell extends StatelessWidget {
               _go(context, i);
             },
           ),
-        ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () async { await Supabase.instance.client.auth.signOut(); }),
+        ListTile(
+          leading: const Icon(Icons.logout),
+          title: const Text('Sign out'),
+          onTap: () async {
+            await Supabase.instance.client.auth.signOut();
+          },
+        ),
       ],
     );
   }

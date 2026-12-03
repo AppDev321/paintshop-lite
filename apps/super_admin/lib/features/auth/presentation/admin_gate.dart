@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../controllers/admin_auth_controller.dart';
@@ -10,22 +11,32 @@ class AdminGate extends ConsumerWidget {
   final Widget child;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(adminAccessProvider).when(
-      loading: () => const Scaffold(body: AppLoading()),
-      error: (_, _) => Scaffold(body: AppErrorState(
-        message: 'Admin access could not be verified.',
-        onRetry: () => ref.invalidate(adminAccessProvider))),
-      data: (access) => switch (access['status']) {
-        'authorized' => child,
-        'signed_out' => const _AuthForm(mfa: false),
-        'mfa_required' => const _AuthForm(mfa: true),
-        _ => Scaffold(body: AppEmptyState(message: 'Admin access denied.',
-          actionLabel: 'Sign out', onAction: () async {
-            await ref.read(adminAuthRepositoryProvider).signOut();
-            ref.invalidate(adminAccessProvider);
-          })),
-      },
-    );
+    return ref
+        .watch(adminAccessProvider)
+        .when(
+          loading: () => const Scaffold(body: AppLoading()),
+          error: (_, _) => Scaffold(
+            body: AppErrorState(
+              message: 'Admin access could not be verified.',
+              onRetry: () => ref.invalidate(adminAccessProvider),
+            ),
+          ),
+          data: (access) => switch (access['status']) {
+            'authorized' => child,
+            'signed_out' => const _AuthForm(mfa: false),
+            'mfa_required' => const _AuthForm(mfa: true),
+            _ => Scaffold(
+              body: AppEmptyState(
+                message: 'Admin access denied.',
+                actionLabel: 'Sign out',
+                onAction: () async {
+                  await ref.read(adminAuthRepositoryProvider).signOut();
+                  ref.invalidate(adminAccessProvider);
+                },
+              ),
+            ),
+          },
+        );
   }
 }
 
@@ -44,12 +55,18 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
   bool _busy = false;
   @override
   void dispose() {
-    _email.dispose(); _password.dispose(); _code.dispose();
+    _email.dispose();
+    _password.dispose();
+    _code.dispose();
     super.dispose();
   }
+
   Future<void> _submit() async {
     if (_busy) return;
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final repo = ref.read(adminAuthRepositoryProvider);
       if (!widget.mfa) {
@@ -71,7 +88,9 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Unable to verify. Check your details and try again.');
+        setState(
+          () => _error = 'Unable to verify. Check your details and try again.',
+        );
       }
     } finally {
       if (mounted) {
@@ -79,40 +98,96 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
       }
     }
   }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420),
-        child: Card(child: Padding(padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Icon(Icons.store_outlined, size: 40, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: AppSpacing.md),
-            Text('Paint Shop Admin', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.lg),
-            if (!widget.mfa) ...[
-              AppTextField(label: 'Email', controller: _email, keyboardType: TextInputType.emailAddress),
-              const SizedBox(height: AppSpacing.md),
-              AppTextField(label: 'Password', controller: _password, obscureText: true),
-            ] else ...[
-              const Text('Two-step verification'),
-              if (_secret != null) ...[
-                const Text('Add this setup key to your authenticator app:'),
-                SelectableText(_secret!),
-              ],
-              if (_factor != null) AppTextField(label: 'Authenticator code', controller: _code, keyboardType: TextInputType.number),
-            ],
-            if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            const SizedBox(height: AppSpacing.lg),
-            AppButton(label: !widget.mfa ? 'Sign in' : _factor == null ? 'Set up verification' : 'Verify',
-              loading: _busy, fullWidth: true, onPressed: _submit),
-            if (widget.mfa) TextButton(onPressed: _busy ? null : () async {
-              await ref.read(adminAuthRepositoryProvider).signOut();
-              ref.invalidate(adminAccessProvider);
-            }, child: const Text('Sign out')),
-          ]),
-        )),
+    body: Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(
+                    Icons.store_outlined,
+                    size: 40,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    'Paint Shop Admin',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (!widget.mfa) ...[
+                    AppTextField(
+                      label: 'Email',
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      label: 'Password',
+                      controller: _password,
+                      obscureText: true,
+                    ),
+                  ] else ...[
+                    const Text('Two-step verification'),
+                    if (_secret != null) ...[
+                      const Text(
+                        'Add this setup key to your authenticator app:',
+                      ),
+                      SelectableText(_secret!),
+                    ],
+                    if (_factor != null)
+                      AppTextField(
+                        label: 'Authenticator code',
+                        controller: _code,
+                        keyboardType: TextInputType.number,
+                      ),
+                  ],
+                  if (_error != null)
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppButton(
+                    label: !widget.mfa
+                        ? 'Sign in'
+                        : _factor == null
+                        ? 'Set up verification'
+                        : 'Verify',
+                    loading: _busy,
+                    fullWidth: true,
+                    onPressed: _submit,
+                  ),
+                  if (widget.mfa)
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              await ref
+                                  .read(adminAuthRepositoryProvider)
+                                  .signOut();
+                              ref.invalidate(adminAccessProvider);
+                            },
+                      child: const Text('Sign out'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-    )),
+    ),
   );
 }

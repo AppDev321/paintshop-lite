@@ -1,8 +1,10 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
+
 import '../../core/widgets/app_feedback.dart';
 
 import '../../core/theme/app_dimensions.dart';
@@ -31,15 +33,20 @@ class _AppShellState extends State<AppShell> {
       context.go('/');
       return;
     }
-    if (_exitDialogOpen || kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (_exitDialogOpen ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
     _exitDialogOpen = true;
     try {
-      final confirmed = await showAppConfirmation(context,
+      final confirmed = await showAppConfirmation(
+        context,
         title: 'App band karein?',
         message: 'Kya aap Paint Shop band karna chahte hain?',
-        confirmLabel: 'App band karein', cancelLabel: 'Nahi');
+        confirmLabel: 'App band karein',
+        cancelLabel: 'Nahi',
+      );
       if (confirmed && mounted) await SystemNavigator.pop();
     } finally {
       _exitDialogOpen = false;
@@ -141,47 +148,58 @@ class _AppShellState extends State<AppShell> {
                   ),
                 )
               : PopScope(
-                canPop: false,
-                onPopInvokedWithResult: (didPop, _) { if (!didPop) _back(); },
-                child: Scaffold(
-                  appBar: AppBar(
-                    automaticallyImplyLeading: false,
-                    leading: selected == 0 ? null : BackButton(onPressed: _back),
-                    title: Text(appDestinations[selected].label),
-                  ),
-                  body: SafeArea(
-                    child: Column(
-                      children: [
-                        const LicenseNotice(),
-                        Expanded(child: widget.child),
+                  canPop: false,
+                  onPopInvokedWithResult: (didPop, _) {
+                    if (!didPop) _back();
+                  },
+                  child: Scaffold(
+                    appBar: AppBar(
+                      automaticallyImplyLeading: false,
+                      leading: selected == 0
+                          ? null
+                          : BackButton(onPressed: _back),
+                      title: Text(appDestinations[selected].label),
+                    ),
+                    body: SafeArea(
+                      child: Column(
+                        children: [
+                          const LicenseNotice(),
+                          Expanded(child: widget.child),
+                        ],
+                      ),
+                    ),
+                    bottomNavigationBar: NavigationBar(
+                      selectedIndex: selected < 3
+                          ? selected
+                          : (location == '/workers' || location == '/settings'
+                                ? 3
+                                : 0),
+                      onDestinationSelected: (index) {
+                        if (index == 3) {
+                          _showMore(context);
+                        } else {
+                          _go(context, index);
+                        }
+                      },
+                      destinations: [
+                        for (final item in appDestinations.take(3))
+                          NavigationDestination(
+                            icon: Icon(item.icon),
+                            selectedIcon: Icon(
+                              item.icon,
+                              color: AppTheme.light.colorScheme.primary,
+                            ),
+                            label: item.label,
+                          ),
+                        const NavigationDestination(
+                          icon: Icon(LucideIcons.ellipsis),
+                          selectedIcon: Icon(LucideIcons.ellipsis),
+                          label: 'More',
+                        ),
                       ],
                     ),
                   ),
-                  bottomNavigationBar: NavigationBar(
-                    selectedIndex: selected < 3 ? selected : (location == '/workers' || location == '/settings' ? 3 : 0),
-                    onDestinationSelected: (index) {
-                      if (index == 3) {
-                        _showMore(context);
-                      } else {
-                        _go(context, index);
-                      }
-                    },
-                    destinations: [
-                      for (final item in appDestinations.take(3))
-                        NavigationDestination(
-                          icon: Icon(item.icon),
-                          selectedIcon: Icon(item.icon, color: AppTheme.light.colorScheme.primary),
-                          label: item.label,
-                        ),
-                      const NavigationDestination(
-                        icon: Icon(LucideIcons.ellipsis),
-                        selectedIcon: Icon(LucideIcons.ellipsis),
-                        label: 'More',
-                      ),
-                    ],
-                  ),
                 ),
-              ),
         );
       },
     );

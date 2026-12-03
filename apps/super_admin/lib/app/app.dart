@@ -14,7 +14,8 @@ class PaintShopApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: appRouter,
-      builder: (context, child) => AdminGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) =>
+          AdminGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }

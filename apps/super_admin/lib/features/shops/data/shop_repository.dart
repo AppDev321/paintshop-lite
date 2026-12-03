@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../core/config/supabase_provider.dart';
 
-final shopRepositoryProvider = Provider<ShopRepository>((ref) =>
-    ShopRepository(ref.watch(supabaseProvider)));
+final shopRepositoryProvider = Provider<ShopRepository>(
+  (ref) => ShopRepository(ref.watch(supabaseProvider)),
+);
 
 class ShopRepository {
   ShopRepository(this.client);
@@ -13,9 +15,14 @@ class ShopRepository {
     final rows = <Map<String, dynamic>>[];
     const pageSize = 100;
     for (var offset = 0; ; offset += pageSize) {
-      final page = await client.from('shops')
-          .select('id,name,owner_name,phone,address,status,connectivity_mode,max_devices')
-          .order('name').order('id').range(offset, offset + pageSize - 1);
+      final page = await client
+          .from('shops')
+          .select(
+            'id,name,owner_name,phone,address,status,connectivity_mode,max_devices',
+          )
+          .order('name')
+          .order('id')
+          .range(offset, offset + pageSize - 1);
       rows.addAll(page);
       if (page.length < pageSize) return rows;
     }
@@ -25,7 +32,11 @@ class ShopRepository {
     if (id == null) {
       await client.from('shops').insert(data);
     } else {
-      final rows = await client.from('shops').update(data).eq('id', id).select('id');
+      final rows = await client
+          .from('shops')
+          .update(data)
+          .eq('id', id)
+          .select('id');
       if (rows.isEmpty) throw StateError('Shop not found or access denied');
     }
   }
@@ -34,9 +45,13 @@ class ShopRepository {
     final rows = <Map<String, dynamic>>[];
     const size = 100;
     for (var offset = 0; ; offset += size) {
-      final page = await client.from('shop_subscriptions')
-          .select('id,shop_id,amount,starts_at,expires_at,status,payment_method,paid_at,payment_reference,billing_anchor_day')
-          .order('expires_at', ascending: false).order('id')
+      final page = await client
+          .from('shop_subscriptions')
+          .select(
+            'id,shop_id,amount,starts_at,expires_at,status,payment_method,paid_at,payment_reference,billing_anchor_day',
+          )
+          .order('expires_at', ascending: false)
+          .order('id')
           .range(offset, offset + size - 1);
       rows.addAll(page);
       if (page.length < size) return rows;

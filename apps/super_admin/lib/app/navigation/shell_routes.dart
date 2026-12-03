@@ -19,13 +19,12 @@ ShellRoute buildAppShellRoute(
       for (final destination in appDestinations.skip(1))
         GoRoute(
           path: destination.path,
-          builder: (context, state) =>
-              switch (destination.path) {
-                '/shops' => const ShopScreen(),
-                '/subscriptions' => const SubscriptionScreen(),
-                '/payments' => const PaymentHistoryScreen(),
-                _ => ModulePlaceholder(title: destination.label),
-              },
+          builder: (context, state) => switch (destination.path) {
+            '/shops' => const ShopScreen(),
+            '/subscriptions' => const SubscriptionScreen(),
+            '/payments' => const PaymentHistoryScreen(),
+            _ => ModulePlaceholder(title: destination.label),
+          },
         ),
     ],
   );
