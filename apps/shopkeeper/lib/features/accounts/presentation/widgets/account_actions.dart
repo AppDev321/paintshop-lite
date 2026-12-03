@@ -32,7 +32,7 @@ class AccountActions extends StatelessWidget {
         children: [
           Expanded(
             child: AppButton(
-              label: 'Owner Funds',
+              label: 'Malik ki raqam',
               icon: Icons.account_balance_wallet_outlined,
               style: AppButtonStyle.secondary,
               fullWidth: true,
@@ -56,7 +56,7 @@ class AccountActions extends StatelessWidget {
         children: [
           Expanded(
             child: AppButton(
-              label: 'Adjustment',
+              label: 'Raqam adjustment',
               icon: Icons.tune,
               style: AppButtonStyle.secondary,
               fullWidth: true,
@@ -76,7 +76,6 @@ class AccountActions extends StatelessWidget {
         ],
       ),
       const SizedBox(height: AppSpacing.lg),
-      const Divider(),
       const SizedBox(height: AppSpacing.sm),
       Row(
         children: [

@@ -119,6 +119,8 @@ class _AccountDailyHistoryState extends State<AccountDailyHistory> {
       child: ExpansionTile(
         key: PageStorageKey('account-day-$day'),
         initiallyExpanded: first,
+        shape: const Border(),
+        collapsedShape: const Border(),
         leading: const Icon(Icons.calendar_today_outlined),
         title: Text(label, style: theme.textTheme.titleSmall),
         subtitle: Text(

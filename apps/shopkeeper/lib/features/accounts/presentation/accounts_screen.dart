@@ -306,6 +306,8 @@ class _AccountsContentState extends State<_AccountsContent> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Card(
+                margin: EdgeInsets.zero,
+                color: Theme.of(context).colorScheme.primaryContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Column(

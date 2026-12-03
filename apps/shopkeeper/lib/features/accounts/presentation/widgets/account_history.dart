@@ -13,6 +13,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_history_dates.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../../core/widgets/finance_metrics.dart';
 import '../../models/account.dart';
 
 enum HistoryAction { edit, deactivate }
@@ -76,20 +77,6 @@ class _AccountHistoryState extends State<AccountHistory> {
       ),
     );
   }
-
-  Widget _amount(String label, int amount, {Color? color}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        const SizedBox(width: AppSpacing.sm),
-        Text(
-          'Rs. ${Money.format(amount)}',
-          style: TextStyle(color: color, fontWeight: FontWeight.w600),
-        ),
-      ],
-    ),
-  );
 
   @override
   Widget build(
@@ -164,27 +151,28 @@ class _AccountHistoryState extends State<AccountHistory> {
               final p = snapshot.data!;
               return Card(
                 margin: EdgeInsets.zero,
+                color: Theme.of(context).colorScheme.primaryContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Selected tareekh ka hisaab',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+                      Text('Akhir mein baqi', style: Theme.of(context).textTheme.titleSmall),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text('Rs. ${Money.format(p.closing)}',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: p.closing < 0 ? AppColors.error : AppColors.primary,
+                          fontWeight: FontWeight.w700)),
                       const SizedBox(height: AppSpacing.md),
-                      _amount('Shuru ki raqam', p.opening),
-                      _amount(
-                        'Raqam aayi',
-                        p.incoming,
-                        color: AppColors.primary,
-                      ),
-                      _amount('Raqam gayi', p.outgoing, color: AppColors.error),
-                      const Divider(),
-                      if (p.openingChange != 0)
-                        _amount('Opening ka farq', p.openingChange),
-                      _amount('Akhir mein baqi', p.closing),
+                      ReportMetrics(items: [
+                        ReportMetric('Opening', p.opening),
+                        ReportMetric('Raqam aayi', p.incoming, color: AppColors.primary),
+                        ReportMetric('Raqam gayi', p.outgoing, color: AppColors.error),
+                      ]),
+                      if (p.openingChange != 0) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        ReportMetrics(items: [ReportMetric('Opening ka farq', p.openingChange)]),
+                      ],
                     ],
                   ),
                 ),
@@ -208,36 +196,24 @@ class _AccountHistoryState extends State<AccountHistory> {
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Card(
                   margin: EdgeInsets.zero,
-                  child: ListTile(
-                    title: Text(group.label),
-                    subtitle: Text('${group.count} entries'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            if (group.incoming > 0)
-                              Text(
-                                '+ Rs. ${Money.format(group.incoming)}',
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            if (group.outgoing > 0)
-                              Text(
-                                '- Rs. ${Money.format(group.outgoing)}',
-                                style: const TextStyle(color: AppColors.error),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(onTap: () => _openGroup(group), child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [
+                        Expanded(child: Text(group.label, style: Theme.of(context).textTheme.titleSmall)),
+                        Text('${group.count} entries', style: Theme.of(context).textTheme.bodySmall),
+                        const SizedBox(width: AppSpacing.xs),
                         const Icon(LucideIcons.chevronRight, size: 16),
-                      ],
-                    ),
-                    onTap: () => _openGroup(group),
-                  ),
+                      ]),
+                      const SizedBox(height: AppSpacing.sm),
+                      ReportMetrics(items: [
+                        if (group.incoming > 0) ReportMetric('Raqam aayi', group.incoming, color: AppColors.primary),
+                        if (group.outgoing > 0) ReportMetric('Raqam gayi', group.outgoing, color: AppColors.error),
+                        if (group.incoming == 0 && group.outgoing == 0) const ReportMetric('Raqam', 0),
+                      ]),
+                    ]),
+                  )),
                 ),
               ),
           ],
@@ -266,7 +242,7 @@ class _TransactionCard extends StatelessWidget {
     final t = transaction;
     showAppBottomSheet<void>(
       context,
-      title: 'Transaction Details',
+      title: 'Len den ki tafseel',
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         final color = t.amount >= 0 ? AppColors.primary : AppColors.error;
@@ -275,6 +251,7 @@ class _TransactionCard extends StatelessWidget {
           children: [
             Card(
               margin: EdgeInsets.zero,
+              color: color.withValues(alpha: .07),
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
@@ -301,7 +278,6 @@ class _TransactionCard extends StatelessWidget {
                 t.kind.startsWith('painter_') ? 'Painter' : 'Customer',
                 t.person,
               ),
-            if (t.categoryName.isNotEmpty) _detail('Category', t.categoryName),
             if (t.sourceTotal != null)
               _detail(
                 'Kul raqam (mojooda)',
@@ -319,12 +295,15 @@ class _TransactionCard extends StatelessWidget {
             if (t.sourceNote.isNotEmpty) _detail('Note', t.sourceNote),
             if (t.reason.isNotEmpty && t.reason != t.sourceNote)
               _detail('Wajah', t.reason),
-            const Divider(height: 24),
-            _detail(
-              'Pehle balance',
-              'Rs. ${Money.format(t.runningBalance - t.amount)}',
-            ),
-            _detail('Entry ke baad', 'Rs. ${Money.format(t.runningBalance)}'),
+            const SizedBox(height: AppSpacing.md),
+            Text('Account ka balance', style: theme.textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.sm),
+            ReportMetrics(items: [
+              ReportMetric('Pehle balance', t.runningBalance - t.amount,
+                color: t.runningBalance - t.amount < 0 ? AppColors.error : null),
+              ReportMetric('Entry ke baad', t.runningBalance,
+                color: t.runningBalance < 0 ? AppColors.error : AppColors.primary),
+            ]),
             if (t.sourceId != null && t.kind == 'expense_payment') ...[
               const SizedBox(height: AppSpacing.md),
               AppButton(
@@ -379,6 +358,7 @@ class _TransactionCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(
         margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
@@ -394,23 +374,14 @@ class _TransactionCard extends StatelessWidget {
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                [t.typeLabel, if (t.person.isNotEmpty) t.person].join(' · '),
-              ),
+              Text([t.typeLabel, if (t.person.isNotEmpty) t.person].join(' · ')),
               Text(_time, style: theme.textTheme.bodySmall),
+              const SizedBox(height: AppSpacing.sm),
+              Text('${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
+                style: theme.textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w700)),
             ],
           ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${t.amount >= 0 ? '+' : '-'} Rs. ${Money.format(t.amount.abs())}',
-                style: theme.textTheme.titleSmall?.copyWith(color: color),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              const Icon(LucideIcons.chevronRight, size: 16),
-            ],
-          ),
+          trailing: const Icon(LucideIcons.chevronRight, size: 18),
           onTap: () => _details(context),
         ),
       ),
@@ -497,24 +468,22 @@ class _GroupHistoryState extends State<_GroupHistory> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(AppSpacing.lg),
     children: [
-      Text(widget.account.name, style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: AppSpacing.sm),
-      Text(
-        widget.dates.label == 'Sab'
-            ? 'Tamam tareekhein'
-            : '${widget.dates.start} se ${widget.dates.end}',
-      ),
-      const SizedBox(height: AppSpacing.md),
-      if (widget.group.incoming > 0)
-        Text(
-          'Raqam aayi: Rs. ${Money.format(widget.group.incoming)}',
-          style: const TextStyle(color: AppColors.primary),
-        ),
-      if (widget.group.outgoing > 0)
-        Text(
-          'Raqam gayi: Rs. ${Money.format(widget.group.outgoing)}',
-          style: const TextStyle(color: AppColors.error),
-        ),
+      Card(margin: EdgeInsets.zero, child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(widget.account.name, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.xs),
+          Text(widget.dates.label == 'Sab' ? 'Tamam tareekhein' :
+            widget.dates.start == widget.dates.end ? widget.dates.start :
+            '${widget.dates.start} se ${widget.dates.end}',
+            style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: AppSpacing.md),
+          ReportMetrics(items: [
+            ReportMetric('Raqam aayi', widget.group.incoming, color: AppColors.primary),
+            ReportMetric('Raqam gayi', widget.group.outgoing, color: AppColors.error),
+          ]),
+        ]),
+      )),
       const SizedBox(height: AppSpacing.md),
       if (['sales', 'expenses', 'returns'].contains(widget.group.kind)) ...[
         AppButton(
@@ -524,7 +493,7 @@ class _GroupHistoryState extends State<_GroupHistory> {
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          'Upar wala option tamam accounts ka record dikhata hai. Neeche sirf is account ki entries hain.',
+          'Neeche sirf is account ka len den hai.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: AppSpacing.md),
