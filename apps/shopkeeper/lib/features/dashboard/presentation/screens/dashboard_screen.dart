@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/sync/sync_status_card.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../controllers/dashboard_controller.dart';
 import '../widgets/dashboard_summary.dart';
@@ -165,6 +166,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 fullWidth: true,
                 onPressed: blocked ? null : () => context.go('/bills'),
               ),
+              const SizedBox(height: AppSpacing.md),
+              const SyncStatusCard(),
               const SizedBox(height: AppSpacing.md),
               if (wide)
                 Row(
