@@ -36,7 +36,9 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         data: (shops) {
           final visible = shops.where((s) => ['name','owner_name','phone']
             .any((k) => (s[k] ?? '').toString().toLowerCase().contains(_query))).toList();
-          if (visible.isEmpty) return const AppEmptyState(message: 'No shops found');
+          if (visible.isEmpty) {
+            return const AppEmptyState(message: 'No shops found');
+          }
           return ListView.builder(itemCount: visible.length, itemBuilder: (_, i) {
             final s = visible[i];
             return Card(child: ListTile(
@@ -92,7 +94,9 @@ class _ShopFormState extends ConsumerState<_ShopForm> {
       }, id: widget.shop?['id'] as String?);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
-      if (mounted) setState(() { _busy = false; _error = 'Could not save shop. Check access and try again.'; });
+      if (mounted) {
+        setState(() { _busy = false; _error = 'Could not save shop. Check access and try again.'; });
+      }
     }
   }
   @override

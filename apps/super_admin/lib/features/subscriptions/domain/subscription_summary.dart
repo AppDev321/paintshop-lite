@@ -41,7 +41,9 @@ List<SubscriptionSummary> summarize(List<Map<String,dynamic>> shops,List<Map<Str
     final expiry = DateTime.tryParse(row['expires_at'].toString());
     if (expiry == null) continue;
     final previous = latest[id];
-    if (previous == null || expiry.isAfter(DateTime.parse(previous['expires_at'].toString()))) latest[id] = row;
+    if (previous == null || expiry.isAfter(DateTime.parse(previous['expires_at'].toString()))) {
+      latest[id] = row;
+    }
   }
   final result = shops.map((s) => SubscriptionSummary(s,latest[s['id']],pakistanDay(now))).toList();
   result.sort((a,b) => (a.daysRemaining ?? -999999).compareTo(b.daysRemaining ?? -999999));

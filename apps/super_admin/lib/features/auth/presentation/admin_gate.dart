@@ -70,9 +70,13 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
         ref.invalidate(adminAccessProvider);
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Unable to verify. Check your details and try again.');
+      if (mounted) {
+        setState(() => _error = 'Unable to verify. Check your details and try again.');
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
   @override

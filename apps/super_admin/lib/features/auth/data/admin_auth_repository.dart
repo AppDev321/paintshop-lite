@@ -24,7 +24,7 @@ class AdminAuthRepository {
     final result = await client.auth.mfa.listFactors();
     return result.totp;
   }
-  Future<MFAEnrollResponse> enroll() =>
+  Future<AuthMFAEnrollResponse> enroll() =>
       client.auth.mfa.enroll(factorType: FactorType.totp);
   Future<void> verify(String factor, String code) async {
     await client.auth.mfa.challengeAndVerify(factorId: factor, code: code.trim());

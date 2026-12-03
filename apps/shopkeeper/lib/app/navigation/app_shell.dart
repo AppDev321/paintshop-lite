@@ -31,7 +31,9 @@ class _AppShellState extends State<AppShell> {
       context.go('/');
       return;
     }
-    if (_exitDialogOpen || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (_exitDialogOpen || kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
     _exitDialogOpen = true;
     try {
       final confirmed = await showAppConfirmation(context,

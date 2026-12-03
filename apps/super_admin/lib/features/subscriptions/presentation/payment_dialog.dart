@@ -36,7 +36,9 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
       await ref.read(paymentControllerProvider).record(shop:widget.summary.shop['id'].toString(),operation:_operation,date:_date,amount:_paisa(_amount.text)!,months:_months,method:_method,reference:_reference.text);
       if (mounted) Navigator.pop(context,true);
     } catch (_) {
-      if (mounted) setState(() { _busy=false; _error='Payment could not be confirmed. Retry the same request or check payment history before creating another.'; });
+      if (mounted) {
+        setState(() { _busy=false; _error='Payment could not be confirmed. Retry the same request or check payment history before creating another.'; });
+      }
     }
   }
   @override
@@ -46,7 +48,9 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
       ListTile(contentPadding:EdgeInsets.zero,title:const Text('Payment date'),subtitle:Text(billingDate(_date.toIso8601String())),trailing:const Icon(Icons.calendar_today),onTap:_attempted?null:() async {
         final today=pakistanDay(DateTime.now());
         final selected=await showDatePicker(context:context,initialDate:_date,firstDate:DateTime(2020),lastDate:today);
-        if(selected!=null&&mounted) setState(()=>_date=DateTime.utc(selected.year,selected.month,selected.day));
+        if (selected != null && mounted) {
+          setState(() => _date = DateTime.utc(selected.year,selected.month,selected.day));
+        }
       }),
       AppTextField(label:'Amount (PKR)',controller:_amount,enabled:!_attempted,keyboardType:const TextInputType.numberWithOptions(decimal:true),validator:(v)=>_paisa(v??'')==null?'Enter a valid amount':null),
       const SizedBox(height:AppSpacing.md),
