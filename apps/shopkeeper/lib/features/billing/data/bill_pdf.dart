@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../core/utils/money.dart';
+import '../../../core/utils/pdf_style.dart';
 import '../models/bill.dart';
 
 class BillPdf {
@@ -20,30 +21,6 @@ class BillPdf {
     final date = time == null
         ? s.date
         : '${s.date} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')} PKT';
-    pw.Widget amount(String label, int value, {bool bold = false}) =>
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 4),
-          child: pw.Row(
-            children: [
-              pw.Expanded(
-                child: pw.Text(
-                  label,
-                  style: pw.TextStyle(
-                    fontWeight: bold
-                        ? pw.FontWeight.bold
-                        : pw.FontWeight.normal,
-                  ),
-                ),
-              ),
-              pw.Text(
-                'Rs. ${Money.format(value)}',
-                style: pw.TextStyle(
-                  fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-                ),
-              ),
-            ],
-          ),
-        );
     doc.addPage(
       pw.MultiPage(
         pageFormat: format,
@@ -56,35 +33,30 @@ class BillPdf {
               child: pw.Text(
                 bill.shop,
                 style: pw.TextStyle(
-                  fontSize: 18,
+                  fontSize: 21,
+                  color: PdfStyle.teal,
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
             ),
             pw.Center(
               child: pw.Text(
-                'SALE RECEIPT',
+                'Sale ka Bill',
                 style: const pw.TextStyle(fontSize: 10),
               ),
             ),
             pw.SizedBox(height: 12),
-            pw.Text('Bill: ${s.number}'),
+            pw.Text('Bill No: ${s.number}'),
             pw.Text(date),
             if (s.customer.isNotEmpty) pw.Text('Customer: ${s.customer}'),
             if (bill.phone.isNotEmpty) pw.Text('Mobile: ${bill.phone}'),
             pw.Divider(),
           ],
         ),
-        footer: (context) => pw.Align(
-          alignment: pw.Alignment.centerRight,
-          child: pw.Text(
-            'Page ${context.pageNumber} / ${context.pagesCount}',
-            style: const pw.TextStyle(fontSize: 9),
-          ),
-        ),
+        footer: PdfStyle.footer,
         build: (_) => [
           pw.TableHelper.fromTextArray(
-            headers: ['Item', 'Qty', 'Rate', 'Amount'],
+            headers: ['Maal', 'Qty', 'Rate', 'Raqam'],
             data: bill.lines
                 .map(
                   (line) => [
@@ -100,12 +72,12 @@ class BillPdf {
                   ],
                 )
                 .toList(),
-            headerDecoration: const pw.BoxDecoration(color: PdfColors.grey200),
+            headerDecoration: const pw.BoxDecoration(color: PdfStyle.pale),
             headerStyle: pw.TextStyle(
               fontWeight: pw.FontWeight.bold,
-              fontSize: 9,
+              fontSize: 10,
             ),
-            cellStyle: const pw.TextStyle(fontSize: 9),
+            cellStyle: const pw.TextStyle(fontSize: 10),
             cellPadding: const pw.EdgeInsets.all(5),
             columnWidths: {
               0: const pw.FlexColumnWidth(3),
@@ -122,16 +94,22 @@ class BillPdf {
             ),
           ),
           pw.SizedBox(height: 12),
-          amount('Subtotal', bill.subtotal),
-          if (bill.discount > 0) amount('Discount', bill.discount),
-          pw.Divider(),
-          amount('Total', s.total, bold: true),
-          amount('Received', s.paid),
-          amount('Remaining due', s.due, bold: true),
+          if (bill.discount > 0) ...[
+            PdfStyle.amount('Maal ki kul raqam', bill.subtotal),
+            PdfStyle.amount('Discount', bill.discount),
+          ],
+          PdfStyle.total('Kul Bill', s.total),
+          PdfStyle.amount('Wasool raqam', s.paid, color: PdfStyle.green, bold: true),
+          PdfStyle.amount('Baqi udhaar', s.due, color: s.due > 0 ? PdfStyle.red : null, bold: true),
+          pw.SizedBox(height: 8),
+          pw.Center(child: pw.Text(
+            s.due <= 0 ? 'Poora bill ada ho gaya' : s.paid == 0 ? 'Udhaar' : 'Kuch raqam baqi hai',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: s.due > 0 ? PdfStyle.red : PdfStyle.green),
+          )),
           pw.SizedBox(height: 16),
           pw.Center(
             child: pw.Text(
-              'Thank you!',
+              'Shukriya!',
               style: const pw.TextStyle(fontSize: 10),
             ),
           ),

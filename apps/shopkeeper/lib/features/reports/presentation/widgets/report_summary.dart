@@ -9,6 +9,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_amount_row.dart';
 import '../../../../core/widgets/finance_chip.dart';
+import '../../../../core/widgets/app_widgets.dart';
 import '../../models/daily_report.dart';
 
 Widget reportSection(
@@ -202,26 +203,55 @@ Widget reportAccountSection(BuildContext context, DailyReport report) {
   );
 }
 
-Widget reportPrintActions(DailyReport report) => Consumer(
-  builder: (context, ref, _) => Row(
-    children: [
-      Expanded(
-        child: OutlinedButton.icon(
-          onPressed: () =>
-              ref.read(reportsControllerProvider).printReport(report),
-          icon: const Icon(LucideIcons.printer),
-          label: const Text('Print'),
+Widget reportPrintActions(DailyReport report) => ReportPrintActions(report: report);
+
+class ReportPrintActions extends ConsumerStatefulWidget {
+  const ReportPrintActions({super.key, required this.report});
+  final DailyReport report;
+
+  @override
+  ConsumerState<ReportPrintActions> createState() => _ReportPrintActionsState();
+}
+
+class _ReportPrintActionsState extends ConsumerState<ReportPrintActions> {
+  bool _busy = false;
+
+  Future<void> _run(bool share) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final detailed = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Report select karein'),
+          children: [
+            SimpleDialogOption(onPressed: () => Navigator.pop(context, false),
+              child: const ListTile(title: Text('Mukhtasar Report'), subtitle: Text('Zaroori hisaab aur balances'))),
+            SimpleDialogOption(onPressed: () => Navigator.pop(context, true),
+              child: const ListTile(title: Text('Mukammal Report'), subtitle: Text('Tamam tafseel aur len den'))),
+          ],
         ),
-      ),
-      const SizedBox(width: AppSpacing.sm),
-      Expanded(
-        child: OutlinedButton.icon(
-          onPressed: () =>
-              ref.read(reportsControllerProvider).shareReport(report),
-          icon: const Icon(LucideIcons.share2),
-          label: const Text('Share PDF'),
-        ),
-      ),
-    ],
-  ),
-);
+      );
+      if (detailed == null || !mounted) return;
+      final controller = ref.read(reportsControllerProvider);
+      if (share) {
+        await controller.shareReport(widget.report, detailed: detailed);
+      } else {
+        await controller.printReport(widget.report, detailed: detailed);
+      }
+    } catch (_) {
+      if (mounted) showAppMessage(context, 'Report PDF nahi ban saki.', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+    Expanded(child: AppButton(label: 'Print', icon: LucideIcons.printer,
+      style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _run(false))),
+    const SizedBox(width: AppSpacing.sm),
+    Expanded(child: AppButton(label: 'Share PDF', icon: LucideIcons.share2,
+      style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _run(true))),
+  ]);
+}

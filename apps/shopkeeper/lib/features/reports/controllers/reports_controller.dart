@@ -33,10 +33,10 @@ class ReportsController {
     return report;
   }
 
-  Future<void> printReport(DailyReport report) =>
-      ReportPdf(_reports).printReport(report);
-  Future<void> shareReport(DailyReport report) =>
-      ReportPdf(_reports).shareReport(report);
+  Future<void> printReport(DailyReport report, {bool detailed = false}) =>
+      ReportPdf(_reports).printReport(report, detailed: detailed);
+  Future<void> shareReport(DailyReport report, {bool detailed = false}) =>
+      ReportPdf(_reports).shareReport(report, detailed: detailed);
 
   Future<({List<BillAccount> accounts, int workers})> opening() async {
     var accounts = await _billing.openingAccounts();

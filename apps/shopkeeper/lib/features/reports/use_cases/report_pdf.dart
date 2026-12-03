@@ -5,131 +5,95 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/utils/money.dart';
+import '../../../core/utils/pdf_style.dart';
 import '../models/daily_report.dart';
 import '../data/reports_repository.dart';
-import '../models/report_cash_label.dart';
 
 class ReportPdf {
   ReportPdf(this._repository);
   final ReportsRepository _repository;
 
-  pw.Widget _pdfRow(String label, int amount) => pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(vertical: 4),
-    child: pw.Row(
-      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-      children: [
-        pw.Expanded(child: pw.Text(label)),
-        pw.Text('Rs. ${Money.format(amount)}'),
-      ],
-    ),
-  );
+  List<pw.Widget> _summary(DailyReport r) => [
+    PdfStyle.total('Muddat ke akhir mein shop ki kul raqam', r.businessBalance),
+    PdfStyle.amount('Shuru ki raqam (Opening)', r.businessOpening),
+    PdfStyle.amount('Raqam aayi', r.cashIn, color: PdfStyle.green),
+    PdfStyle.amount('Raqam gayi', r.cashOut, color: PdfStyle.red),
+    if (r.openingChange != 0) PdfStyle.amount('Opening ka farq', r.openingChange),
+    PdfStyle.heading('Raqam kahan hai?'),
+    for (final a in r.accounts) PdfStyle.amount(a.name, a.ledgerBalance),
+    for (final w in r.workers) PdfStyle.amount('${w.name} (Worker)', w.balance),
+    pw.Text(r.hasClosing ? 'Closing darj ho gayi.' : 'Closing tamam accounts mein darj nahi hui.',
+      style: const pw.TextStyle(fontSize: 9)),
+    PdfStyle.heading('Sale ka Hisaab'),
+    pw.Text('Kul bills: ${r.billCount}', style: const pw.TextStyle(fontSize: 10)),
+    PdfStyle.amount('Kul sale', r.sales),
+    if (r.returnTotal != 0) PdfStyle.amount('Maal wapsi', r.returnTotal, color: PdfStyle.red),
+    PdfStyle.amount('Wapsi ke baad sale', r.sales - r.returnTotal, bold: true),
+    PdfStyle.amount('Bills se wasool', r.billReceived, color: PdfStyle.green),
+    if (r.customerRecovery != 0) PdfStyle.amount('Purana udhaar wasool', r.customerRecovery, color: PdfStyle.green),
+    if (r.customerAdvance != 0) PdfStyle.amount('Customer advance', r.customerAdvance, color: PdfStyle.green),
+    if (r.customerRefund != 0) PdfStyle.amount('Customer refund', r.customerRefund, color: PdfStyle.red),
+    if (r.refundPaid != 0) PdfStyle.amount('Wapsi ki adaigi', r.refundPaid, color: PdfStyle.red),
+    if (r.returnOffset != 0) PdfStyle.amount('Udhaar mein wapsi adjust', r.returnOffset),
+    PdfStyle.heading('Kharchay aur Painter'),
+    PdfStyle.amount('Naya kharcha', r.expenses),
+    PdfStyle.amount('Kharcha ada kiya', r.expensesPaid, color: PdfStyle.red),
+    PdfStyle.amount('Kharcha baqi', r.expensesPending, color: r.expensesPending > 0 ? PdfStyle.red : null),
+    if (r.painterCommission != 0) PdfStyle.amount('Painter commission bana', r.painterCommission),
+    if (r.painterPaid != 0) PdfStyle.amount('Painter ko ada kiya', r.painterPaid, color: PdfStyle.red),
+    if (r.painterRecovery != 0) PdfStyle.amount('Painter se wasool', r.painterRecovery, color: PdfStyle.green),
+    if (r.ownerContribution != 0 || r.ownerWithdrawal != 0 || r.otherPayments != 0) ...[
+      PdfStyle.heading('Malik aur doosri payments'),
+      if (r.ownerContribution != 0) PdfStyle.amount('Malik ne raqam dali', r.ownerContribution, color: PdfStyle.green),
+      if (r.ownerWithdrawal != 0) PdfStyle.amount('Malik ne raqam nikali', r.ownerWithdrawal, color: PdfStyle.red),
+      if (r.otherPayments != 0) PdfStyle.amount('Doosri payment', r.otherPayments, color: PdfStyle.red),
+    ],
+    if (r.sync.incomplete)
+      pw.Text('Sync: ${r.sync.pending} baqi, ${r.sync.failed} failed, ${r.sync.conflicts} conflicts.',
+        style: const pw.TextStyle(fontSize: 9, color: PdfStyle.red)),
+  ];
 
-  Future<Uint8List> _pdf(DailyReport report) async {
-    final expenses = await _repository.expenseDetails(
+  Future<Uint8List> _pdf(DailyReport report, {required bool detailed}) async {
+    final shop = (await _repository.setup.details()).shopName;
+    final expenses = detailed ? await _repository.expenseDetails(
       report.startDate,
       report.endDate,
-    );
+    ) : <ExpenseLineReport>[];
     final document = pw.Document();
     document.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
-        footer: (context) => pw.Align(
-          alignment: pw.Alignment.centerRight,
-          child: pw.Text(
-            'Page ${context.pageNumber} / ${context.pagesCount}',
-            style: const pw.TextStyle(fontSize: 9),
-          ),
-        ),
+        maxPages: 100,
+        footer: PdfStyle.footer,
         build: (_) => [
+          pw.Text(shop, style: pw.TextStyle(fontSize: 22, color: PdfStyle.teal, fontWeight: pw.FontWeight.bold)),
+          pw.Text(detailed ? 'Mukammal Hisaab' : 'Mukhtasar Hisaab',
+            style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold)),
+          pw.Text(report.startDate == report.endDate ? report.startDate : '${report.startDate} se ${report.endDate}'),
+          pw.SizedBox(height: 12),
+          ..._summary(report),
+          if (detailed) ...[
+          PdfStyle.heading('Raqam aane aur jane ki tafseel'),
+          for (final entry in report.incomingGroups.entries)
+            PdfStyle.amount(entry.key, entry.value, color: PdfStyle.green),
+          for (final entry in report.outgoingGroups.entries)
+            PdfStyle.amount(entry.key, -entry.value, color: PdfStyle.red),
+          PdfStyle.amount('Accounts ke darmiyan transfer (sale nahi)', report.transfers),
+          PdfStyle.amount('Worker len den (transfer mein shamil)', report.workerSettlements),
           pw.Text(
-            'Paint Shop - Business Report',
-            style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
-          ),
-          pw.SizedBox(height: 6),
-          pw.Text('${report.startDate}  to  ${report.endDate}'),
-          pw.SizedBox(height: 18),
-          pw.Text(
-            'Sales & Bills',
-            style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
-          ),
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(vertical: 4),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text('Sales ki tadaad'),
-                pw.Text('${report.billCount}'),
-              ],
-            ),
-          ),
-          _pdfRow('Business opening balance', report.businessOpening),
-          _pdfRow('Total money in', report.cashIn),
-          _pdfRow('Total money out', report.cashOut),
-          if (report.openingChange != 0)
-            _pdfRow('Opening balance difference', report.openingChange),
-          _pdfRow('Business balance at period end', report.businessBalance),
-          for (final movement in report.cashMovements)
-            _pdfRow(
-              '${reportCashLabel(movement.type)} ${movement.person}',
-              movement.amount,
-            ),
-          _pdfRow('Total sales', report.sales),
-          _pdfRow('Received against bills', report.billReceived),
-          _pdfRow('Net sales after returns', report.sales - report.returnTotal),
-          pw.SizedBox(height: 10),
-          pw.Text(
-            'Customer & Returns',
-            style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
-          ),
-          _pdfRow('Customer recovery', report.customerRecovery),
-          _pdfRow('Customer advances', report.customerAdvance),
-          _pdfRow('Customer refunds', report.customerRefund),
-          _pdfRow('Returns total', report.returnTotal),
-          _pdfRow('Returns adjusted against dues', report.returnOffset),
-          _pdfRow('Return refunds paid', report.refundPaid),
-          pw.SizedBox(height: 10),
-          pw.Text(
-            'Expenses & Painter',
-            style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
-          ),
-          _pdfRow('Expenses accrued', report.expenses),
-          _pdfRow('Expenses paid', report.expensesPaid),
-          _pdfRow('Expenses pending', report.expensesPending),
-          ...report.expenseCategories.map(
-            (e) =>
-                _pdfRow('${e.name} (paid ${Money.format(e.paid)})', e.amount),
-          ),
-          _pdfRow('Painter commission', report.painterCommission),
-          _pdfRow('Painter payments', report.painterPaid),
-          _pdfRow('Painter recovery', report.painterRecovery),
-          pw.SizedBox(height: 10),
-          pw.Text(
-            'Owner & Transfers',
-            style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
-          ),
-          _pdfRow('Owner contribution', report.ownerContribution),
-          _pdfRow('Owner withdrawal', report.ownerWithdrawal),
-          _pdfRow('Doosri payment', report.otherPayments),
-          _pdfRow('Account transfers (not income)', report.transfers),
-          _pdfRow(
-            'Worker settlements (included in transfers)',
-            report.workerSettlements,
-          ),
-          pw.SizedBox(height: 14),
-          pw.Text(
-            'Account Balances',
+            'Accounts ka Hisaab',
             style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
           ),
           pw.TableHelper.fromTextArray(
             headers: [
               'Account',
               'Opening',
-              'In',
-              'Out',
-              'Expected',
-              'Actual',
-              'Difference',
+              'Aayi',
+              'Gayi',
+              'Hisaab',
+              'Asal',
+              'Farq',
             ],
             data: report.accounts
                 .map(
@@ -144,8 +108,9 @@ class ReportPdf {
                   ],
                 )
                 .toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-            cellStyle: const pw.TextStyle(fontSize: 8),
+            headerDecoration: const pw.BoxDecoration(color: PdfStyle.pale),
+              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
+            cellStyle: const pw.TextStyle(fontSize: 10),
           ),
           for (final account in report.accounts) ...[
             pw.SizedBox(height: 8),
@@ -153,29 +118,29 @@ class ReportPdf {
               account.name,
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
             ),
-            _pdfRow('Balance at period end', account.ledgerBalance),
-            _pdfRow('Full period incoming', account.fullIncoming),
-            _pdfRow('Full period outgoing', account.fullOutgoing),
+            PdfStyle.amount('Akhir mein raqam', account.ledgerBalance),
+            PdfStyle.amount('Kul aayi raqam', account.fullIncoming),
+            PdfStyle.amount('Kul gayi raqam', account.fullOutgoing),
             if (account.hasOpening)
-              _pdfRow(
-                'Recorded balance difference',
+              PdfStyle.amount(
+                'Darj raqam ka farq',
                 account.ledgerBalance - account.expected,
               ),
-            if (!account.hasOpening) pw.Text('Opening not recorded'),
+            if (!account.hasOpening) pw.Text('Opening darj nahi hui'),
           ],
           if (expenses.isNotEmpty) ...[
             pw.SizedBox(height: 14),
             pw.Text(
-              'Individual Expenses',
+              'Kharchay ki tafseel',
               style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
             ),
             pw.TableHelper.fromTextArray(
               headers: [
-                'Date',
-                'Expense',
-                'Total',
-                'Paid',
-                'Pending',
+                'Tareekh',
+                'Kharcha',
+                'Kul',
+                'Ada',
+                'Baqi',
                 'Status',
               ],
               data: expenses
@@ -187,24 +152,24 @@ class ReportPdf {
                       Money.format(e.paid),
                       Money.format(e.pending),
                       e.cancelled
-                          ? 'Cancelled'
+                          ? 'Cancel'
                           : e.pending == 0
-                          ? 'Paid'
-                          : 'Pending',
+                          ? 'Ada'
+                          : 'Baqi',
                     ],
                   )
                   .toList(),
-              cellStyle: const pw.TextStyle(fontSize: 8),
+              cellStyle: const pw.TextStyle(fontSize: 10),
             ),
           ],
           if (report.expenseCategories.isNotEmpty) ...[
             pw.SizedBox(height: 14),
             pw.Text(
-              'Expense Categories',
+              'Kharchay ki qisam',
               style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
             ),
             pw.TableHelper.fromTextArray(
-              headers: ['Category', 'Total', 'Paid', 'Pending'],
+              headers: ['Qisam', 'Kul', 'Ada', 'Baqi'],
               data: report.expenseCategories
                   .map(
                     (e) => [
@@ -215,24 +180,25 @@ class ReportPdf {
                     ],
                   )
                   .toList(),
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-              cellStyle: const pw.TextStyle(fontSize: 8),
+              headerDecoration: const pw.BoxDecoration(color: PdfStyle.pale),
+              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
+              cellStyle: const pw.TextStyle(fontSize: 10),
             ),
           ],
           if (report.painters.isNotEmpty) ...[
             pw.SizedBox(height: 14),
             pw.Text(
-              'Painter-wise Performance',
+              'Painter ka Hisaab',
               style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
             ),
             pw.TableHelper.fromTextArray(
               headers: [
                 'Painter',
-                'Sales',
+                'Bills',
                 'Commission',
-                'Paid',
-                'Recovery',
-                'Balance',
+                'Ada',
+                'Wasooli',
+                'Baqi',
               ],
               data: report.painters
                   .map(
@@ -246,14 +212,15 @@ class ReportPdf {
                     ],
                   )
                   .toList(),
-              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-              cellStyle: const pw.TextStyle(fontSize: 8),
+              headerDecoration: const pw.BoxDecoration(color: PdfStyle.pale),
+              headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
+              cellStyle: const pw.TextStyle(fontSize: 10),
             ),
           ],
           if (report.workers.isNotEmpty) ...[
             pw.SizedBox(height: 14),
             pw.Text(
-              'Worker-held Business Funds (separate from shop cash)',
+              'Worker ke paas shop ki raqam',
               style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold),
             ),
             for (final worker in report.workers) ...[
@@ -261,19 +228,20 @@ class ReportPdf {
                 worker.name,
                 style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
               ),
-              _pdfRow('Total incoming', worker.incoming),
-              _pdfRow('Total outgoing', worker.outgoing),
-              _pdfRow('Current balance', worker.balance),
+              PdfStyle.amount('Kul aayi', worker.incoming),
+              PdfStyle.amount('Kul gayi', worker.outgoing),
+              PdfStyle.amount('Mojood raqam', worker.balance),
             ],
           ],
-          if (report.sync.incomplete)
+          ],
+          if (detailed && report.sync.incomplete)
             pw.Text(
               'SYNC WARNING: ${report.sync.pending} pending, ${report.sync.failed} failed, ${report.sync.conflicts} conflicts. ${report.sync.stale ? 'Last successful sync is older than 24 hours.' : ''}',
               style: const pw.TextStyle(fontSize: 9),
             ),
           pw.SizedBox(height: 14),
           pw.Text(
-            'Sales, recoveries, advances and actual receipts are separate figures. Transfers are not income or expenses.',
+            'Sale, udhaar wasooli aur advance alag hain. Accounts ke darmiyan transfer sale ya kharcha nahi hai.',
             style: const pw.TextStyle(fontSize: 9),
           ),
         ],
@@ -282,16 +250,16 @@ class ReportPdf {
     return document.save();
   }
 
-  Future<void> printReport(DailyReport report) async {
-    final bytes = await _pdf(report);
-    await Printing.layoutPdf(onLayout: (_) async => bytes);
+  Future<void> printReport(DailyReport report, {bool detailed = false}) async {
+    final bytes = await _pdf(report, detailed: detailed);
+    await Printing.layoutPdf(format: PdfPageFormat.a4, onLayout: (_) async => bytes);
   }
 
-  Future<void> shareReport(DailyReport report) async {
-    final bytes = await _pdf(report);
+  Future<void> shareReport(DailyReport report, {bool detailed = false}) async {
+    final bytes = await _pdf(report, detailed: detailed);
     await Printing.sharePdf(
       bytes: bytes,
-      filename: 'paint-shop-report-${report.startDate}.pdf',
+      filename: 'paint-shop-${detailed ? 'full' : 'summary'}-${report.startDate}-${report.endDate}.pdf',
     );
   }
 }
