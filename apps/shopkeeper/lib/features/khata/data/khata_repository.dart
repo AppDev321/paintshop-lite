@@ -227,16 +227,21 @@ class KhataRepository {
       if (duplicate.isNotEmpty) {
         throw StateError('Yeh record pehle se hai.');
       }
+      var version = 1;
       if (id == null) {
         await db.customStatement(
           'INSERT INTO $table (id,shop_id,name,phone,created_at,updated_at) VALUES (?,?,?,?,?,?)',
           [key, d.shopId, name, phone.isEmpty ? null : phone, now, now],
         );
       } else {
-        final existing = await _people(d, painter, '', id: id);
+        final existing = await _query(
+          'SELECT version FROM $table WHERE shop_id=? AND id=? AND is_active=1 AND merged_into_id IS NULL',
+          [d.shopId, id],
+        );
         if (existing.length != 1) {
           throw StateError('Record nahi mila.');
         }
+        version = existing.single.read<int>('version') + 1;
         await db.customStatement(
           'UPDATE $table SET name=?,phone=?,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
           [name, phone.isEmpty ? null : phone, now, d.shopId, id],
@@ -249,7 +254,7 @@ class KhataRepository {
         _uuid.v4(),
         id == null ? 'create_$table' : 'edit_$table',
         key,
-        {'name': name, 'phone': phone},
+        {'name': name, 'phone': phone, 'version': version},
       );
     });
   }
