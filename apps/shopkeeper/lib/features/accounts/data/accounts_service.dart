@@ -175,7 +175,7 @@ class AccountsService {
       coalesce(b.bill_number,rb.bill_number,'') AS sale_number,
       coalesce(nullif(b.customer_name,''),nullif(rb.customer_name,''),c.name,rc.name,p.name,'') AS person,
       coalesce(e.name,'') AS expense_name,coalesce(ec.name,'') AS category,
-      coalesce(e.notes,r.reason,t.notes,'') AS source_note,
+      coalesce(nullif(e.notes,''),nullif(r.reason,''),nullif(at.notes,''),nullif(aa.reason,''),t.notes,'') AS source_note,
       coalesce(e.amount,r.total_amount,(SELECT sum(bp.total_amount) FROM bill_purchases bp WHERE bp.shop_id=b.shop_id AND bp.bill_id=b.id)) AS source_total,
       l.debit_amount,l.credit_amount,
       coalesce(w.name,'') AS worker,
@@ -185,6 +185,8 @@ class AccountsService {
       FROM ledger_entries l
       JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
       LEFT JOIN workers w ON w.shop_id=t.shop_id AND w.id=t.worker_id
+      LEFT JOIN account_transfers at ON at.shop_id=t.shop_id AND at.id=t.source_id AND t.transaction_type LIKE '%transfer%'
+      LEFT JOIN account_adjustments aa ON aa.shop_id=t.shop_id AND aa.id=t.source_id AND t.transaction_type LIKE '%adjustment%'
       LEFT JOIN bills b ON b.shop_id=t.shop_id AND b.id=t.source_id AND t.transaction_type IN ('bill_sale','bill_payment','bill_sale_reversal')
       LEFT JOIN expenses e ON e.shop_id=t.shop_id AND e.id=t.source_id AND t.transaction_type='expense_payment'
       LEFT JOIN expense_categories ec ON ec.shop_id=e.shop_id AND ec.id=e.category_id
@@ -199,7 +201,7 @@ class AccountsService {
       WHERE (?='' OR business_date>=?) AND (?='' OR business_date<=?)
       AND (?='' OR movement_group=?)
       AND NOT (business_date=? AND kind='daily_opening_reconcile')
-      ORDER BY created_at DESC,entry_id DESC LIMIT 30 OFFSET CAST(? AS INTEGER)''',
+      ORDER BY business_date DESC,created_at DESC,entry_id DESC LIMIT 30 OFFSET CAST(? AS INTEGER)''',
       [d.shopId, id, startDate, startDate, endDate, endDate, group, group, startDate, offset.toString()],
     );
     return rows

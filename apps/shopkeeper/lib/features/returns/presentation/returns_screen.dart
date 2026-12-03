@@ -23,14 +23,15 @@ import '../data/returns_repository.dart';
 import '../models/return_record.dart';
 
 class ReturnsScreen extends ConsumerStatefulWidget {
-  const ReturnsScreen({super.key});
+  const ReturnsScreen({super.key, this.initialDates});
+  final HistoryDates? initialDates;
   @override
   ConsumerState<ReturnsScreen> createState() => _ReturnsScreenState();
 }
 
 class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   final _search = TextEditingController();
-  HistoryDates _dates = HistoryDates.period('Aaj');
+  late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
   Timer? _debounce;
   int _generation = 0;
   late Future<List<ReturnRecord>> _future = ref

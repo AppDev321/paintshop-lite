@@ -19,14 +19,15 @@ import '../data/expenses_repository.dart';
 import '../models/expense.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
-  const ExpensesScreen({super.key});
+  const ExpensesScreen({super.key, this.initialDates});
+  final HistoryDates? initialDates;
   @override
   ConsumerState<ExpensesScreen> createState() => _ExpensesScreenState();
 }
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   final _search = TextEditingController();
-  HistoryDates _dates = HistoryDates.period('Aaj');
+  late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
   Timer? _debounce;
   int _generation = 0;
   late Future<List<Expense>> _future = ref

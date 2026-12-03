@@ -1,4 +1,5 @@
 import '../../../../core/widgets/app_date_group.dart';
+import '../../../../core/widgets/app_history_dates.dart';
 
 import 'dart:async';
 
@@ -15,7 +16,8 @@ import '../widgets/bill_status_chip.dart';
 import 'bill_details_screen.dart';
 
 class BillHistoryScreen extends ConsumerStatefulWidget {
-  const BillHistoryScreen({super.key});
+  const BillHistoryScreen({super.key, this.initialDates});
+  final HistoryDates? initialDates;
 
   @override
   ConsumerState<BillHistoryScreen> createState() => _BillHistoryScreenState();
@@ -40,7 +42,8 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
         : _date(period == 'Kal' ? now.subtract(const Duration(days: 1)) : now);
     _start = switch (period) {
       'Sab' => '',
-      'Hafta' => _date(now.subtract(const Duration(days: 6))),
+      'Hafta' => _date(now.subtract(Duration(days: now.weekday - 1))),
+      'Saal' => _date(DateTime(now.year)),
       'Mahina' => _date(DateTime(now.year, now.month)),
       _ => _end,
     };
@@ -69,7 +72,14 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
-    _setDates('Aaj');
+    final dates = widget.initialDates;
+    if (dates == null) {
+      _setDates('Aaj');
+    } else {
+      _period = dates.label;
+      _start = dates.start;
+      _end = dates.end;
+    }
     _reload('');
   }
 
@@ -178,6 +188,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                     'Kal',
                     'Hafta',
                     'Mahina',
+                    'Saal',
                     'Sab',
                   ]) ...[
                     ChoiceChip(

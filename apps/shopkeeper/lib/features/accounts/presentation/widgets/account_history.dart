@@ -1,5 +1,8 @@
 import '../../../../core/widgets/app_date_group.dart';
 import '../../../billing/presentation/screens/bill_details_screen.dart';
+import '../../../billing/presentation/screens/bill_history_screen.dart';
+import '../../../expenses/presentation/expenses_screen.dart';
+import '../../../returns/presentation/returns_screen.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -50,16 +53,17 @@ class _AccountHistoryState extends State<AccountHistory> {
 
   void _openGroup(AccountMovementGroup group) {
     final dates = _dates;
-    showAppBottomSheet<void>(
-      context,
-      title: group.label,
-      builder: (_) => _GroupHistory(
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: Text(group.label)),
+        body: SafeArea(child: _GroupHistory(
         account: account,
         dates: dates,
         group: group,
         load: widget.load,
+      )),
       ),
-    );
+    ));
   }
 
   Widget _amount(String label, int amount, {Color? color}) => Padding(
@@ -220,7 +224,8 @@ class _TransactionCard extends StatelessWidget {
     final pk = date.toUtc().add(const Duration(hours: 5));
     final hour = pk.hour % 12 == 0 ? 12 : pk.hour % 12;
     final minute = pk.minute.toString().padLeft(2, '0');
-    return '${transaction.businessDate} · $hour:$minute ${pk.hour < 12 ? 'AM' : 'PM'}';
+    final recorded = HistoryDates.date(pk);
+    return '$recorded · $hour:$minute ${pk.hour < 12 ? 'AM' : 'PM'}';
   }
 
   void _details(BuildContext context) {
@@ -256,10 +261,11 @@ class _TransactionCard extends StatelessWidget {
                 'Rs. ${Money.format(t.sourceTotal!)}',
               ),
             _detail('Account', account.name),
-            _detail('Tareekh aur waqt', _time),
+            _detail('Hisaab ki tareekh', t.businessDate),
+            _detail('Darj karne ka waqt (PKT)', _time),
             if (t.worker.isNotEmpty) _detail('Darj kiya', t.worker),
             if (t.counterpart.isNotEmpty)
-              _detail('Doosra account', t.counterpart),
+              _detail(t.amount >= 0 ? 'Kis account se' : 'Kis account mein', t.counterpart),
             if (t.sourceNote.isNotEmpty) _detail('Note', t.sourceNote),
             if (t.reason.isNotEmpty && t.reason != t.sourceNote)
               _detail('Wajah', t.reason),
@@ -382,10 +388,36 @@ class _GroupHistoryState extends State<_GroupHistory> {
     }
   }
 
+  void _openModule() {
+    final dates = widget.dates;
+    final Widget screen;
+    switch (widget.group.kind) {
+      case 'sales':
+        screen = BillHistoryScreen(initialDates: dates);
+      case 'expenses':
+        screen = Scaffold(
+          appBar: AppBar(title: const Text('Kharchay')),
+          body: SafeArea(child: ExpensesScreen(initialDates: dates)),
+        );
+      case 'returns':
+        screen = Scaffold(
+          appBar: AppBar(title: const Text('Maal Wapsi')),
+          body: SafeArea(child: ReturnsScreen(initialDates: dates)),
+        );
+      default:
+        return;
+    }
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(builder: (_) => screen),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(AppSpacing.lg),
     children: [
+      Text(widget.account.name, style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: AppSpacing.sm),
       Text(widget.dates.label == 'Sab' ? 'Tamam tareekhein' : '${widget.dates.start} se ${widget.dates.end}'),
       const SizedBox(height: AppSpacing.md),
       if (widget.group.incoming > 0)
@@ -393,6 +425,12 @@ class _GroupHistoryState extends State<_GroupHistory> {
       if (widget.group.outgoing > 0)
         Text('Raqam gayi: Rs. ${Money.format(widget.group.outgoing)}', style: const TextStyle(color: AppColors.error)),
       const SizedBox(height: AppSpacing.md),
+      if (['sales', 'expenses', 'returns'].contains(widget.group.kind)) ...[
+        AppButton(label: 'Tamam ${widget.group.label} dekhein', style: AppButtonStyle.secondary, onPressed: _openModule),
+        const SizedBox(height: AppSpacing.md),
+        Text('Upar wala option tamam accounts ka record dikhata hai. Neeche sirf is account ki entries hain.', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: AppSpacing.md),
+      ],
       for (var i = 0; i < _rows.length; i++)
         AppDateGroup(
           date: _rows[i].businessDate,
