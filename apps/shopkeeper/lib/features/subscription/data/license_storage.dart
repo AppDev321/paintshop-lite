@@ -8,12 +8,14 @@ class StoredLicense {
     required this.revision,
     required this.payload,
     required this.lastObservedAt,
+    this.serverBlocked = false,
   });
 
   final String envelope;
   final int revision;
   final String payload;
   final DateTime lastObservedAt;
+  final bool serverBlocked;
 
   factory StoredLicense.fromJson(Map<String, dynamic> json) {
     final revision = json['revision'] as int;
@@ -21,6 +23,7 @@ class StoredLicense {
     return StoredLicense(
       envelope: json['envelope'] as String,
       revision: revision,
+      serverBlocked: json['server_blocked'] == true,
       payload: json['payload'] as String,
       lastObservedAt: DateTime.parse(json['last_observed_at'] as String)
           .toUtc(),
@@ -30,6 +33,7 @@ class StoredLicense {
   Map<String, dynamic> toJson() => {
     'envelope': envelope,
     'revision': revision,
+    'server_blocked': serverBlocked,
     'payload': payload,
     'last_observed_at': lastObservedAt.toIso8601String(),
   };

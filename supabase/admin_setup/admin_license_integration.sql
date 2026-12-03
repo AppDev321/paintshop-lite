@@ -169,11 +169,8 @@ BEGIN
         );
     END IF;
 
-    IF v_shop.connectivity_mode <> 'online_offline' THEN
-        RETURN jsonb_build_object(
-            'error', 'OFFLINE_LICENSE_REQUIRED'
-        );
-    END IF;
+    -- A verified device may receive the current mode on an explicit renewal.
+    -- Cloud sync authorization remains separate from license renewal.
 
     v_now := clock_timestamp();
 
@@ -263,9 +260,7 @@ BEGIN
     IF NOT FOUND OR v_shop.status <> 'active' THEN
         RETURN jsonb_build_object('error', 'SHOP_INACTIVE');
     END IF;
-    IF v_shop.connectivity_mode <> 'offline_only' THEN
-        RETURN jsonb_build_object('error', 'ONLINE_RENEWAL_REQUIRED');
-    END IF;
+    -- Admin may issue a device-specific file for either mode, including mode changes.
 
     SELECT * INTO v_device FROM public.shop_devices
     WHERE id = p_device_id AND shop_id = v_shop.id

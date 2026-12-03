@@ -29,6 +29,29 @@ class SubscriptionAccessController {
         _evaluate(shopId: shopId, deviceId: deviceId, candidate: signedLicense),
   );
 
+  // Only called after an authenticated server response explicitly denies access.
+  Future<LicenseVerification> blockFromServer({
+    required String shopId,
+    required String deviceId,
+  }) => _serialize(() async {
+    final stored = await _storage.read();
+    if (stored == null) {
+      return const LicenseVerification(LicenseStatus.invalid);
+    }
+    final result = await _evaluate(shopId: shopId, deviceId: deviceId);
+    if (result.license == null) return result;
+    await _storage.save(StoredLicense(
+      envelope: stored.envelope,
+      revision: stored.revision,
+      payload: stored.payload,
+      lastObservedAt: stored.lastObservedAt,
+      serverBlocked: true,
+    ));
+    return LicenseVerification(LicenseStatus.expired,
+      license: result.license,
+      reason: 'Admin ne access rok di hai. Admin se rabta karein.');
+  });
+
   Future<LicenseVerification> _serialize(
     Future<LicenseVerification> Function() action,
   ) async {
@@ -75,6 +98,11 @@ class SubscriptionAccessController {
           result.status == LicenseStatus.clockRollback) {
         return result;
       }
+      if (stored?.serverBlocked == true &&
+          (candidate == null || license.revision <= stored!.revision)) {
+        return LicenseVerification(LicenseStatus.expired, license: license,
+          reason: 'Admin ne access rok di hai. Naya license hasil karein.');
+      }
       // An expired renewal must not replace a usable license.
       if (candidate != null && result.status == LicenseStatus.expired) {
         return const LicenseVerification(
@@ -95,6 +123,7 @@ class SubscriptionAccessController {
             revision: license.revision,
             payload: payload,
             lastObservedAt: highWater,
+            serverBlocked: false,
           ),
         );
       }

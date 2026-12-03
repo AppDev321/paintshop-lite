@@ -94,7 +94,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
               title:Text('${d['device_name']} · ${d['device_code']}'),
               subtitle:Text('${d['status']} · ${d['platform']} · Last contact: ${billingDate(d['last_seen_at'])}'),
               trailing: d['status'] == 'active' ? Row(mainAxisSize: MainAxisSize.min, children: [
-                if (shop['connectivity_mode'] == 'offline_only' && shop['status'] == 'active')
+                if (shop['status'] == 'active')
                   IconButton(tooltip: 'Download signed license', icon: const Icon(Icons.download), onPressed: _busy ? null : () => _download(d['id'].toString())),
                 TextButton(onPressed: _busy ? null : () => _revoke(id,d), child: const Text('Revoke')),
               ]) : null,

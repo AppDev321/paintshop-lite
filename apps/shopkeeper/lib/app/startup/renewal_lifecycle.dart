@@ -83,7 +83,8 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
           .refresh(automatic: true);
       if (mounted && renewed) await _check();
     } catch (_) {
-      // A network failure must not invalidate the local license.
+      // Explicit server denial may have changed persisted access; network failure does not.
+      if (mounted) await _check();
     } finally {
       _renewing = false;
     }

@@ -119,7 +119,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              label,
+                              result?.reason ?? label,
                               style: theme.textTheme.titleLarge?.copyWith(
                                 color: color,
                               ),
@@ -186,7 +186,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                         onPressed: () => context.go('/license-renewal'),
                         icon: const Icon(Icons.upload_file),
                         label: const Text('Offline License Import'),
-                      )
+                      ),
                     if (license != null && status != LicenseStatus.invalid && status != LicenseStatus.clockRollback)
                       OutlinedButton.icon(
                         onPressed: _renewing ? null : _renew,
