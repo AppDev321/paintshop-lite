@@ -7,6 +7,8 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../models/bill.dart';
 import '../../../khata/models/khata.dart';
 import 'painter_commission_form.dart';
+import 'customer_picker.dart';
+import '../../controllers/payment_calculator.dart';
 
 export 'daily_opening_form.dart';
 
@@ -63,18 +65,12 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           widget.initial!.advanceUsed,
         );
   late bool _useAdvance = (widget.initial?.advanceUsed ?? 0) > 0;
-  int get _advance => !_useAdvance || _customer == null || _total <= 0
-      ? 0
-      : (_customer!.advance < _total ? _customer!.advance : _total);
+  int get _advance => PaymentCalculator.advance(_useAdvance, _customer?.advance ?? 0, _total);
   int get _oldDue => (_customer?.balance ?? 0).clamp(0, 99999999999).toInt();
   int get _maximum => _total - _advance + _oldDue;
-  int get _salePaid => (_received ?? 0)
-      .clamp(0, (_total - _advance).clamp(0, 99999999999))
-      .toInt();
-  int get _recovered =>
-      ((_received ?? 0) - _salePaid).clamp(0, _oldDue).toInt();
-  int get _newDue =>
-      (_total - _advance - _salePaid).clamp(0, 99999999999).toInt();
+  int get _salePaid => PaymentCalculator.salePaid(_received ?? 0, _total, _advance);
+  int get _recovered => PaymentCalculator.recovered(_received ?? 0, _salePaid, _oldDue);
+  int get _newDue => PaymentCalculator.newDue(_total, _advance, _salePaid);
 
   Widget _amountRow(
     String label,
@@ -113,7 +109,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
     final customer = await showAppBottomSheet<KhataPerson>(
       context,
       title: 'Customer Select Karein',
-      builder: (_) => _CustomerPicker(search: widget.searchCustomers),
+      builder: (_) => CustomerPicker(search: widget.searchCustomers),
     );
     if (customer == null || !mounted) {
       return;
@@ -147,16 +143,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       ),
     );
     if (result != null && mounted) {
-      final duplicate = _commissions.any(
-        (p) =>
-            (result.painterId != null && p.painterId == result.painterId) ||
-            (p.phone.trim().isNotEmpty &&
-                p.phone.trim() == result.phone.trim()) ||
-            (p.phone.trim().isEmpty &&
-                result.phone.trim().isEmpty &&
-                p.name.trim().toLowerCase() ==
-                    result.name.trim().toLowerCase()),
-      );
+      final duplicate = PaymentCalculator.duplicatePainter(_commissions, result);
       if (duplicate) {
         setState(() => _validationError = 'Yeh painter pehle se add hai.');
       } else {
@@ -171,30 +158,9 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
   late bool _showCustomer = _name.text.isNotEmpty || _phone.text.isNotEmpty;
   late bool _showDiscount = _discount.text.isNotEmpty;
 
-  int? _money(String text) {
-    try {
-      return Money.parse(text.trim().isEmpty ? '0' : text);
-    } on FormatException {
-      return null;
-    }
-  }
-
+  int? _money(String text) => PaymentCalculator.money(text);
   int get _total => widget.subtotal - (_money(_discount.text) ?? 0);
-  int? get _received {
-    final primary = _money(_paid.text);
-    if (primary == null) {
-      return null;
-    }
-    var total = primary;
-    for (final field in _extra) {
-      final amount = _money(field.amount.text);
-      if (amount == null) {
-        return null;
-      }
-      total += amount;
-    }
-    return total;
-  }
+  int? get _received => PaymentCalculator.received(_paid.text, _extra.map((field) => field.amount.text));
 
   bool get _canAddPayment =>
       _extra.length < 19 &&
@@ -677,175 +643,3 @@ class _PaymentField {
   final TextEditingController amount;
 }
 
-class _CustomerPicker extends StatefulWidget {
-  const _CustomerPicker({required this.search});
-  final Future<List<KhataPerson>> Function(String) search;
-  @override
-  State<_CustomerPicker> createState() => _CustomerPickerState();
-}
-
-class _CustomerPickerState extends State<_CustomerPicker> {
-  late Future<List<KhataPerson>> _future = widget.search('');
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      AppTextField(
-        label: 'Naam ya mobile',
-        prefixIcon: LucideIcons.search,
-        onChanged: (v) {
-          final result = widget.search(v);
-          setState(() {
-            _future = result;
-          });
-        },
-      ),
-      FutureBuilder<List<KhataPerson>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const AppLoading();
-          }
-          if (snapshot.hasError) {
-            return const AppErrorState(message: 'Customer load nahi hua.');
-          }
-          final rows = snapshot.data ?? [];
-          if (rows.isEmpty) {
-            return const AppEmptyState(message: 'Customer nahi mila.');
-          }
-          return Column(
-            children: [
-              const SizedBox(height: AppSpacing.md),
-              for (final p in rows)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => Navigator.pop(context, p),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  backgroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .primaryContainer,
-                                  child: Icon(
-                                    LucideIcons.userRound,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.md),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        p.name,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
-                                      Text(
-                                        p.phone,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const Icon(LucideIcons.chevronRight, size: 18),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.all(AppSpacing.sm),
-                              decoration: BoxDecoration(
-                                color: p.balance > 0
-                                    ? Theme.of(context)
-                                          .colorScheme
-                                          .errorContainer
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .primaryContainer,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          p.balance > 0
-                                              ? 'Baqi udhaar'
-                                              : 'Hisaab clear',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelLarge,
-                                        ),
-                                        Text(
-                                          '${p.pendingBills} pending sales',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Text(
-                                    'Rs. ${Money.format(p.balance)}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          color: p.balance > 0
-                                              ? Theme.of(context)
-                                                    .colorScheme
-                                                    .error
-                                              : Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (p.advance > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.sm,
-                                ),
-                                child: Text(
-                                  'Advance: Rs. ${Money.format(p.advance)}',
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    ],
-  );
-}

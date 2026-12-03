@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/bill.dart';
+import '../../controllers/payment_calculator.dart';
 
 class PainterCommissionForm extends StatefulWidget {
   const PainterCommissionForm({
@@ -45,20 +46,7 @@ class _PainterCommissionFormState extends State<PainterCommissionForm> {
     super.dispose();
   }
 
-  int? get _value {
-    try {
-      final value = Money.parse(_amount.text);
-      if (_percent) {
-        if (value > 10000) {
-          return null;
-        }
-        return (widget.total * value + 5000) ~/ 10000;
-      }
-      return value;
-    } on FormatException {
-      return null;
-    }
-  }
+  int? get _value => PaymentCalculator.commission(_amount.text, _percent, widget.total);
 
   void _save() {
     if (!_form.currentState!.validate() || _value == null) {
