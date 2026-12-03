@@ -36,6 +36,9 @@ class _NonCashFormState extends State<KhataNonCashForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(widget.opening ? 'Pehle se baqi raqam ya advance darj karein.' : 'Advance ko baqi hisaab mein adjust karein.',
+          style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: AppSpacing.md),
         if (widget.opening) ...[
           SegmentedButton<bool>(
             segments: const [
@@ -48,7 +51,7 @@ class _NonCashFormState extends State<KhataNonCashForm> {
           const SizedBox(height: AppSpacing.md),
         ],
         AppTextField(
-          label: 'Raqam',
+          label: 'Raqam (Rs.)',
           controller: _amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (v) {

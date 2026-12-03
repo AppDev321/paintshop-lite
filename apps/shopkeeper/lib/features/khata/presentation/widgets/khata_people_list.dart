@@ -2,7 +2,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/khata_balance_metrics.dart';
+import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/khata.dart';
 import '../khata_error.dart';
@@ -64,13 +65,12 @@ class _PeopleListState extends State<KhataPeopleList> {
       final p = _rows[index];
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
-      final dueColor = p.balance > 0 ? colors.error : colors.primary;
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.md),
         child: Card(
           margin: EdgeInsets.zero,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppDimensions.radius),
             onTap: () => widget.open(p),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
@@ -80,7 +80,7 @@ class _PeopleListState extends State<KhataPeopleList> {
                   Row(
                     children: [
                       CircleAvatar(
-                        radius: 22,
+                        radius: AppDimensions.iconSize * .8,
                         backgroundColor: colors.primaryContainer,
                         child: Icon(
                           widget.painter
@@ -129,68 +129,8 @@ class _PeopleListState extends State<KhataPeopleList> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  const Divider(),
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.painter ? 'Dena hai' : 'Baqi udhaar',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                            Text(
-                              'Rs. ${Money.format(p.balance)}',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: dueColor,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (p.advance > 0) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text('Advance', style: theme.textTheme.bodySmall),
-                            Text(
-                              'Rs. ${Money.format(p.advance)}',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: colors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ] else
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: AppSpacing.xs,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.balance > 0
-                                ? colors.errorContainer
-                                : colors.primaryContainer,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            p.balance > 0
-                                ? (widget.painter ? 'Pending' : 'Udhaar')
-                                : 'Clear',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: p.balance > 0
-                                  ? colors.onErrorContainer
-                                  : colors.primary,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  KhataBalanceMetrics(balance: p.balance, advance: p.advance, painter: widget.painter),
                 ],
               ),
             ),

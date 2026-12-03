@@ -13,9 +13,11 @@ class KhataMovementForm extends StatefulWidget {
     required this.accounts,
     required this.advance,
     required this.maximum,
+    this.painter = false,
   });
   final List<BillAccount> accounts;
   final bool advance;
+  final bool painter;
   final int maximum;
   @override
   State<KhataMovementForm> createState() => _MovementFormState();
@@ -42,9 +44,21 @@ class _MovementFormState extends State<KhataMovementForm> {
     key: _form,
     child: Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(widget.painter ? 'Painter ko raqam dein' : 'Customer se raqam wasool karein',
+          style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: AppSpacing.sm),
+        if (!widget.advance) ...[
+          Container(padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(8)),
+            child: Text('Baqi hisaab: Rs. ${Money.format(widget.maximum)}',
+              style: Theme.of(context).textTheme.titleSmall)),
+          const SizedBox(height: AppSpacing.md),
+        ],
         AppTextField(
-          label: 'Raqam',
+          label: 'Raqam (Rs.)',
           controller: _amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (v) {
@@ -60,7 +74,7 @@ class _MovementFormState extends State<KhataMovementForm> {
         ),
         const SizedBox(height: AppSpacing.md),
         AppSelectionField(
-          label: 'Account',
+          label: widget.painter ? 'Raqam kis account se dein?' : 'Raqam kis account mein aayi?',
           value: _account,
           options: widget.accounts
               .map((a) => AppSelectionOption(a.id, a.name))
@@ -68,7 +82,7 @@ class _MovementFormState extends State<KhataMovementForm> {
           onChanged: (v) => setState(() => _account = v),
         ),
         const SizedBox(height: AppSpacing.md),
-        AppTextField(label: 'Note (optional)', controller: _notes),
+        AppTextField(label: 'Note (zaroori nahi)', controller: _notes),
         const SizedBox(height: AppSpacing.lg),
         AppButton(
           label: 'Save Karein',

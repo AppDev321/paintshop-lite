@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/utils/money.dart';
+import '../../../core/widgets/khata_balance_metrics.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/presentation/widgets/bill_payment_form.dart';
 import '../models/khata.dart';
@@ -187,6 +187,7 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
           accounts: options.accounts,
           advance: advance,
           maximum: _person.balance,
+          painter: widget.painter,
         ),
       );
       if (input == null || !mounted) {
@@ -226,48 +227,19 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_person.phone.isNotEmpty) Text(_person.phone),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.painter
-                                ? 'Painter ko dena hai'
-                                : 'Baqi udhaar',
-                          ),
-                          Text(
-                            'Rs. ${Money.format(_person.balance)}',
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: _person.balance > 0
-                                  ? theme.colorScheme.error
-                                  : theme.colorScheme.primary,
-                            ),
-                          ),
-                          const Divider(),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Available advance',
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                              ),
-                              Text(
-                                'Rs. ${Money.format(_person.advance)}',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  if (_person.phone.isNotEmpty) ...[
+                    Row(children: [
+                      Icon(LucideIcons.phone, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: Text(_person.phone, style: theme.textTheme.bodyMedium)),
+                    ]),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  Card(margin: EdgeInsets.zero, child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: KhataBalanceMetrics(balance: _person.balance, advance: _person.advance, painter: widget.painter),
+                  )),
+                  const SizedBox(height: AppSpacing.sm),
                   if (_person.balance > 0 && _person.advance > 0)
                     TextButton.icon(
                       onPressed: _busy ? null : () => _nonCash(opening: false),

@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../../../core/widgets/app_amount_row.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../core/theme/app_dimensions.dart';
+import '../../../reports/presentation/widgets/report_metrics.dart';
 import '../../../billing/presentation/screens/bill_details_screen.dart';
 import '../../models/khata.dart';
 import '../khata_error.dart';
@@ -92,7 +94,7 @@ class _HistoryState extends State<KhataHistory> {
                 child: Card(
                   margin: EdgeInsets.zero,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppDimensions.radius),
                     onTap: e.billId == null
                         ? null
                         : () async {
@@ -102,7 +104,7 @@ class _HistoryState extends State<KhataHistory> {
                             }
                           },
                     child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      padding: const EdgeInsets.all(AppSpacing.md),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -151,33 +153,16 @@ class _HistoryState extends State<KhataHistory> {
                             '${MaterialLocalizations.of(context).formatShortDate(date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
                             style: theme.textTheme.bodySmall,
                           ),
-                          const Divider(height: 24),
-                          AppAmountRow(
-                            label: paid == null ? 'Raqam' : 'Sale total',
-                            amount: e.amount,
-                            strong: true,
-                          ),
-                          if (paid != null) ...[
-                            AppAmountRow(label: 'Wasool', amount: paid),
-                            const SizedBox(height: AppSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.md,
-                              ),
-                              decoration: BoxDecoration(
-                                color: due > 0
-                                    ? colors.errorContainer
-                                    : colors.primaryContainer,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: AppAmountRow(
-                                label: 'Baqi udhaar',
-                                amount: due,
-                                color: due > 0 ? colors.error : colors.primary,
-                                strong: true,
-                              ),
-                            ),
-                          ],
+                          const SizedBox(height: AppSpacing.md),
+                          if (paid != null)
+                            ReportMetrics(items: [
+                              ReportMetric('Kul sale', e.amount),
+                              ReportMetric('Wasool', paid, color: colors.primary),
+                              ReportMetric('Baqi udhaar', due, color: colors.error),
+                            ])
+                          else
+                            Text('Rs. ${Money.format(e.amount)}',
+                              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                           if (e.billId != null) ...[
                             const SizedBox(height: AppSpacing.md),
                             Row(

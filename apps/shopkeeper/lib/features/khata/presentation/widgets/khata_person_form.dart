@@ -29,9 +29,14 @@ class _PersonFormState extends State<KhataPersonForm> {
     key: _form,
     child: Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(widget.painter ? 'Painter ka naam aur mobile likhein.' : 'Customer ka naam aur mobile likhein.',
+          style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: AppSpacing.md),
         AppTextField(
           label: 'Naam',
+          prefixIcon: LucideIcons.userRound,
           controller: _name,
           validator: (v) =>
               (v ?? '').trim().isEmpty ? 'Naam zaroori hai.' : null,
@@ -40,6 +45,7 @@ class _PersonFormState extends State<KhataPersonForm> {
         AppTextField(
           label: widget.painter ? 'Mobile (optional)' : 'Mobile',
           controller: _phone,
+          prefixIcon: LucideIcons.phone,
           keyboardType: TextInputType.phone,
           validator: (v) {
             final phone = (v ?? '').trim().replaceAll(RegExp(r'[\s-]'), '');
