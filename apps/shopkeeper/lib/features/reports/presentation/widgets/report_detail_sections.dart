@@ -46,8 +46,6 @@ class ReportDetailSections extends StatelessWidget {
           ReportMetric('Kul baqi', report.expensesPending, color: colors.error),
         ]),
       ]),
-        ],
-      ]),
       const SizedBox(height: AppSpacing.md),
       reportSection(context, title: 'Painter Hisaab', icon: LucideIcons.paintbrush, rows: [
         ReportMetrics(items: [
