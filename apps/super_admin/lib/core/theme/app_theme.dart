@@ -48,7 +48,7 @@ class AppTheme {
             bodyColor: AppColors.textPrimary,
             displayColor: AppColors.textPrimary,
           ),
-      visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+      visualDensity: VisualDensity.standard,
       materialTapTargetSize: compact
           ? MaterialTapTargetSize.shrinkWrap
           : MaterialTapTargetSize.padded,
@@ -95,10 +95,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: AppColors.surface,
-        isDense: compact,
+        isDense: false,
         contentPadding: EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: compact ? AppSpacing.sm : AppSpacing.md,
+          vertical: AppSpacing.lg,
         ),
         border: inputBorder,
         enabledBorder: inputBorder,
@@ -116,8 +116,18 @@ class AppTheme {
         color: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        margin: EdgeInsets.zero,
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
         shape: shape.copyWith(side: const BorderSide(color: AppColors.border)),
+      ),
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+        minVerticalPadding: AppSpacing.md,
+        minLeadingWidth: 36,
+      ),
+      chipTheme: base.chipTheme.copyWith(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+        side: const BorderSide(color: AppColors.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,

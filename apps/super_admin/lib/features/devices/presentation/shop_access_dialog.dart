@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/admin_ui.dart';
+
 import '../../../core/widgets/app_widgets.dart';
 import '../controllers/device_controller.dart';
 
@@ -61,9 +63,12 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    titlePadding: const EdgeInsets.fromLTRB(28, 28, 28, 12),
+    contentPadding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
+    actionsPadding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
     title: Text('Access — ${widget.shop['name']}'),
     content: SizedBox(
-      width: 420,
+      width: 480,
       child: SingleChildScrollView(
         child: Form(
           key: _form,
@@ -84,9 +89,11 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
                 ],
                 onChanged: _busy ? null : (v) => setState(() => _status = v!),
               ),
+              const SizedBox(height: AppSpacing.lg),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Online access'),
+                subtitle: const Text('Allow cloud-connected devices'),
                 value: _online,
                 onChanged: _busy ? null : (v) => setState(() => _online = v),
               ),
@@ -100,7 +107,7 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
                       : null,
                 ),
               const SizedBox(height: AppSpacing.md),
-              const Text(
+              const AdminInfo(
                 'Offline-only shops allow one active device. Access changes do not delete data. Offline devices need an updated signed license or online verification to receive changes.',
               ),
               if (_error != null)

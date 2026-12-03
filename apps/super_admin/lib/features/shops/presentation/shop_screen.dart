@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/admin_ui.dart';
+
 import '../../../core/widgets/app_widgets.dart';
 import '../controllers/shop_controller.dart';
 import '../data/shop_repository.dart';
@@ -25,7 +27,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpacing.xl),
+    padding: const EdgeInsets.all(AppSpacing.xxl),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -34,7 +36,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: AppSpacing.md,
           children: [
-            Text('Shops', style: Theme.of(context).textTheme.headlineSmall),
+            const AdminPageHeader('Shops', 'Manage registered shops and owner information.'),
             AppButton(
               label: 'Add shop',
               icon: Icons.add,
@@ -48,7 +50,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           prefixIcon: Icons.search,
           onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.lg),
         Expanded(
           child: ref
               .watch(shopsProvider)
@@ -77,13 +79,12 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                       final s = visible[i];
                       return Card(
                         child: ListTile(
-                          leading: const Icon(Icons.store_outlined),
-                          title: Text(s['name'].toString()),
+                          leading: const AdminIconTile(Icons.store_outlined),
+                          title: Text(s['name'].toString(), style: Theme.of(context).textTheme.titleMedium),
                           subtitle: Text(
                             [
                               s['owner_name'],
                               s['phone'],
-                              s['status'],
                               s['connectivity_mode'] == 'online_offline'
                                   ? 'Online + Offline'
                                   : 'Offline only',
@@ -92,6 +93,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              AdminStatus(s['status'].toString()),
+                              const SizedBox(width: AppSpacing.sm),
                               IconButton(
                                 tooltip: 'Manage access',
                                 icon: const Icon(Icons.settings_outlined),
@@ -183,38 +186,46 @@ class _ShopFormState extends ConsumerState<_ShopForm> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.shop == null ? 'Add shop' : 'Edit shop'),
+    titlePadding: const EdgeInsets.fromLTRB(28, 28, 28, 12),
+    contentPadding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
+    actionsPadding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
     content: SizedBox(
-      width: 420,
+      width: 480,
       child: SingleChildScrollView(
         child: Form(
           key: _key,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const AdminInfo('Shop details are used automatically during device activation.'),
+              const SizedBox(height: AppSpacing.lg),
               AppTextField(
                 label: 'Shop name',
                 controller: _name,
                 validator: _required,
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               AppTextField(
                 label: 'Owner name',
                 controller: _owner,
                 validator: _required,
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               AppTextField(
                 label: 'Phone',
                 controller: _phone,
                 validator: _required,
                 keyboardType: TextInputType.phone,
               ),
-              const SizedBox(height: AppSpacing.md),
-              AppTextField(label: 'Address', controller: _address),
+              const SizedBox(height: AppSpacing.lg),
+              AppTextField(label: 'Address', controller: _address, maxLines: 2),
+              const SizedBox(height: AppSpacing.lg),
               if (widget.shop == null) ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Online access'),
+                  subtitle: const Text('Enable cloud-connected devices'),
                   value: _online,
                   onChanged: _busy ? null : (v) => setState(() => _online = v),
                 ),

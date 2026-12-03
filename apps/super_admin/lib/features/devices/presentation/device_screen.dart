@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/admin_ui.dart';
+
 import '../../../core/widgets/app_widgets.dart';
 import '../../shops/controllers/shop_controller.dart';
 import '../../subscriptions/domain/subscription_summary.dart';
@@ -141,7 +143,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpacing.xl),
+    padding: const EdgeInsets.all(AppSpacing.xxl),
     child: ref
         .watch(shopsProvider)
         .when(
@@ -162,10 +164,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Devices',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
+                const AdminPageHeader('Devices', 'Manage activations, device access and signed licenses.'),
                 const SizedBox(height: AppSpacing.lg),
                 DropdownButtonFormField<String>(
                   key: ValueKey(id),
@@ -186,7 +185,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                       ? null
                       : (v) => setState(() => _selected = v),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.lg),
                 Wrap(
                   spacing: AppSpacing.md,
                   runSpacing: AppSpacing.sm,
@@ -216,7 +215,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.xl),
                 Expanded(
                   child: ref
                       .watch(devicesProvider(id))
@@ -236,13 +235,14 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                                   final d = devices[i];
                                   return Card(
                                     child: ListTile(
-                                      leading: Icon(
+                                      leading: AdminIconTile(
                                         d['platform'] == 'windows'
                                             ? Icons.computer
                                             : Icons.phone_android,
                                       ),
                                       title: Text(
                                         '${d['device_name']} · ${d['device_code']}',
+                                        style: Theme.of(context).textTheme.titleMedium,
                                       ),
                                       subtitle: Text(
                                         '${d['status']} · ${d['platform']} · Last contact: ${billingDate(d['last_seen_at'])}',

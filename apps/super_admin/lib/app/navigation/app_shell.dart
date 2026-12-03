@@ -30,17 +30,29 @@ class AppShell extends StatelessWidget {
 
   Widget _menu(BuildContext context, int selected, {bool drawer = false}) {
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
-        const Padding(
-          padding: EdgeInsets.all(AppSpacing.lg),
-          child: Text(
-            'Super Admin',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl, horizontal: AppSpacing.sm),
+          child: Row(children: [
+            Container(
+              width: 42, height: 42,
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
+              child: const Icon(Icons.storefront_outlined, color: Colors.white),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Paint Shop', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+              Text('Super Admin', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            ])),
+          ]),
         ),
+        const Divider(),
+        const SizedBox(height: AppSpacing.lg),
         for (var i = 0; i < appDestinations.length; i++)
-          ListTile(
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: ListTile(
             selected: selected == i,
             selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
             shape: RoundedRectangleBorder(
@@ -52,7 +64,10 @@ class AppShell extends StatelessWidget {
               if (drawer) Navigator.of(context).pop();
               _go(context, i);
             },
-          ),
+          )),
+        const SizedBox(height: AppSpacing.xl),
+        const Divider(),
+        const SizedBox(height: AppSpacing.sm),
         ListTile(
           leading: const Icon(Icons.logout),
           title: const Text('Sign out'),

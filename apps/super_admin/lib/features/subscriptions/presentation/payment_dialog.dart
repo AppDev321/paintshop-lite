@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/admin_ui.dart';
+
 import '../../../core/widgets/app_widgets.dart';
 import '../controllers/subscription_controller.dart';
 import '../domain/subscription_summary.dart';
@@ -72,9 +74,12 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    titlePadding: const EdgeInsets.fromLTRB(28, 28, 28, 12),
+    contentPadding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
+    actionsPadding: const EdgeInsets.fromLTRB(28, 0, 28, 24),
     title: Text('Subscription — ${widget.summary.shop['name']}'),
     content: SizedBox(
-      width: 420,
+      width: 480,
       child: SingleChildScrollView(
         child: Form(
           key: _form,
@@ -108,6 +113,7 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
                         }
                       },
               ),
+              const SizedBox(height: AppSpacing.lg),
               AppTextField(
                 label: 'Amount (PKR)',
                 controller: _amount,
@@ -118,7 +124,7 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
                 validator: (v) =>
                     _paisa(v ?? '') == null ? 'Enter a valid amount' : null,
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               DropdownButtonFormField<String>(
                 initialValue: _plan,
                 decoration: const InputDecoration(
@@ -132,7 +138,7 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
                     ? null
                     : (v) => setState(() => _plan = v!),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               if (_plan == 'monthly')
                 DropdownButtonFormField<int>(
                   initialValue: _months,
@@ -145,7 +151,7 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
                       ? null
                       : (v) => setState(() => _months = v!),
                 ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               DropdownButtonFormField<String>(
                 initialValue: _method,
                 decoration: const InputDecoration(labelText: 'Method'),
@@ -163,14 +169,14 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
                     ? null
                     : (v) => setState(() => _method = v!),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.lg),
               AppTextField(
                 label: 'Reference (optional)',
                 controller: _reference,
                 enabled: !_attempted,
               ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
+              const SizedBox(height: AppSpacing.lg),
+              AdminInfo(
                 _plan == 'lifetime'
                     ? 'Lifetime has no automatic expiry. A new signed license is required on each device.'
                     : widget.summary.isLifetime

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/supabase_provider.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/admin_ui.dart';
+
 import '../../auth/data/admin_auth_repository.dart';
 
 class AdminSettingsScreen extends ConsumerWidget {
@@ -12,10 +14,12 @@ class AdminSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(supabaseProvider).auth.currentUser;
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: const EdgeInsets.all(AppSpacing.xxl),
       children: [
-        Text('Settings', style: Theme.of(context).textTheme.headlineSmall),
+        const AdminPageHeader('Settings', 'Account security and application policies.'),
         const SizedBox(height: AppSpacing.lg),
+        Text('Account & security', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.md),
         Card(
           child: Column(
             children: [
@@ -49,6 +53,8 @@ class AdminSettingsScreen extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        Text('Billing & device policies', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: AppSpacing.md),
         const Card(
           child: Column(

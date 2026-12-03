@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/admin_ui.dart';
+
 import '../../../core/widgets/app_widgets.dart';
 import '../../shops/controllers/shop_controller.dart';
 import '../controllers/subscription_controller.dart';
@@ -24,7 +26,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpacing.xl),
+    padding: const EdgeInsets.all(AppSpacing.xxl),
     child: ref
         .watch(summaryProvider)
         .when(
@@ -51,9 +53,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: AdminPageHeader(
                         widget.dashboard ? 'Dashboard' : 'Subscriptions',
-                        style: Theme.of(context).textTheme.headlineSmall,
+                        widget.dashboard ? 'Overview of your shops and subscription health.' : 'Manage plans, renewals and upcoming due dates.',
                       ),
                     ),
                     IconButton(
@@ -63,7 +65,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.xl),
                 if (widget.dashboard)
                   Wrap(
                     spacing: AppSpacing.md,
@@ -86,7 +88,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                         ),
                     ],
                   ),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.xl),
+                if (widget.dashboard) ...[
+                  Text('Shop subscriptions', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 AppTextField(
                   label: 'Search shop, owner or phone',
                   prefixIcon: Icons.search,
@@ -122,7 +128,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 for (final r in visible)
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
+                      padding: const EdgeInsets.all(AppSpacing.xl),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -139,7 +145,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                             runSpacing: AppSpacing.sm,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Chip(label: Text(r.status)),
+                              AdminStatus(r.status),
                               Text(
                                 r.isLifetime
                                     ? 'No expiry'
@@ -176,15 +182,16 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
         ),
   );
   Widget _metric(String label, int value) => SizedBox(
-    width: 150,
+    width: 184,
     child: Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label),
-            Text('$value', style: Theme.of(context).textTheme.headlineSmall),
+            AdminStatus(label),
+            const SizedBox(height: AppSpacing.md),
+            Text('$value', style: Theme.of(context).textTheme.headlineLarge),
           ],
         ),
       ),
