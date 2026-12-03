@@ -83,7 +83,9 @@ class _InitialShopSetupScreenState
                   label: 'Dobara koshish karein',
                   onPressed: () {
                     setState(
-                      () => _details = ref.read(activationControllerProvider).details(),
+                      () => _details = ref
+                          .read(activationControllerProvider)
+                          .details(),
                     );
                   },
                 ),

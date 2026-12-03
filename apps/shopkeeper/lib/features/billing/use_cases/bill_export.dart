@@ -2,7 +2,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:flutter/foundation.dart' show debugPrint, debugPrintStack;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, MissingPluginException, PlatformException;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, MissingPluginException, PlatformException;
 
 import '../../../core/utils/money.dart';
 import '../data/bill_pdf.dart';
@@ -29,20 +30,30 @@ class BillExport {
         return false;
       }
       stage = 'File save';
-      final location = await getSaveLocation(suggestedName: BillPdf.filename(bill));
+      final location = await getSaveLocation(
+        suggestedName: BillPdf.filename(bill),
+      );
       if (location == null) return false;
       stage = 'PDF generation';
       final bytes = await BillPdf.build(bill);
       stage = 'File save';
-      await XFile.fromData(bytes, mimeType: 'application/pdf', name: BillPdf.filename(bill)).saveTo(location.path);
+      await XFile.fromData(
+        bytes,
+        mimeType: 'application/pdf',
+        name: BillPdf.filename(bill),
+      ).saveTo(location.path);
       return true;
     } catch (error, stack) {
       debugPrint('Bill export failed ($stage): ${error.runtimeType}');
-      if (error is PlatformException) debugPrint('Bill export platform error: ${error.code}');
+      if (error is PlatformException) {
+        debugPrint('Bill export platform error: ${error.code}');
+      }
       debugPrintStack(stackTrace: stack);
-      throw StateError(error is MissingPluginException
-        ? 'Printing plugin load nahi hua. App ko full rebuild karein.'
-        : '$stage mein masla hai. (${error is PlatformException ? error.code : error.runtimeType})');
+      throw StateError(
+        error is MissingPluginException
+            ? 'Printing plugin load nahi hua. App ko full rebuild karein.'
+            : '$stage mein masla hai. (${error is PlatformException ? error.code : error.runtimeType})',
+      );
     }
   }
 

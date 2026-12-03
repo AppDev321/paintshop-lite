@@ -115,7 +115,13 @@ class _ReceiptContentState extends State<_ReceiptContent> {
       if (mounted && saved) showAppMessage(context, 'PDF save ho gayi.');
     } catch (error) {
       if (mounted) {
-        showAppMessage(context, error is StateError ? error.message.toString() : 'PDF export nahi hui.', isError: true);
+        showAppMessage(
+          context,
+          error is StateError
+              ? error.message.toString()
+              : 'PDF export nahi hui.',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -188,7 +194,9 @@ class _ReceiptContentState extends State<_ReceiptContent> {
       await BillExport.copy(bill);
       if (context.mounted) showAppMessage(context, 'Receipt copy ho gaya.');
     } catch (_) {
-      if (context.mounted) showAppMessage(context, 'Receipt copy nahi hua.', isError: true);
+      if (context.mounted) {
+        showAppMessage(context, 'Receipt copy nahi hua.', isError: true);
+      }
     }
   }
 

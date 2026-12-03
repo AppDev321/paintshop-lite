@@ -34,12 +34,17 @@ class PaymentCalculator {
   static int newDue(int total, int advance, int salePaid) =>
       (total - advance - salePaid).clamp(0, 99999999999).toInt();
 
-  static bool duplicatePainter(List<PainterCommissionInput> existing, PainterCommissionInput result) =>
-      existing.any((p) =>
-          (result.painterId != null && p.painterId == result.painterId) ||
-          (p.phone.trim().isNotEmpty && p.phone.trim() == result.phone.trim()) ||
-          (p.phone.trim().isEmpty && result.phone.trim().isEmpty &&
-            p.name.trim().toLowerCase() == result.name.trim().toLowerCase()));
+  static bool duplicatePainter(
+    List<PainterCommissionInput> existing,
+    PainterCommissionInput result,
+  ) => existing.any(
+    (p) =>
+        (result.painterId != null && p.painterId == result.painterId) ||
+        (p.phone.trim().isNotEmpty && p.phone.trim() == result.phone.trim()) ||
+        (p.phone.trim().isEmpty &&
+            result.phone.trim().isEmpty &&
+            p.name.trim().toLowerCase() == result.name.trim().toLowerCase()),
+  );
 
   static int? commission(String text, bool percent, int total) {
     try {

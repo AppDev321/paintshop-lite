@@ -155,14 +155,28 @@ class _HistoryState extends State<KhataHistory> {
                           ),
                           const SizedBox(height: AppSpacing.md),
                           if (paid != null)
-                            ReportMetrics(items: [
-                              ReportMetric('Kul sale', e.amount),
-                              ReportMetric('Wasool', paid, color: colors.primary),
-                              ReportMetric('Baqi udhaar', due, color: colors.error),
-                            ])
+                            ReportMetrics(
+                              items: [
+                                ReportMetric('Kul sale', e.amount),
+                                ReportMetric(
+                                  'Wasool',
+                                  paid,
+                                  color: colors.primary,
+                                ),
+                                ReportMetric(
+                                  'Baqi udhaar',
+                                  due,
+                                  color: colors.error,
+                                ),
+                              ],
+                            )
                           else
-                            Text('Rs. ${Money.format(e.amount)}',
-                              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                            Text(
+                              'Rs. ${Money.format(e.amount)}',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           if (e.billId != null) ...[
                             const SizedBox(height: AppSpacing.md),
                             Row(

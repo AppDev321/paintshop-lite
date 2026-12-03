@@ -228,17 +228,35 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_person.phone.isNotEmpty) ...[
-                    Row(children: [
-                      Icon(LucideIcons.phone, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: Text(_person.phone, style: theme.textTheme.bodyMedium)),
-                    ]),
+                    Row(
+                      children: [
+                        Icon(
+                          LucideIcons.phone,
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            _person.phone,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
-                  Card(margin: EdgeInsets.zero, child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: KhataBalanceMetrics(balance: _person.balance, advance: _person.advance, painter: widget.painter),
-                  )),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: KhataBalanceMetrics(
+                        balance: _person.balance,
+                        advance: _person.advance,
+                        painter: widget.painter,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.sm),
                   if (_person.balance > 0 && _person.advance > 0)
                     TextButton.icon(

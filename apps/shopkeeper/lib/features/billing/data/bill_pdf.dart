@@ -99,13 +99,32 @@ class BillPdf {
             PdfStyle.amount('Discount', bill.discount),
           ],
           PdfStyle.total('Kul Bill', s.total),
-          PdfStyle.amount('Wasool raqam', s.paid, color: PdfStyle.green, bold: true),
-          PdfStyle.amount('Baqi udhaar', s.due, color: s.due > 0 ? PdfStyle.red : null, bold: true),
+          PdfStyle.amount(
+            'Wasool raqam',
+            s.paid,
+            color: PdfStyle.green,
+            bold: true,
+          ),
+          PdfStyle.amount(
+            'Baqi udhaar',
+            s.due,
+            color: s.due > 0 ? PdfStyle.red : null,
+            bold: true,
+          ),
           pw.SizedBox(height: 8),
-          pw.Center(child: pw.Text(
-            s.due <= 0 ? 'Poora bill ada ho gaya' : s.paid == 0 ? 'Udhaar' : 'Kuch raqam baqi hai',
-            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: s.due > 0 ? PdfStyle.red : PdfStyle.green),
-          )),
+          pw.Center(
+            child: pw.Text(
+              s.due <= 0
+                  ? 'Poora bill ada ho gaya'
+                  : s.paid == 0
+                  ? 'Udhaar'
+                  : 'Kuch raqam baqi hai',
+              style: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                color: s.due > 0 ? PdfStyle.red : PdfStyle.green,
+              ),
+            ),
+          ),
           pw.SizedBox(height: 16),
           pw.Center(
             child: pw.Text(

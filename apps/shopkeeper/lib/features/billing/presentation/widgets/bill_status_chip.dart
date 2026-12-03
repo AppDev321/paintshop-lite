@@ -35,4 +35,3 @@ class BillStatusChip extends StatelessWidget {
     );
   }
 }
-

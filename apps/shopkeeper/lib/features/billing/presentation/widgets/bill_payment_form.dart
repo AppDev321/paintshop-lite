@@ -65,11 +65,14 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           widget.initial!.advanceUsed,
         );
   late bool _useAdvance = (widget.initial?.advanceUsed ?? 0) > 0;
-  int get _advance => PaymentCalculator.advance(_useAdvance, _customer?.advance ?? 0, _total);
+  int get _advance =>
+      PaymentCalculator.advance(_useAdvance, _customer?.advance ?? 0, _total);
   int get _oldDue => (_customer?.balance ?? 0).clamp(0, 99999999999).toInt();
   int get _maximum => _total - _advance + _oldDue;
-  int get _salePaid => PaymentCalculator.salePaid(_received ?? 0, _total, _advance);
-  int get _recovered => PaymentCalculator.recovered(_received ?? 0, _salePaid, _oldDue);
+  int get _salePaid =>
+      PaymentCalculator.salePaid(_received ?? 0, _total, _advance);
+  int get _recovered =>
+      PaymentCalculator.recovered(_received ?? 0, _salePaid, _oldDue);
   int get _newDue => PaymentCalculator.newDue(_total, _advance, _salePaid);
 
   Widget _amountRow(
@@ -143,7 +146,10 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
       ),
     );
     if (result != null && mounted) {
-      final duplicate = PaymentCalculator.duplicatePainter(_commissions, result);
+      final duplicate = PaymentCalculator.duplicatePainter(
+        _commissions,
+        result,
+      );
       if (duplicate) {
         setState(() => _validationError = 'Yeh painter pehle se add hai.');
       } else {
@@ -160,7 +166,10 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
 
   int? _money(String text) => PaymentCalculator.money(text);
   int get _total => widget.subtotal - (_money(_discount.text) ?? 0);
-  int? get _received => PaymentCalculator.received(_paid.text, _extra.map((field) => field.amount.text));
+  int? get _received => PaymentCalculator.received(
+    _paid.text,
+    _extra.map((field) => field.amount.text),
+  );
 
   bool get _canAddPayment =>
       _extra.length < 19 &&
@@ -642,4 +651,3 @@ class _PaymentField {
   String accountId;
   final TextEditingController amount;
 }
-

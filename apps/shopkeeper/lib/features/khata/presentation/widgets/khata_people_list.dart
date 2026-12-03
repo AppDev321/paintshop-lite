@@ -130,7 +130,11 @@ class _PeopleListState extends State<KhataPeopleList> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  KhataBalanceMetrics(balance: p.balance, advance: p.advance, painter: widget.painter),
+                  KhataBalanceMetrics(
+                    balance: p.balance,
+                    advance: p.advance,
+                    painter: widget.painter,
+                  ),
                 ],
               ),
             ),

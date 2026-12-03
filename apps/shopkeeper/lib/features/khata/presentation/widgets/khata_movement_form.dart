@@ -46,15 +46,25 @@ class _MovementFormState extends State<KhataMovementForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.painter ? 'Painter ko raqam dein' : 'Customer se raqam wasool karein',
-          style: Theme.of(context).textTheme.bodyMedium),
+        Text(
+          widget.painter
+              ? 'Painter ko raqam dein'
+              : 'Customer se raqam wasool karein',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
         const SizedBox(height: AppSpacing.sm),
         if (!widget.advance) ...[
-          Container(padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(8)),
-            child: Text('Baqi hisaab: Rs. ${Money.format(widget.maximum)}',
-              style: Theme.of(context).textTheme.titleSmall)),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Baqi hisaab: Rs. ${Money.format(widget.maximum)}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
           const SizedBox(height: AppSpacing.md),
         ],
         AppTextField(
@@ -74,7 +84,9 @@ class _MovementFormState extends State<KhataMovementForm> {
         ),
         const SizedBox(height: AppSpacing.md),
         AppSelectionField(
-          label: widget.painter ? 'Raqam kis account se dein?' : 'Raqam kis account mein aayi?',
+          label: widget.painter
+              ? 'Raqam kis account se dein?'
+              : 'Raqam kis account mein aayi?',
           value: _account,
           options: widget.accounts
               .map((a) => AppSelectionOption(a.id, a.name))

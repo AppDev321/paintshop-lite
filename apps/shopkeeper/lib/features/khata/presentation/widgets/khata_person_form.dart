@@ -31,8 +31,12 @@ class _PersonFormState extends State<KhataPersonForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.painter ? 'Painter ka naam aur mobile likhein.' : 'Customer ka naam aur mobile likhein.',
-          style: Theme.of(context).textTheme.bodyMedium),
+        Text(
+          widget.painter
+              ? 'Painter ka naam aur mobile likhein.'
+              : 'Customer ka naam aur mobile likhein.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
           label: 'Naam',

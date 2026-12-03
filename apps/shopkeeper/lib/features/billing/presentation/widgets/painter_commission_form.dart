@@ -46,7 +46,8 @@ class _PainterCommissionFormState extends State<PainterCommissionForm> {
     super.dispose();
   }
 
-  int? get _value => PaymentCalculator.commission(_amount.text, _percent, widget.total);
+  int? get _value =>
+      PaymentCalculator.commission(_amount.text, _percent, widget.total);
 
   void _save() {
     if (!_form.currentState!.validate() || _value == null) {

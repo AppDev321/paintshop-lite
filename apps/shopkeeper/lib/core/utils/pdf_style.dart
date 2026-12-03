@@ -11,33 +11,66 @@ class PdfStyle {
 
   static pw.Widget heading(String title) => pw.Padding(
     padding: const pw.EdgeInsets.only(top: 10, bottom: 5),
-    child: pw.Text(title, style: pw.TextStyle(fontSize: 13, color: teal, fontWeight: pw.FontWeight.bold)),
+    child: pw.Text(
+      title,
+      style: pw.TextStyle(
+        fontSize: 13,
+        color: teal,
+        fontWeight: pw.FontWeight.bold,
+      ),
+    ),
   );
 
-  static pw.Widget amount(String label, int value, {PdfColor? color, bool bold = false}) => pw.Padding(
+  static pw.Widget amount(
+    String label,
+    int value, {
+    PdfColor? color,
+    bool bold = false,
+  }) => pw.Padding(
     padding: const pw.EdgeInsets.symmetric(vertical: 2),
-    child: pw.Row(children: [
-      pw.Expanded(child: pw.Text(label, style: const pw.TextStyle(fontSize: 10))),
-      pw.Text('Rs. ${Money.format(value)}', style: pw.TextStyle(fontSize: 10,
-        color: color, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
-    ]),
+    child: pw.Row(
+      children: [
+        pw.Expanded(
+          child: pw.Text(label, style: const pw.TextStyle(fontSize: 10)),
+        ),
+        pw.Text(
+          'Rs. ${Money.format(value)}',
+          style: pw.TextStyle(
+            fontSize: 10,
+            color: color,
+            fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          ),
+        ),
+      ],
+    ),
   );
 
   static pw.Widget total(String label, int value) => pw.Container(
     width: double.infinity,
     padding: const pw.EdgeInsets.all(10),
     decoration: const pw.BoxDecoration(color: pale),
-    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      pw.Text(label, style: const pw.TextStyle(fontSize: 11)),
-      pw.SizedBox(height: 3),
-      pw.Text('Rs. ${Money.format(value)}', style: pw.TextStyle(fontSize: 21,
-        color: value < 0 ? red : teal, fontWeight: pw.FontWeight.bold)),
-    ]),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(label, style: const pw.TextStyle(fontSize: 11)),
+        pw.SizedBox(height: 3),
+        pw.Text(
+          'Rs. ${Money.format(value)}',
+          style: pw.TextStyle(
+            fontSize: 21,
+            color: value < 0 ? red : teal,
+            fontWeight: pw.FontWeight.bold,
+          ),
+        ),
+      ],
+    ),
   );
 
   static pw.Widget footer(pw.Context context) => pw.Align(
     alignment: pw.Alignment.centerRight,
-    child: pw.Text('Page ${context.pageNumber} / ${context.pagesCount}',
-      style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+    child: pw.Text(
+      'Page ${context.pageNumber} / ${context.pagesCount}',
+      style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+    ),
   );
 }

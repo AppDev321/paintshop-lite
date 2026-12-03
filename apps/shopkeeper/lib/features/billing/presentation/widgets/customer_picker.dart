@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -22,6 +24,7 @@ class _CustomerPickerState extends State<CustomerPicker> {
     _debounce?.cancel();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,

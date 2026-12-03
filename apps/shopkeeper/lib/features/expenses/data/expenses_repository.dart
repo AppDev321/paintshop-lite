@@ -479,7 +479,10 @@ class ExpensesRepository {
         throw StateError('Purane kharchay ki tareekh change nahi ho sakti.');
       }
       final op = _uuid.v4();
-      final category = (await _query('SELECT category_id FROM expenses WHERE shop_id=? AND id=?', [d.shopId, id])).single.readNullable<String>('category_id');
+      final category = (await _query(
+        'SELECT category_id FROM expenses WHERE shop_id=? AND id=?',
+        [d.shopId, id],
+      )).single.readNullable<String>('category_id');
       final entries = <Map<String, Object?>>[];
       if (old.amount != input.amount || old.date != input.date) {
         final original = (await _query(
