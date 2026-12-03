@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../models/bill.dart';
 
 class BillStatusChip extends StatelessWidget {
@@ -11,10 +12,10 @@ class BillStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, background, foreground) = bill.due <= 0
-        ? ('Paid', const Color(0xFFE8F5E9), const Color(0xFF166534))
+        ? ('Paid', AppColors.successSurface, AppColors.successText)
         : bill.paid == 0
-        ? ('Udhaar', const Color(0xFFFDECEC), const Color(0xFFB91C1C))
-        : ('Partial', const Color(0xFFFFF4E5), const Color(0xFF92400E));
+        ? ('Udhaar', AppColors.errorSurface, AppColors.errorText)
+        : ('Partial', AppColors.warningSurface, AppColors.warningText);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,

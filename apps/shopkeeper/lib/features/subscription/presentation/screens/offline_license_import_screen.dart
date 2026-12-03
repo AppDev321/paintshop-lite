@@ -1,12 +1,9 @@
-import 'dart:convert';
-
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../activation/data/activation_provider.dart';
-import '../../data/subscription_access_provider.dart';
+import '../../controllers/subscription_controller.dart';
 import '../../data/license_lifecycle_state.dart';
 
 class OfflineLicenseImportScreen extends ConsumerStatefulWidget {
@@ -19,7 +16,6 @@ class OfflineLicenseImportScreen extends ConsumerStatefulWidget {
 
 class _OfflineLicenseImportScreenState
     extends ConsumerState<OfflineLicenseImportScreen> {
-  static const _maxFileSize = 16384;
   bool _busy = false;
   String? _error;
 
@@ -27,18 +23,14 @@ class _OfflineLicenseImportScreenState
     if (_busy) {
       return;
     }
-    final storage = ref.read(activationStorageProvider);
-    final access = ref.read(subscriptionAccessProvider);
+    final controller = ref.read(subscriptionControllerProvider);
     setState(() {
       _busy = true;
       _error = null;
     });
 
     try {
-      final details = await storage.read();
-      if (details == null) {
-        throw const FormatException('Pehle device activate karein.');
-      }
+      final details = await controller.importDetails();
       if (!mounted) {
         return;
       }
@@ -46,37 +38,7 @@ class _OfflineLicenseImportScreenState
       if (file == null || !mounted) {
         return;
       }
-      if (!file.name.toLowerCase().endsWith('.license')) {
-        throw const FormatException('Sirf .license file select karein.');
-      }
-      final length = await file.length();
-      if (length == 0 || length > _maxFileSize) {
-        throw const FormatException('License file ka size durust nahi hai.');
-      }
-      final bytes = <int>[];
-      await for (final chunk in file.openRead(0, length)) {
-        if (bytes.length + chunk.length > _maxFileSize) {
-          throw const FormatException('License file bohat bari hai.');
-        }
-        bytes.addAll(chunk);
-      }
-      if (bytes.length != length) {
-        throw const FormatException('License file dobara select karein.');
-      }
-      final String envelope;
-      try {
-        envelope = utf8.decode(bytes).trim();
-      } on FormatException {
-        throw const FormatException('License file ka format durust nahi hai.');
-      }
-      if (!mounted) {
-        return;
-      }
-      final result = await access.accept(
-        signedLicense: envelope,
-        shopId: details.shopId,
-        deviceId: details.deviceId,
-      );
+      final result = await controller.importFile(file, details);
       if (!mounted) {
         return;
       }

@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/app_amount_row.dart';
 import '../../../billing/presentation/screens/bill_details_screen.dart';
@@ -76,12 +77,12 @@ class _HistoryState extends State<KhataHistory> {
             final statusColor = due <= 0
                 ? colors.primary
                 : (paid ?? 0) > 0
-                ? const Color(0xFF92400E)
+                ? AppColors.warningText
                 : colors.error;
             final statusBackground = due <= 0
                 ? colors.primaryContainer
                 : (paid ?? 0) > 0
-                ? const Color(0xFFFFF4E5)
+                ? AppColors.warningSurface
                 : colors.errorContainer;
             return AppDateGroup(
               date: e.date,

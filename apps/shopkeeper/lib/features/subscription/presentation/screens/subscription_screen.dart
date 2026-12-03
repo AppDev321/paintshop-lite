@@ -2,8 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../activation/data/activation_provider.dart';
-import '../../data/subscription_access_provider.dart';
+import '../../controllers/subscription_controller.dart';
 import '../../data/license_lifecycle_state.dart';
 import '../../data/online_renewal_service.dart';
 import '../../domain/shop_license.dart';
@@ -27,7 +26,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
       _message = null;
     });
     try {
-      final renewed = await ref.read(onlineRenewalProvider).refresh();
+      final renewed = await ref.read(subscriptionControllerProvider).renew();
       if (!mounted) return;
       if (renewed) {
         final result = await _load();
@@ -53,18 +52,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
     _license = _load();
   }
 
-  Future<LicenseVerification> _load() async {
-    final storage = ref.read(activationStorageProvider);
-    final access = ref.read(subscriptionAccessProvider);
-    final details = await storage.read();
-    if (details == null) {
-      return const LicenseVerification(
-        LicenseStatus.invalid,
-        reason: 'Pehle device activate karein.',
-      );
-    }
-    return access.check(shopId: details.shopId, deviceId: details.deviceId);
-  }
+  Future<LicenseVerification> _load() => ref.read(subscriptionControllerProvider).load();
 
   void _refresh() {
     setState(() => _license = _load());

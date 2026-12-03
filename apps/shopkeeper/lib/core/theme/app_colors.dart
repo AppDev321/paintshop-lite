@@ -13,4 +13,10 @@ class AppColors {
   static const success = Color(0xFF2E7D32);
   static const warning = Color(0xFFED9B16);
   static const error = Color(0xFFC62828);
+  static const successText = Color(0xFF166534);
+  static const successSurface = Color(0xFFE8F5E9);
+  static const errorText = Color(0xFFB91C1C);
+  static const errorSurface = Color(0xFFFDECEC);
+  static const warningText = Color(0xFF92400E);
+  static const warningSurface = Color(0xFFFFF4E5);
 }
