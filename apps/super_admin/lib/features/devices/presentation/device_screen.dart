@@ -7,6 +7,7 @@ import '../../shops/controllers/shop_controller.dart';
 import '../../subscriptions/domain/subscription_summary.dart';
 import '../controllers/device_controller.dart';
 import 'shop_access_dialog.dart';
+import '../data/license_download.dart';
 
 class DeviceScreen extends ConsumerStatefulWidget {
   const DeviceScreen({super.key});
@@ -35,6 +36,22 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
       if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cannot issue code. Check active subscription and device limit.')));
     }finally{if(mounted) setState(()=>_busy=false);}
   }
+  Future<void> _download(String id) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await ref.read(deviceControllerProvider).issueLicense(id);
+      if (!mounted) return;
+      downloadLicense(result, id);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('License download requested. Check your Downloads folder.')));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not issue license. Check subscription, device and admin access.')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
   Future<void> _revoke(String shop,Map<String,dynamic> device) async {
     final yes=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
       title:const Text('Revoke device?'),
@@ -62,7 +79,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
         const SizedBox(height:AppSpacing.md),
         Wrap(spacing:AppSpacing.md,runSpacing:AppSpacing.sm,crossAxisAlignment:WrapCrossAlignment.center,children:[
           Text('${shop['status']} · ${shop['connectivity_mode']=='online_offline'?'Online + Offline':'Offline only'} · Limit: ${shop['max_devices']}'),
-          AppButton(label:'Manage access',onPressed:(){if(!_busy) showDialog<void>(context:context,builder:(_)=>ShopAccessDialog(shop:shop));}),
+          AppButton(label:'Manage access',onPressed: _busy ? null : () => showDialog<void>(context:context,builder:(_)=>ShopAccessDialog(shop:shop))),
           AppButton(label:'Generate activation code',loading:_busy,onPressed:()=>_code(id)),
           IconButton(tooltip:'Refresh',onPressed:()=>ref.invalidate(devicesProvider(id)),icon:const Icon(Icons.refresh)),
         ]),
@@ -76,7 +93,11 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
               leading:Icon(d['platform']=='windows'?Icons.computer:Icons.phone_android),
               title:Text('${d['device_name']} · ${d['device_code']}'),
               subtitle:Text('${d['status']} · ${d['platform']} · Last contact: ${billingDate(d['last_seen_at'])}'),
-              trailing:d['status']=='active'?TextButton(onPressed:_busy?null:()=>_revoke(id,d),child:const Text('Revoke')):null,
+              trailing: d['status'] == 'active' ? Row(mainAxisSize: MainAxisSize.min, children: [
+                if (shop['connectivity_mode'] == 'offline_only' && shop['status'] == 'active')
+                  IconButton(tooltip: 'Download signed license', icon: const Icon(Icons.download), onPressed: _busy ? null : () => _download(d['id'].toString())),
+                TextButton(onPressed: _busy ? null : () => _revoke(id,d), child: const Text('Revoke')),
+              ]) : null,
             ));
           }),
         )),

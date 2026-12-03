@@ -2,10 +2,16 @@ import { signLicense, type LicenseGrant } from '../_shared/license_signer.ts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
 function response(status: number, body: object) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
+      ...cors,
       'Content-Type': 'application/json',
       'Cache-Control': 'no-store',
     },
@@ -13,6 +19,7 @@ function response(status: number, body: object) {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (req.method !== 'POST') {
     return response(405, { error: 'METHOD_NOT_ALLOWED' });
   }
@@ -149,6 +156,7 @@ Deno.serve(async (req) => {
     return new Response(license, {
       status: 200,
       headers: {
+        ...cors,
         'Content-Type': 'application/octet-stream',
         'Content-Disposition':
           `attachment; filename="paintshop-${grant.device_id}-r${grant.revision}.license"`,

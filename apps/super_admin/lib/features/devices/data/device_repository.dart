@@ -35,6 +35,15 @@ class DeviceRepository {
     return result as String;
   }
 
+  Future<Object?> issueLicense(String deviceId) async {
+    final result = await client.functions.invoke('issue-offline-license',
+      body: {'device_id': deviceId});
+    if (result.status != 200) {
+      throw StateError('License issuance failed');
+    }
+    return result.data;
+  }
+
   Future<void> revoke(String deviceId) async {
     await client.rpc('admin_revoke_shop_device', params: {'p_device': deviceId});
   }

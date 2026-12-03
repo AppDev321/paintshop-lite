@@ -182,17 +182,13 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    if (license?.connectivityMode !=
-                            ConnectivityMode.onlineOffline ||
-                        status == LicenseStatus.invalid ||
-                        status == LicenseStatus.clockRollback)
-                      FilledButton.icon(
+                    FilledButton.icon(
                         onPressed: () => context.go('/license-renewal'),
                         icon: const Icon(Icons.upload_file),
                         label: const Text('Offline License Import'),
                       )
-                    else
-                      FilledButton.icon(
+                    if (license != null && status != LicenseStatus.invalid && status != LicenseStatus.clockRollback)
+                      OutlinedButton.icon(
                         onPressed: _renewing ? null : _renew,
                         icon: const Icon(Icons.sync),
                         label: Text(
