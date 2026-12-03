@@ -240,18 +240,6 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (blocked) ...[
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(color: Theme.of(context).colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
-              child: Row(children: [
-                const Icon(Icons.lock_outline),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(access.reason ?? 'Nayi sale aur payment ki ijazat nahi hai. Admin se rabta karein.')),
-              ]),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
           Row(
             children: [
               Expanded(
@@ -266,7 +254,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                 child: AppButton(
                   label: 'Custom Maal',
                   style: AppButtonStyle.secondary,
-                  onPressed: _busy ? null : () => _add(custom: true),
+                  onPressed: _busy || blocked ? null : () => _add(custom: true),
                 ),
               ),
             ],
@@ -293,8 +281,8 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: lines.isEmpty
-                ? const AppEmptyState(
-                    message: 'Sale mein maal add karein.',
+                ? AppEmptyState(
+                    message: blocked ? 'Nayi sale band hai. Purani sales history dekh sakte hain.' : 'Sale mein maal add karein.',
                     icon: LucideIcons.receiptText,
                   )
                 : ListView.separated(
@@ -306,7 +294,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                       return SaleLineCard(
                         line: line,
                         onEdit: _busy || blocked ? null : () => _edit(index, line),
-                        onRemove: _busy
+                        onRemove: _busy || blocked
                             ? null
                             : () {
                                 _lastPayment = null;

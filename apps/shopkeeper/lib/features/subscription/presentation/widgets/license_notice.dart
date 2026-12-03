@@ -12,11 +12,16 @@ class LicenseNotice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final result = ref.watch(licenseLifecycleProvider);
     final license = result?.license;
-    if (result == null || license == null) return const SizedBox.shrink();
+    if (result == null || license == null || GoRouterState.of(context).uri.path == '/settings') return const SizedBox.shrink();
     final now = DateTime.now().toUtc();
     final String message;
     if (result.status == LicenseStatus.expired) {
-      message = result.reason ?? 'Subscription expire ho gayi hai. Sirf purana record dekh sakte hain.';
+      final reason = result.reason ?? '';
+      message = reason.contains('revoke')
+          ? 'Device band hai. Sirf purana record dekh sakte hain.'
+          : reason.contains('suspend')
+          ? 'Shop suspend hai. Sirf purana record dekh sakte hain.'
+          : result.reason ?? 'Subscription expire ho gayi hai. Sirf purana record dekh sakte hain.';
     } else if (result.status == LicenseStatus.gracePeriod) {
       message = 'Grace period chal raha hai. Subscription renew karwa lein.';
     } else if (result.status == LicenseStatus.valid &&

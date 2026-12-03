@@ -74,7 +74,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     ref.listen(licenseLifecycleProvider, (previous, next) {
-      if (previous?.status != next?.status ||
+      if (previous?.status != next?.status || previous?.reason != next?.reason ||
           previous?.license?.revision != next?.license?.revision) {
         _refresh();
       }
@@ -94,7 +94,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 final result = snapshot.data;
                 final license = result?.license;
                 final status = result?.status ?? LicenseStatus.invalid;
-                final label = switch (status) {
+                final reason = result?.reason ?? '';
+                final revoked = reason.contains('revoke');
+                final suspended = reason.contains('suspend');
+                final adminBlocked = revoked || suspended || reason.contains('Admin ne access rok');
+                final label = revoked ? 'Device band hai' : suspended ? 'Shop suspend hai' : adminBlocked ? 'Access band hai' : switch (status) {
                   LicenseStatus.valid => 'Active',
                   LicenseStatus.gracePeriod => 'Grace Period',
                   LicenseStatus.expired => 'Expired',
@@ -109,9 +113,8 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.verified_user_outlined, size: 48, color: color),
-                    const SizedBox(height: 16),
-                    const SizedBox(height: 24),
+                    Icon(result?.canWrite == false ? Icons.lock_outline : Icons.verified_user_outlined, size: 48, color: color),
+                    const SizedBox(height: 20),
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(20),
@@ -119,16 +122,24 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              result?.reason ?? label,
+                              label,
                               style: theme.textTheme.titleLarge?.copyWith(
                                 color: color,
                               ),
                             ),
+                            if (reason.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(reason, style: theme.textTheme.bodyMedium),
+                            ],
                             if (license != null &&
                                 (status == LicenseStatus.valid ||
                                     status == LicenseStatus.gracePeriod ||
                                     status == LicenseStatus.expired)) ...[
                               const SizedBox(height: 16),
+                              const Divider(),
+                              const SizedBox(height: 12),
+                              Text('Subscription ki maloomat', style: theme.textTheme.titleMedium),
+                              const SizedBox(height: 12),
                               if (license.isLifetime)
                                 const Text('Lifetime — koi expiry nahi')
                               else ...[
@@ -164,7 +175,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                                 'Subscription renew karwa lein. Grace period ke baad naye transactions band honge.',
                               ),
                             ],
-                            if (status == LicenseStatus.expired) ...[
+                            if (status == LicenseStatus.expired && !adminBlocked) ...[
                               const SizedBox(height: 16),
                               const Text(
                                 'Subscription expire ho gayi hai. Admin se renewal karwayein.',
@@ -187,6 +198,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                       icon: const Icon(Icons.upload_file),
                       label: const Text('Offline License Import'),
                     ),
+                    const SizedBox(height: 12),
                     if (license != null &&
                         status != LicenseStatus.invalid &&
                         status != LicenseStatus.clockRollback)
@@ -196,7 +208,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                         label: Text(
                           _renewing
                               ? 'Check ho raha hai...'
-                              : 'Online License Renew Karein',
+                              : adminBlocked ? 'Access Dobara Check Karein' : 'Online License Renew Karein',
                         ),
                       ),
                     if (_message != null) ...[
@@ -207,10 +219,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                       ),
                     ],
                     const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: _refresh,
-                      child: const Text('Dobara Check Karein'),
-                    ),
+                    if (!adminBlocked)
+                      OutlinedButton(
+                        onPressed: _refresh,
+                        child: const Text('Dobara Check Karein'),
+                      ),
                   ],
                 );
               },

@@ -13,6 +13,9 @@ import '../widgets/dashboard_actions.dart';
 import '../../../reports/controllers/reports_controller.dart';
 import '../../../billing/controllers/billing_controller.dart';
 import '../../../billing/presentation/widgets/bill_payment_form.dart';
+import '../../../subscription/data/license_lifecycle_state.dart';
+import '../../../subscription/data/subscription_access_provider.dart';
+import '../../../activation/data/activation_provider.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -59,9 +62,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (!mounted || _checking || _prompted) return;
     _checking = true;
     try {
+      final details = await ref.read(activationStorageProvider).read();
+      if (!mounted || details == null) return;
+      final access = await ref.read(subscriptionAccessProvider).check(shopId: details.shopId, deviceId: details.deviceId);
+      if (!mounted || !access.canWrite) return;
       final controller = ref.read(billRecordsControllerProvider);
       final (:accounts, :workerBalance) = await controller.missingOpening();
-      if (!mounted) return;
+      if (!mounted || ref.read(licenseLifecycleProvider)?.canWrite == false) return;
       if (accounts.isEmpty) {
         _prompted = true;
         return;
@@ -108,6 +115,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dashboardProvider);
+    final blocked = ref.watch(licenseLifecycleProvider)?.canWrite == false;
     final theme = Theme.of(context);
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -155,7 +163,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 label: 'Nayi Sale',
                 icon: LucideIcons.receiptText,
                 fullWidth: true,
-                onPressed: () => context.go('/bills'),
+                onPressed: blocked ? null : () => context.go('/bills'),
               ),
               const SizedBox(height: AppSpacing.md),
               if (wide)
