@@ -71,16 +71,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         context,
         title: 'Shop Opening',
         heightFactor: .85,
-        builder: (_) =>
-            DailyOpeningForm(accounts: accounts, workerBalance: workerBalance),
+        builder: (_) => DailyOpeningForm(
+          accounts: accounts,
+          workerBalance: workerBalance,
+          onSave: (input) async {
+            await ref.read(reportsControllerProvider)
+                .saveOpening(input.amounts, input.reason, input.versions);
+            final remaining = await controller.missingOpening();
+            if (remaining.accounts.isNotEmpty) {
+              throw StateError('Tamam accounts ki opening save nahi hui. Dobara koshish karein.');
+            }
+          },
+        ),
       );
       if (input == null || !mounted) {
         _prompted = false;
         return;
       }
-      await ref
-          .read(reportsControllerProvider)
-          .saveOpening(input.amounts, input.reason, input.versions);
       if (mounted) ref.invalidate(dashboardProvider);
       if (mounted) showAppMessage(context, 'Aaj ki opening save ho gayi.');
     } catch (error) {

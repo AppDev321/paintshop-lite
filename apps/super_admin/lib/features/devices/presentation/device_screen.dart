@@ -72,19 +72,20 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
     }
   }
 
-  Future<void> _download(String id) async {
+  Future<void> _download(Map<String, dynamic> shop, Map<String, dynamic> device) async {
+    final id = device['id'].toString();
     if (_busy) return;
     setState(() => _busy = true);
     try {
       final result = await ref.read(deviceControllerProvider).issueLicense(id);
       if (!mounted) return;
-      downloadLicense(result, id);
+      final filename = downloadLicense(result, id,
+        shopName: shop['name'].toString(),
+        deviceName: device['device_name'].toString(),
+        deviceCode: device['device_code'].toString(),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'License download requested. Check your Downloads folder.',
-          ),
-        ),
+        SnackBar(content: Text('License download requested: $filename')),
       );
     } catch (_) {
       if (mounted) {
@@ -258,9 +259,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                                                     ),
                                                     onPressed: _busy
                                                         ? null
-                                                        : () => _download(
-                                                            d['id'].toString(),
-                                                          ),
+                                                        : () => _download(shop, d),
                                                   ),
                                                 TextButton(
                                                   onPressed: _busy

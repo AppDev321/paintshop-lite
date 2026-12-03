@@ -18,9 +18,11 @@ class DailyOpeningForm extends StatefulWidget {
     super.key,
     required this.accounts,
     this.workerBalance = 0,
+    this.onSave,
   });
   final List<BillAccount> accounts;
   final int workerBalance;
+  final Future<void> Function(DailyOpeningInput)? onSave;
   @override
   State<DailyOpeningForm> createState() => _DailyOpeningFormState();
 }
@@ -28,6 +30,27 @@ class DailyOpeningForm extends StatefulWidget {
 class _DailyOpeningFormState extends State<DailyOpeningForm> {
   final _form = GlobalKey<FormState>();
   final _reason = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _submit() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    final input = DailyOpeningInput(
+      {for (final e in _fields.entries) e.key: _parse(e.value.text)!},
+      _reason.text.trim(),
+      {for (final a in widget.accounts) if (a.openingVersion != null) a.id: a.openingVersion!},
+    );
+    setState(() { _saving = true; _error = null; });
+    try {
+      await widget.onSave?.call(input);
+      if (mounted) Navigator.pop(context, input);
+    } catch (error) {
+      if (mounted) setState(() => _error = error is StateError
+          ? error.message.toString() : 'Opening save nahi hui. Dobara koshish karein.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
   late final _fields = {
     for (final a in widget.accounts)
       a.id: TextEditingController(text: Money.format(a.savedOpening ?? 0)),
@@ -217,27 +240,16 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
+          if (_error != null) ...[
+            Text(_error!, style: TextStyle(color: colors.error)),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           AppButton(
             label: edit ? 'Opening Update Karein' : 'Opening Save Karein',
             icon: LucideIcons.check,
             fullWidth: true,
-            onPressed: () {
-              if (!_form.currentState!.validate()) return;
-              Navigator.pop(
-                context,
-                DailyOpeningInput(
-                  {
-                    for (final e in _fields.entries)
-                      e.key: _parse(e.value.text)!,
-                  },
-                  _reason.text.trim(),
-                  {
-                    for (final a in widget.accounts)
-                      if (a.openingVersion != null) a.id: a.openingVersion!,
-                  },
-                ),
-              );
-            },
+            loading: _saving,
+            onPressed: _saving ? null : _submit,
           ),
         ],
       ),

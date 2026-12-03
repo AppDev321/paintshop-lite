@@ -83,19 +83,20 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           context,
           heightFactor: .90,
           title: 'Aaj Ka Opening Balance',
-          builder: (_) => DailyOpeningForm(accounts: options.missingOpenings),
+          builder: (_) => DailyOpeningForm(
+            accounts: options.missingOpenings,
+            onSave: (input) async {
+              await _controller.openDay(input.amounts, reason: input.reason);
+              final refreshed = await _controller.options();
+              if (refreshed.missingOpenings.isNotEmpty) {
+                throw StateError('Tamam accounts ki opening save nahi hui. Dobara koshish karein.');
+              }
+            },
+          ),
         );
         if (opening == null || !mounted) {
           return;
         }
-        await runAppProgress<bool>(
-          context,
-          message: 'Opening save ho raha hai...',
-          action: () async {
-            await _controller.openDay(opening.amounts, reason: opening.reason);
-            return true;
-          },
-        );
         options = await _controller.options();
       }
       if (!mounted) {
