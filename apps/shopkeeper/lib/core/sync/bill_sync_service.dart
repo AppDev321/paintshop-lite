@@ -71,6 +71,14 @@ class BillSyncService {
         await _markFailed(operationId, 'Invalid local bill payload');
         continue;
       }
+      final unsupported = (payload['recoveries'] is List &&
+              (payload['recoveries'] as List).isNotEmpty) ||
+          (payload['commissions'] is List &&
+              (payload['commissions'] as List).isNotEmpty) ||
+          (payload['advance_applied'] as num? ?? 0) != 0 ||
+          (payload['old_recovery'] as num? ?? 0) != 0 ||
+          (payload['paid'] as num? ?? -1) != (payload['total'] as num? ?? -2);
+      if (unsupported) continue;
 
       await _db.customStatement(
         "UPDATE sync_outbox SET status='processing',last_error=NULL WHERE id=? AND status IN ('pending','failed','processing')",
