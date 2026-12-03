@@ -69,7 +69,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       if (!mounted || details == null) {
         return;
       }
-      final access = await ref.read(subscriptionAccessProvider).check(shopId: details.shopId, deviceId: details.deviceId);
+      final access = await ref
+          .read(subscriptionAccessProvider)
+          .check(shopId: details.shopId, deviceId: details.deviceId);
       if (!mounted || !access.canWrite) {
         return;
       }
@@ -91,11 +93,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           accounts: accounts,
           workerBalance: workerBalance,
           onSave: (input) async {
-            await ref.read(reportsControllerProvider)
+            await ref
+                .read(reportsControllerProvider)
                 .saveOpening(input.amounts, input.reason, input.versions);
             final remaining = await controller.missingOpening();
             if (remaining.accounts.isNotEmpty) {
-              throw StateError('Tamam accounts ki opening save nahi hui. Dobara koshish karein.');
+              throw StateError(
+                'Tamam accounts ki opening save nahi hui. Dobara koshish karein.',
+              );
             }
           },
         ),

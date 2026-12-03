@@ -166,17 +166,24 @@ class ActivationService {
     if (existing == null) throw const ActivationFailure('Activation required');
     if (existing.hasProfile) return existing;
     final session = _client.auth.currentSession;
-    if (session == null || session.user.id != existing.authUserId ||
+    if (session == null ||
+        session.user.id != existing.authUserId ||
         !session.user.isAnonymous) {
-      throw const ActivationFailure('Device session durust nahi. Admin se rabta karein.');
+      throw const ActivationFailure(
+        'Device session durust nahi. Admin se rabta karein.',
+      );
     }
-    final result = await _client.functions.invoke('activate-device', body: {
-      'action': 'shop_profile',
-      'installation_id': await _identity.getInstallationId(),
-    });
+    final result = await _client.functions.invoke(
+      'activate-device',
+      body: {
+        'action': 'shop_profile',
+        'installation_id': await _identity.getInstallationId(),
+      },
+    );
     final raw = result.data;
     final data = raw is String ? jsonDecode(raw) : raw;
-    if (result.status != 200 || data is! Map ||
+    if (result.status != 200 ||
+        data is! Map ||
         data['shop_id'] != existing.shopId ||
         data['device_id'] != existing.deviceId ||
         data['device_code'] != existing.deviceCode) {
@@ -189,7 +196,9 @@ class ActivationService {
       'welcome_confirmed': existing.welcomeConfirmed,
     });
     if (!updated.hasProfile) {
-      throw const ActivationFailure('Admin se shop ki maloomat mukammal karwayein.');
+      throw const ActivationFailure(
+        'Admin se shop ki maloomat mukammal karwayein.',
+      );
     }
     await _storage.save(updated);
     return updated;
