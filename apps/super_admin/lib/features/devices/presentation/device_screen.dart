@@ -58,7 +58,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
         ),
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -66,6 +66,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             ),
           ),
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -127,10 +128,11 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           .read(deviceControllerProvider)
           .revoke(shop, device['id'].toString());
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not revoke device.')),
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -148,8 +150,9 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             onRetry: () => ref.invalidate(shopsProvider),
           ),
           data: (shops) {
-            if (shops.isEmpty)
+            if (shops.isEmpty) {
               return const AppEmptyState(message: 'Add a shop first');
+            }
             final shop = shops.firstWhere(
               (s) => s['id'] == _selected,
               orElse: () => shops.first,
