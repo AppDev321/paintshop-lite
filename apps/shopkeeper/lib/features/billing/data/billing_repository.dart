@@ -8,6 +8,7 @@ import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../../core/database/database_provider.dart';
 import '../../../core/database/operation_recorder.dart';
 import '../../../core/finance/ledger_repository.dart';
+import '../../../core/finance/account_balances.dart';
 import '../../../core/finance/khata_allocations.dart';
 import '../../accounts/data/accounts_service.dart';
 import '../../activation/data/activation_storage.dart';
@@ -76,13 +77,16 @@ class BillingRepository {
          ORDER BY a.name''',
       [d.shopId, date],
     );
+    final previousDate = DateTime.parse(date).subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
+    final balances = await AccountBalances(_db).period(d.shopId, previousDate, previousDate);
+    final previous = {for (final row in balances) row.read<String>('id'): row.read<int>('closing')};
     return rows
         .map(
           (row) => BillAccount(
             row.read<String>('id'),
             row.read<String>('name'),
             false,
-            openingBalance: row.read<int>('balance'),
+            openingBalance: previous[row.read<String>('id')] ?? 0,
           ),
         )
         .toList();
@@ -203,13 +207,16 @@ class BillingRepository {
          ORDER BY a.account_category='cash' DESC,a.name''',
       [date, d.shopId, date],
     );
+    final previousDate = DateTime.parse(date).subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
+    final balances = await AccountBalances(_db).period(d.shopId, previousDate, previousDate);
+    final previous = {for (final row in balances) row.read<String>('id'): row.read<int>('closing')};
     return rows
         .map(
           (r) => BillAccount(
             r.read<String>('id'),
             r.read<String>('name'),
             false,
-            openingBalance: r.read<int>('previous'),
+            openingBalance: previous[r.read<String>('id')] ?? 0,
             savedOpening: r.read<int>('actual_amount'),
             openingVersion: r.read<int>('version'),
           ),
@@ -224,8 +231,9 @@ class BillingRepository {
       '''SELECT coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance
          FROM ledger_entries l JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
          JOIN workers w ON w.shop_id=a.shop_id AND w.id=a.worker_id
-         WHERE l.shop_id=? AND a.account_category='cash' AND w.role<>'owner' ''',
-      [d.shopId],
+         JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id
+         WHERE l.shop_id=? AND a.account_category='cash' AND w.role<>'owner' AND t.business_date<? ''',
+      [d.shopId, businessDate(DateTime.now().toUtc().toIso8601String())],
     );
     return rows.single.read<int>('balance');
   }

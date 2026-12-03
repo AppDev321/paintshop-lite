@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/widgets/finance_chip.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../data/reports_repository.dart';
 import '../models/daily_report.dart';
@@ -307,12 +308,13 @@ class _WorkerSettlementFormState extends State<_WorkerSettlementForm> {
         const SizedBox(height: AppSpacing.sm),
         Wrap(
           spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
           children: [
-            for (final amount in [100000, 200000, 500000])
+            for (final amount in [50000, 100000, 150000, 200000])
               ActionChip(
                 label: Text('Rs. ${Money.format(amount)}'),
                 onPressed: () =>
-                    setState(() => _amount.text = Money.format(amount)),
+                    setState(() { _amount.text = Money.format(amount); _advance = false; }),
               ),
             if (widget.worker.balance > 0 && !widget.payWorker)
               ActionChip(
@@ -470,33 +472,20 @@ class _WorkerHistoryState extends ConsumerState<_WorkerHistory> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(entry.date, style: theme.textTheme.bodySmall),
-                      const Divider(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              entry.incoming > 0 ? 'Raqam aayi' : 'Raqam gayi',
-                            ),
-                          ),
-                          Text(
-                            'Rs. ${Money.format(entry.incoming > 0 ? entry.incoming : entry.outgoing)}',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: entry.incoming > 0
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.error,
-                            ),
-                          ),
-                        ],
-                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Align(alignment: Alignment.centerLeft, child: FinanceChip(
+                        entry.incoming > 0 ? '↓ Raqam aayi' : '↑ Raqam gayi',
+                        amount: entry.incoming > 0 ? entry.incoming : entry.outgoing,
+                        color: entry.incoming > 0 ? theme.colorScheme.primary : theme.colorScheme.error,
+                      )),
                       const SizedBox(height: AppSpacing.sm),
                       if (entry.counterpart.isNotEmpty)
                         Text('Doosra account: ${entry.counterpart}'),
                       if (entry.worker.isNotEmpty)
                         Text('Darj kiya: ${entry.worker}'),
                       const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Entry ke baad balance: Rs. ${Money.format(entry.runningBalance)}',
-                      ),
+                      FinanceChip('Entry ke baad balance', amount: entry.runningBalance,
+                        color: entry.runningBalance < 0 ? theme.colorScheme.error : null),
                       if (entry.canCorrect && entry.sourceId != null)
                         TextButton.icon(
                           onPressed: () => _cancel(entry),

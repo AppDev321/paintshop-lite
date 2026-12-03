@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_amount_row.dart';
+import '../../../core/widgets/finance_chip.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/data/billing_repository.dart';
 import '../../billing/presentation/widgets/bill_payment_form.dart';
@@ -207,6 +208,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
             (a) => {
               'id': a.id,
               'name': a.name,
+              'expected': a.expected,
               'initial': Money.format(
                 (a.hasClosing ? a.actualClosing : a.ledgerBalance).clamp(
                   0,
@@ -219,7 +221,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           .toList();
       final amounts = await showAppBottomSheet<_DailyBalanceInput>(
         context,
-        title: 'Actual Closing Balance',
+        title: 'Aaj ki Closing',
         builder: (_) => _BalanceForm(
           accounts: accounts,
           buttonLabel: 'Closing Save Karein',
@@ -578,41 +580,28 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     final colors = theme.colorScheme;
     return Card(
       margin: EdgeInsets.zero,
+      color: colors.primaryContainer,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Shop ki kul mojood raqam', style: theme.textTheme.titleSmall),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Rs. ${Money.format(report.businessBalance)}',
-              style: theme.textTheme.headlineMedium?.copyWith(
-                color: colors.primary,
-              ),
-            ),
             const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Cash, bank, wallet aur worker cash shamil hain.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const Divider(height: 24),
-
-            _row('Pehle se mojood raqam', report.businessOpening),
-            _row(
-              'Raqam aayi',
-              report.cashIn,
-              color: colors.primary,
-              strong: true,
-            ),
-            _row(
-              'Raqam gayi',
-              report.cashOut,
-              color: colors.error,
-              strong: true,
-            ),
-            if (report.openingChange != 0)
-              _row('Opening ka farq', report.openingChange),
+            Text('Rs. ${Money.format(report.businessBalance)}',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: report.businessBalance < 0 ? colors.error : colors.primary)),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
+                FinanceChip('Opening', amount: report.businessOpening),
+                FinanceChip('↓ Raqam aayi', amount: report.cashIn, color: colors.primary),
+                FinanceChip('↑ Raqam gayi', amount: report.cashOut, color: colors.error),
+                if (report.openingChange != 0)
+                  FinanceChip('Opening ka farq', amount: report.openingChange),
+            ]),
+            const SizedBox(height: AppSpacing.sm),
+            Text('Cash, bank, wallet aur worker cash shamil hain.', style: theme.textTheme.bodySmall),
           ],
         ),
       ),
@@ -679,54 +668,37 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   }
 
   Widget _accountSection(DailyReport report) {
-    final colors = Theme.of(context).colorScheme;
-    return _section(
-      context,
-      title: 'Account-wise Hisaab',
-      icon: LucideIcons.landmark,
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return _section(context, title: 'Account-wise Hisaab', icon: LucideIcons.landmark,
       rows: [
         for (final account in report.accounts) ...[
-          Text(account.name, style: Theme.of(context).textTheme.titleSmall),
-          Text(
-            account.category.toUpperCase(),
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
+          Text(account.name, style: theme.textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(spacing: AppSpacing.sm, runSpacing: AppSpacing.sm, children: [
+            FinanceChip('Opening', amount: account.opening),
+            FinanceChip('↓ Aayi', amount: account.incoming, color: colors.primary),
+            FinanceChip('↑ Gayi', amount: account.outgoing, color: colors.error),
+          ]),
+          _row('Hisaab ke mutabiq', account.expected, strong: true,
+            color: account.expected < 0 ? colors.error : colors.primary),
           if (!account.hasOpening)
-            Text(
-              'Opening selected start date par record nahi hai.',
-              style: TextStyle(color: colors.error),
-            ),
-          _row('Mojooda raqam', account.ledgerBalance, strong: true),
-          _row('Kul aayi raqam', account.fullIncoming, color: colors.primary),
-          _row('Kul gayi raqam', account.fullOutgoing, color: colors.error),
-          const Divider(height: 24),
-          _row('Darj opening', account.opening),
-          if (account.hasOpening && account.ledgerBalance != account.expected)
-            _row(
-              'Hisaab ka farq',
-              account.ledgerBalance - account.expected,
-              color: colors.error,
-            ),
-          _row('Opening ke baad aayi', account.incoming, color: colors.primary),
-          _row('Opening ke baad gayi', account.outgoing, color: colors.error),
-          _row('Hisaab ke mutabiq raqam', account.expected, strong: true),
+            const FinanceChip('Opening darj nahi hui'),
+          if (account.expected != account.opening + account.incoming - account.outgoing)
+            _row('Opening ka farq', account.expected - account.opening - account.incoming + account.outgoing),
+          if (account.ledgerBalance != account.expected)
+            _row('Mojooda raqam', account.ledgerBalance),
           if (account.hasClosing) ...[
-            _row('Actual closing', account.actualClosing),
-            _row(
-              'Difference',
-              account.difference,
-              color: account.difference == 0 ? colors.primary : colors.error,
-              strong: true,
-            ),
+            _row('Asal closing', account.actualClosing),
+            FinanceChip(account.difference == 0 ? 'Hisaab mil gaya' : 'Closing ka farq',
+              amount: account.difference,
+              color: account.difference == 0 ? colors.primary : colors.error),
           ] else
-            Text(
-              'Closing abhi enter nahi hua',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          const Divider(height: 22),
+            const FinanceChip('Closing abhi baqi'),
+          const SizedBox(height: AppSpacing.sm),
+          const Divider(),
         ],
-        if (report.accounts.isEmpty)
-          const Text('Is shop mein active cash/bank/wallet account nahi hai.'),
+        if (report.accounts.isEmpty) const Text('Koi active account nahi.'),
       ],
     );
   }
@@ -752,26 +724,49 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   );
 
   Widget _actionCard(
-    IconData icon,
-    String title,
-    String subtitle,
-    VoidCallback? onTap,
+    IconData icon, String title, String subtitle, VoidCallback? onTap,
+    {String? status, Color? statusColor, int? amount}
   ) {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      child: ListTile(
-        leading: Icon(icon, color: theme.colorScheme.primary),
-        title: Text(title, style: theme.textTheme.titleSmall),
-        subtitle: Text(subtitle),
-        trailing: const Icon(LucideIcons.chevronRight, size: 18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                child: Icon(icon, color: theme.colorScheme.primary),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(subtitle, style: theme.textTheme.bodySmall),
+                  if (status != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    FinanceChip(status, amount: amount, color: statusColor),
+                  ],
+                ],
+              )),
+              const SizedBox(width: AppSpacing.sm),
+              const Icon(LucideIcons.chevronRight, size: 18),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Future<void> _openWorkers(DailyReport report) async {
-    await Navigator.of(context).push(
+    await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => WorkerSettlementScreen(
           startDate: report.startDate,
@@ -783,7 +778,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   }
 
   Future<void> _openExpenses() async {
-    await Navigator.of(context).push(
+    await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: AppBar(title: const Text('Kharchay')),
@@ -799,7 +794,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   void _openDetails(DailyReport report) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: AppBar(title: const Text('Mukammal Hisaab')),
@@ -872,8 +867,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                   title: 'Kharchay',
                   icon: LucideIcons.wallet,
                   rows: [
-                    _row('Kul kharcha', report.expenses, strong: true),
-                    _row('Is period mein ada kiya', report.expensesPaid),
+                    _row('Naya kharcha', report.expenses, strong: true),
+                    _row('Ada kiya', report.expensesPaid, color: colors.error),
                     _row(
                       'Kul baqi kharcha',
                       report.expensesPending,
@@ -908,8 +903,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       report.painterCommission,
                       strong: true,
                     ),
-                    _row('Painter ko ada kiya', report.painterPaid),
-                    _row('Painter se wasool', report.painterRecovery),
+                    _row('Painter ko ada kiya', report.painterPaid, color: colors.error),
+                    _row('Painter se wasool', report.painterRecovery, color: colors.primary),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -922,8 +917,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       'Owner ne shop mein paise dale',
                       report.ownerContribution,
                     ),
-                    _row('Owner ne paise nikale', report.ownerWithdrawal),
-                    _row('Doosri Payment', report.otherPayments),
+                    _row('Owner ne paise nikale', report.ownerWithdrawal, color: colors.error),
+                    _row('Doosri Payment', report.otherPayments, color: colors.error),
                     _row('Account transfers (income nahi)', report.transfers),
                     _row(
                       'Worker settlements (included in transfers)',
@@ -945,8 +940,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     for (final worker in report.workers) ...[
                       const Divider(),
                       Text(worker.name, style: theme.textTheme.titleSmall),
-                      _row('Kul aayi raqam', worker.incoming),
-                      _row('Kul gayi raqam', worker.outgoing),
+                      _row('Kul aayi raqam', worker.incoming, color: colors.primary),
+                      _row('Kul gayi raqam', worker.outgoing, color: colors.error),
                       _row(
                         worker.balance >= 0
                             ? 'Worker ke paas shop ki raqam'
@@ -994,7 +989,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   }
 
   void _openHistory() {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: AppBar(title: const Text('Purana Hisaab')),
@@ -1012,6 +1007,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         report.accounts.isNotEmpty &&
         report.accounts.every((a) => a.hasClosing);
     final workerCash = report.workers.fold<int>(0, (sum, w) => sum + w.balance);
+    final colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1020,33 +1016,36 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         _actionCard(
           LucideIcons.wallet,
           'Opening Balance',
-          hasOpening
-              ? 'Darj ho gayi · Dekhein / badlein'
-              : 'Abhi darj nahi hui',
+          'Subah ki raqam darj karein',
           _busy ? null : _opening,
+          status: hasOpening ? 'Darj ho gayi' : 'Abhi baqi',
+          statusColor: hasOpening ? colors.primary : null,
         ),
         const SizedBox(height: AppSpacing.sm),
         _actionCard(
           LucideIcons.calculator,
           'Closing Balance',
-          hasClosing
-              ? 'Darj ho gayi · Dekhein / badlein'
-              : 'Abhi darj nahi hui',
+          'Din ke akhir ki raqam gin kar darj karein',
           _busy ? null : () => _closing(report),
+          status: hasClosing ? 'Darj ho gayi' : 'Abhi baqi',
+          statusColor: hasClosing ? colors.primary : null,
         ),
         const SizedBox(height: AppSpacing.sm),
         _actionCard(
           LucideIcons.users,
           'Worker Hisaab',
-          'Worker ka balance: Rs. ${Money.format(workerCash)}',
+          'Worker se len den karein',
           _busy ? null : () => _openWorkers(report),
+          status: 'Worker balance', amount: workerCash,
+          statusColor: workerCash < 0 ? colors.error : colors.primary,
         ),
         const SizedBox(height: AppSpacing.sm),
         _actionCard(
           LucideIcons.receiptText,
           'Kharchay',
-          'Aaj ada kiya: Rs. ${Money.format(report.expensesPaid)}',
+          'Naya kharcha aur payment',
           _busy ? null : _openExpenses,
+          status: 'Aaj ada kiya', amount: report.expensesPaid, statusColor: colors.error,
         ),
         const SizedBox(height: AppSpacing.sm),
         _actionCard(
@@ -1054,6 +1053,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           'Doosri Payment',
           'Doosri raqam ada karein',
           _busy ? null : () => _otherPayment(report),
+          status: 'Aaj ada kiya', amount: report.otherPayments, statusColor: colors.error,
         ),
       ],
     );
@@ -1422,12 +1422,16 @@ class _BalanceFormState extends State<_BalanceForm> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cash = _cash;
+    final colors = theme.colorScheme;
+    final withdrawal = _parse(_owner.text) ?? 0;
     return Form(
       key: _form,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          FinanceChip('Accounts ka hisaab (worker ke baghair)', amount: widget.accounts.fold<int>(0, (sum, a) => sum + (a['expected'] as int? ?? 0))),
+          const SizedBox(height: AppSpacing.md),
           if (cash != null) ...[
             Card(
               margin: EdgeInsets.zero,
@@ -1477,6 +1481,7 @@ class _BalanceFormState extends State<_BalanceForm> {
                             initial + (widget.opening ? amount : -amount),
                           );
                         }
+                        setState(() {});
                       },
                     ),
                   ],
@@ -1498,14 +1503,34 @@ class _BalanceFormState extends State<_BalanceForm> {
           ),
           const SizedBox(height: AppSpacing.md),
           for (final account in widget.accounts) ...[
-            AppTextField(
-              label: account['name']! as String,
-              controller: _fields[account['id']],
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(account['name']! as String, style: theme.textTheme.titleMedium),
+                  AppAmountRow(label: 'Hisaab ke mutabiq', amount: (account['expected'] as int? ?? 0) - (account == cash ? withdrawal : 0)),
+                  const SizedBox(height: AppSpacing.sm),
+                  AppTextField(
+                    label: 'Asal raqam (Rs.)',
+                    controller: _fields[account['id']],
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setState(() {}),
+                    validator: (value) {
+                      final amount = _parse(value ?? '');
+                      return amount == null || amount < 0 ? 'Sahi balance likhein.' : null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (_parse(_fields[account['id']]!.text) != null)
+                    FinanceChip('Farq',
+                      amount: _parse(_fields[account['id']]!.text)! -
+                        ((account['expected'] as int? ?? 0) - (account == cash ? withdrawal : 0)),
+                      color: _parse(_fields[account['id']]!.text) ==
+                        ((account['expected'] as int? ?? 0) - (account == cash ? withdrawal : 0))
+                        ? colors.primary : colors.error),
+                ]),
               ),
-              validator: (value) =>
-                  _parse(value ?? '') == null ? 'Sahi balance likhein.' : null,
             ),
             const SizedBox(height: AppSpacing.md),
           ],

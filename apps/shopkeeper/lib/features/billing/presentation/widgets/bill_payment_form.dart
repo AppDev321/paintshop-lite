@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/finance_chip.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/bill.dart';
 import '../../../khata/models/khata.dart';
@@ -700,7 +701,7 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
     for (final a in widget.accounts)
       a.id: TextEditingController(
         text: Money.format(
-          a.savedOpening ?? (a.openingBalance < 0 ? 0 : a.openingBalance),
+          a.savedOpening ?? 0,
         ),
       ),
   };
@@ -769,6 +770,7 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
           ),
           const SizedBox(height: AppSpacing.md),
           Card(
+            color: colors.primaryContainer,
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
@@ -839,8 +841,9 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
                       },
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    _row(
+                    FinanceChip(
                       'Raqam ka farq',
+                      amount:
                       (_parse(_fields[a.id]!.text) ?? 0) -
                           (a.savedOpening ?? a.openingBalance),
                       color:
@@ -855,7 +858,7 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
-          _row('Worker ki raqam (unchanged)', widget.workerBalance),
+          FinanceChip('Worker ki raqam (nahi badlegi)', amount: widget.workerBalance),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
             label: 'Farq ki wajah (optional)',
