@@ -42,7 +42,7 @@ BEGIN
  IF NOT FOUND OR v_shop.status<>'active' THEN RAISE EXCEPTION 'Shop not active'; END IF;
  v_now:=clock_timestamp();
  IF NOT EXISTS(SELECT 1 FROM public.shop_subscriptions WHERE shop_id=p_shop AND status='active' AND starts_at<=v_now AND grace_period_days=7 AND (plan_type='lifetime' OR expires_at+interval '168 hours'>v_now)) THEN RAISE EXCEPTION 'Valid subscription required'; END IF;
- IF (SELECT count(*) FROM public.shop_devices WHERE shop_id=p_shop AND status='active')>=CASE WHEN v_shop.connectivity_mode='offline_only' THEN 1 ELSE v_shop.max_devices END THEN RAISE EXCEPTION 'Device limit reached'; END IF;
+ IF (SELECT count(*) FROM public.shop_devices WHERE shop_id=p_shop AND status='active')>= (CASE WHEN v_shop.connectivity_mode='offline_only' THEN 1 ELSE v_shop.max_devices END) THEN RAISE EXCEPTION 'Device limit reached'; END IF;
  -- 32-symbol alphabet; unbiased mapping from cryptographically secure UUID bytes.
  -- UUID v4 fixed version/variant bytes are excluded.
  v_bytes:=decode(replace(gen_random_uuid()::text,'-',''),'hex');
