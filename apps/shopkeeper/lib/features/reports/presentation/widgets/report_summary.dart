@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_amount_row.dart';
 import '../../../../core/widgets/finance_chip.dart';
@@ -18,20 +19,26 @@ Widget reportSection(
   required String title,
   required List<Widget> rows,
   IconData? icon,
+  Color? iconColor,
+  String? subtitle,
+  Color? subtitleColor,
+  bool initiallyExpanded = false,
 }) {
   final theme = Theme.of(context);
   return Card(
     margin: EdgeInsets.zero,
     clipBehavior: Clip.antiAlias,
     child: ExpansionTile(
+      initiallyExpanded: initiallyExpanded,
       shape: const Border(),
       collapsedShape: const Border(),
       tilePadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       leading: Icon(
         icon ?? LucideIcons.receiptText,
-        color: theme.colorScheme.primary,
+        color: iconColor ?? theme.colorScheme.primary,
       ),
       title: Text(title, style: theme.textTheme.titleMedium),
+      subtitle: subtitle == null ? null : Text(subtitle, style: theme.textTheme.titleMedium?.copyWith(color: subtitleColor, fontWeight: FontWeight.w700)),
       childrenPadding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
       children: [
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
@@ -86,50 +93,44 @@ Widget reportCashOverview(BuildContext context, DailyReport report) {
   );
 }
 
-Widget reportCashDirection(
-  BuildContext context,
-  DailyReport report,
-  bool incoming,
-) {
+Widget reportCashDirection(BuildContext context, DailyReport report, bool incoming) {
   final theme = Theme.of(context);
-  final color = incoming ? theme.colorScheme.primary : theme.colorScheme.error;
+  final colors = theme.colorScheme;
+  final color = incoming ? colors.primary : colors.error;
   final grouped = incoming ? report.incomingGroups : report.outgoingGroups;
-  return Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                incoming ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight,
-                color: color,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  incoming ? 'Raqam aayi' : 'Raqam gayi',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            ],
+  final total = incoming ? report.cashIn : report.cashOut;
+  final title = incoming ? 'Raqam aayi' : 'Raqam gayi';
+  return reportSection(context,
+    title: title,
+    icon: incoming ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight,
+    iconColor: color,
+    subtitle: 'Rs. ${Money.format(total)}',
+    subtitleColor: total == 0 ? colors.onSurfaceVariant : color,
+    initiallyExpanded: grouped.isNotEmpty,
+    rows: [
+      if (grouped.isEmpty)
+        Text('Koi entry nahi.', style: theme.textTheme.bodySmall),
+      for (final entry in grouped.entries) ...[
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .06),
+            borderRadius: BorderRadius.circular(AppDimensions.inputRadius),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Rs. ${Money.format(incoming ? report.cashIn : report.cashOut)}',
-            style: theme.textTheme.headlineSmall?.copyWith(color: color),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          for (final entry in grouped.entries) ...[
-            reportAmount(entry.key, entry.value, color: color),
-            const SizedBox(height: AppSpacing.xs),
-          ],
-          if (grouped.isEmpty) const Text('Koi entry nahi.'),
-        ],
-      ),
-    ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Icon(incoming ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight,
+              size: AppDimensions.smallIconSize, color: color),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(flex: 3, child: Text(entry.key, style: theme.textTheme.bodyMedium)),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(flex: 2, child: Align(alignment: Alignment.centerRight,
+              child: Text('Rs. ${Money.format(entry.value)}', textAlign: TextAlign.end,
+                style: theme.textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w700)))),
+          ]),
+        ),
+        if (entry.key != grouped.keys.last) const SizedBox(height: AppSpacing.sm),
+      ],
+    ],
   );
 }
 
