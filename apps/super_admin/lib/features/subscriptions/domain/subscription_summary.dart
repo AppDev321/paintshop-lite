@@ -18,7 +18,9 @@ class SubscriptionSummary {
   final Map<String, dynamic> shop;
   final Map<String, dynamic>? subscription;
   final DateTime today;
+  bool get isLifetime => subscription?['plan_type'] == 'lifetime';
   int? get daysRemaining {
+    if (isLifetime) return null;
     final expiry = DateTime.tryParse(
       subscription?['expires_at']?.toString() ?? '',
     );
@@ -27,6 +29,7 @@ class SubscriptionSummary {
 
   String get status {
     if (shop['status'] != 'active') return 'Suspended';
+    if (isLifetime) return 'Lifetime';
     final days = daysRemaining;
     if (days == null) return 'No subscription';
     if (days <= -7) return 'Expired';
@@ -46,11 +49,9 @@ List<SubscriptionSummary> summarize(
   for (final row in subscriptions) {
     if (row['status'] != 'active') continue;
     final id = row['shop_id'].toString();
-    final expiry = DateTime.tryParse(row['expires_at'].toString());
-    if (expiry == null) continue;
     final previous = latest[id];
     if (previous == null ||
-        expiry.isAfter(DateTime.parse(previous['expires_at'].toString()))) {
+        DateTime.parse(row['created_at'].toString()).isAfter(DateTime.parse(previous['created_at'].toString()))) {
       latest[id] = row;
     }
   }
@@ -59,7 +60,7 @@ List<SubscriptionSummary> summarize(
       .toList();
   result.sort(
     (a, b) =>
-        (a.daysRemaining ?? -999999).compareTo(b.daysRemaining ?? -999999),
+        (a.daysRemaining ?? (a.isLifetime ? 999999 : -999999)).compareTo(b.daysRemaining ?? (b.isLifetime ? 999999 : -999999)),
   );
   return result;
 }

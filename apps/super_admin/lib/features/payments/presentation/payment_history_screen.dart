@@ -69,7 +69,7 @@ class PaymentHistoryScreen extends ConsumerWidget {
                                             'Unknown shop',
                                       ),
                                       subtitle: Text(
-                                        'Paid: ${billingDate(p['paid_at'])} · ${p['payment_method'] ?? 'Unknown method'}\nReference: ${p['payment_reference'] ?? '—'}',
+                                        'Paid: ${billingDate(p['paid_at'])} · ${p['payment_method'] ?? 'Unknown method'}\nPlan: ${p['plan_type'] == 'lifetime' ? 'Lifetime' : 'Monthly'} · Reference: ${p['payment_reference'] ?? '—'}',
                                       ),
                                       trailing: Text(rupees(p['amount'])),
                                     ),

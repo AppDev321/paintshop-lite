@@ -20,6 +20,7 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
   final _reference = TextEditingController();
   DateTime _date = pakistanDay(DateTime.now());
   int _months = 1;
+  String _plan = 'monthly';
   String _method = 'Cash';
   bool _busy = false;
   bool _attempted = false;
@@ -54,6 +55,7 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
             date: _date,
             amount: _paisa(_amount.text)!,
             months: _months,
+            plan: _plan,
             method: _method,
             reference: _reference.text,
           );
@@ -70,7 +72,7 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('Renew ${widget.summary.shop['name']}'),
+    title: Text('Subscription — ${widget.summary.shop['name']}'),
     content: SizedBox(
       width: 420,
       child: SingleChildScrollView(
@@ -117,7 +119,17 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
                     _paisa(v ?? '') == null ? 'Enter a valid amount' : null,
               ),
               const SizedBox(height: AppSpacing.md),
-              DropdownButtonFormField<int>(
+              DropdownButtonFormField<String>(
+                initialValue: _plan,
+                decoration: const InputDecoration(labelText: 'Subscription plan'),
+                items: const [
+                  DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
+                  DropdownMenuItem(value: 'lifetime', child: Text('Lifetime')),
+                ],
+                onChanged: _attempted ? null : (v) => setState(() => _plan = v!),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (_plan == 'monthly') DropdownButtonFormField<int>(
                 initialValue: _months,
                 decoration: const InputDecoration(labelText: 'Months'),
                 items: [
@@ -153,9 +165,11 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
                 enabled: !_attempted,
               ),
               const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Early renewals extend the current period. Late payments start a new period on the payment date.',
-              ),
+              Text(_plan == 'lifetime'
+                ? 'Lifetime has no automatic expiry. A new signed license is required on each device.'
+                : widget.summary.isLifetime
+                  ? 'Monthly access replaces lifetime access. The new cycle begins on the payment date. Update the device license to enforce this change.'
+                  : 'Early renewals extend the current period. Late payments start a new period on the payment date.'),
               if (_error != null)
                 Text(
                   _error!,

@@ -34,6 +34,7 @@ class PaymentController {
     required DateTime date,
     required int amount,
     required int months,
+    required String plan,
     required String method,
     required String reference,
   }) async {
@@ -42,13 +43,14 @@ class PaymentController {
     await ref
         .read(supabaseProvider)
         .rpc(
-          'admin_record_monthly_payment',
+          'admin_record_plan_payment',
           params: {
             'p_shop': shop,
             'p_operation': operation,
             'p_paid_date': iso,
             'p_amount': amount,
-            'p_months': months,
+            'p_months': plan == 'lifetime' ? 0 : months,
+            'p_plan': plan,
             'p_method': method,
             'p_reference': reference,
           },
