@@ -26,6 +26,7 @@ class BillSyncService {
   final SupabaseClient _supabase;
   final ShopSetupService _setup;
   final Future<String> Function() _installationId;
+  bool _running = false;
 
   /// Sends queued, fully-paid bills only. Unsupported bill features remain queued
   /// for a later handler; this method never deletes or silently skips an operation.
@@ -34,6 +35,9 @@ class BillSyncService {
       throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 50');
     }
 
+    if (_running) return 0;
+    _running = true;
+    try {
     final details = await _setup.details();
     final user = _supabase.auth.currentUser;
     if (user == null || user.id != details.authUserId) {
@@ -46,7 +50,7 @@ class BillSyncService {
          JOIN audit_history a ON a.shop_id=o.shop_id
            AND a.entity_id=o.entity_id AND a.action='confirm_bill'
          WHERE o.shop_id=? AND o.operation_type='confirm_bill'
-           AND o.status='pending'
+           AND o.status IN ('pending','failed','processing')
          ORDER BY o.created_at,o.id LIMIT ?''',
       variables: [
         Variable<String>(details.shopId),
@@ -69,7 +73,7 @@ class BillSyncService {
       }
 
       await _db.customStatement(
-        "UPDATE sync_outbox SET status='processing',last_error=NULL WHERE id=? AND status='pending'",
+        "UPDATE sync_outbox SET status='processing',last_error=NULL WHERE id=? AND status IN ('pending','failed','processing')",
         [operationId],
       );
 
@@ -110,6 +114,9 @@ class BillSyncService {
       }
     }
     return synced;
+    } finally {
+      _running = false;
+    }
   }
 
   Future<void> _markFailed(String operationId, String reason) async {
