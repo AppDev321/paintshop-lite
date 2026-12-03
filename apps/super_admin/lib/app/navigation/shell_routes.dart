@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
+import '../../features/shops/presentation/shop_screen.dart';
 
 ShellRoute buildAppShellRoute(
   Widget Function(BuildContext, GoRouterState) homeBuilder,
@@ -17,7 +18,7 @@ ShellRoute buildAppShellRoute(
         GoRoute(
           path: destination.path,
           builder: (context, state) =>
-              ModulePlaceholder(title: destination.label),
+              destination.path == '/shops' ? const ShopScreen() : ModulePlaceholder(title: destination.label),
         ),
     ],
   );
