@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../../core/widgets/finance_metrics.dart';
 import '../../models/bill.dart';
 import '../../../khata/models/khata.dart';
 import 'painter_commission_form.dart';
@@ -434,7 +435,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                   if (_customer != null)
                     _amountRow('Purana udhaar', _oldDue, warning: _oldDue > 0),
                   if (_customer != null && _customer!.advance > 0) ...[
-                    _amountRow('Available advance', _customer!.advance),
+                    _amountRow('Mojood advance', _customer!.advance),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Advance adjust karein'),
@@ -448,14 +449,14 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                     ),
                     if (_advance > 0) _amountRow('Advance adjust', -_advance),
                   ],
-                  const Divider(),
-                  _amountRow('Kul hisaab', _maximum, strong: true),
+                  const SizedBox(height: AppSpacing.md),
+                  ReportMetrics(items: [ReportMetric('Kul hisaab', _maximum, color: colors.primary)]),
                 ],
               ),
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Text('Payment accounts', style: theme.textTheme.titleMedium),
+          Text('Raqam kis account mein aayi?', style: theme.textTheme.titleMedium),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
             label: 'Wasool raqam (Rs.)',
@@ -477,7 +478,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           if ((_money(_paid.text) ?? 0) > 0 || _extra.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             AppSelectionField(
-              label: 'Payment account',
+              label: 'Wasooli ka account',
               value: _account,
               options: _options(_account),
               onChanged: (v) => setState(() => _account = v),
@@ -537,7 +538,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               child: TextButton.icon(
                 onPressed: _addPayment,
                 icon: const Icon(LucideIcons.plus),
-                label: const Text('Payment Add Karein'),
+                label: const Text('Doosre account mein payment'),
               ),
             ),
 
@@ -549,14 +550,17 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Payment summary', style: theme.textTheme.titleMedium),
-                  _amountRow('Total wasool', _received ?? 0, strong: true),
-                  _amountRow('Nayi sale ki payment', _salePaid),
+                  Text('Payment ka hisaab', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.sm),
+                  ReportMetrics(items: [
+                    ReportMetric('Total wasool', _received ?? 0, color: colors.primary),
+                    ReportMetric('Nayi sale ki payment', _salePaid, color: colors.primary),
+                    ReportMetric('Is sale ka baqi', _newDue, color: colors.error),
+                  ]),
                   if (_advance > 0) _amountRow('Advance adjustment', _advance),
                   if (_oldDue > 0)
                     _amountRow('Purana udhaar wasooli', _recovered),
-                  const Divider(),
-                  _amountRow('Is sale ka baqi', _newDue, warning: _newDue > 0),
+                  const SizedBox(height: AppSpacing.sm),
                   if (_customer != null) ...[
                     _amountRow(
                       'Purana baqi',
@@ -633,7 +637,7 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
           ],
           const SizedBox(height: AppSpacing.lg),
           AppButton(
-            label: 'Sale Save Karein',
+            label: 'Bill Save Karein',
             icon: LucideIcons.check,
             fullWidth: true,
             onPressed: _submit,

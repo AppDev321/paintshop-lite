@@ -15,6 +15,8 @@ import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_payment_form.dart';
 import '../widgets/bill_product_picker.dart';
 import '../widgets/held_bills_list.dart';
+import '../widgets/sale_cart_widgets.dart';
+import '../../../../core/widgets/finance_metrics.dart';
 
 class BillingScreen extends ConsumerStatefulWidget {
   const BillingScreen({super.key});
@@ -246,22 +248,15 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                   onPressed: _busy ? null : () => _add(custom: true),
                 ),
               ),
-              IconButton(
-                tooltip: 'Sales History',
-                icon: const Icon(LucideIcons.history),
-                onPressed: _busy ? null : _history,
-              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _busy ? null : _held,
-              icon: const Icon(LucideIcons.circlePause),
-              label: const Text('Ruki Hui Sales'),
-            ),
-          ),
+          Row(children: [
+            Expanded(child: TextButton.icon(onPressed: _busy ? null : _held,
+              icon: const Icon(LucideIcons.circlePause), label: const Text('Ruki hui sales'))),
+            Expanded(child: TextButton.icon(onPressed: _busy ? null : _history,
+              icon: const Icon(LucideIcons.history), label: const Text('Sales history'))),
+          ]),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: lines.isEmpty
@@ -275,92 +270,21 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                         const SizedBox(height: AppSpacing.sm),
                     itemBuilder: (context, index) {
                       final line = lines[index];
-                      return Card(
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.only(
-                            left: AppSpacing.md,
-                            right: AppSpacing.xs,
-                          ),
-                          title: Text(line.product.name),
-                          subtitle: Text(
-                            '${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)}',
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Rs. ${Money.format(line.total)}',
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              IconButton(
-                                icon: const Icon(LucideIcons.trash2, size: 20),
-                                tooltip: 'Maal hatayein',
-                                onPressed: _busy
-                                    ? null
-                                    : () {
-                                        _lastPayment = null;
-                                        _controller.remove(index);
-                                      },
-                              ),
-                            ],
-                          ),
-                          onTap: _busy ? null : () => _edit(index, line),
-                        ),
+                      return SaleLineCard(
+                        line: line,
+                        onEdit: _busy ? null : () => _edit(index, line),
+                        onRemove: _busy ? null : () {
+                          _lastPayment = null;
+                          _controller.remove(index);
+                        },
                       );
                     },
                   ),
           ),
-          const Divider(),
           const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Kul raqam',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    Text(
-                      '${lines.length} items',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                'Rs. ${Money.format(subtotal)}',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              if (lines.isNotEmpty) ...[
-                AppButton(
-                  label: 'Hold',
-                  icon: LucideIcons.pause,
-                  style: AppButtonStyle.secondary,
-                  onPressed: _busy ? null : _hold,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Expanded(
-                child: AppButton(
-                  label: 'Payment',
-                  icon: LucideIcons.wallet,
-                  fullWidth: true,
-                  onPressed: _busy || lines.isEmpty
-                      ? null
-                      : () => _pay(subtotal),
-                ),
-              ),
-            ],
-          ),
+          SaleCartFooter(count: lines.length, total: subtotal,
+            onHold: _busy ? null : _hold,
+            onPay: _busy || lines.isEmpty ? null : () => _pay(subtotal)),
         ],
       ),
     );
@@ -416,6 +340,8 @@ class _BillSummaryView extends StatelessWidget {
             ),
           ),
         const SizedBox(height: AppSpacing.md),
+        if (saved) Text('Bill save ho gaya', textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           bill.number,
           textAlign: TextAlign.center,
@@ -443,8 +369,10 @@ class _BillSummaryView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                const Divider(),
-                _amount(context, 'Is sale ki payment', bill.paid),
+                ReportMetrics(items: [
+                  ReportMetric('Wasool', bill.paid, color: theme.colorScheme.primary),
+                  ReportMetric('Is sale ka baqi', bill.due, color: theme.colorScheme.error),
+                ]),
                 if (bill.advanceApplied > 0)
                   _amount(context, 'Advance adjust', bill.advanceApplied),
                 if (bill.previousDue != null) ...[
@@ -457,9 +385,7 @@ class _BillSummaryView extends StatelessWidget {
                   _amount(context, 'Purana udhaar wasooli', bill.oldRecovery),
                   _amount(context, 'Total wasool', bill.totalReceived),
                 ],
-                _amount(context, 'Is sale ka baqi', bill.due, due: true),
                 if (bill.customerDue != null) ...[
-                  const Divider(),
                   _amount(
                     context,
                     'Kul baqi udhaar',

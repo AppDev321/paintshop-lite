@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../../core/widgets/finance_metrics.dart';
 import '../../../products/models/product_item.dart';
 import '../../models/bill.dart';
 
@@ -65,6 +66,12 @@ class _BillLineFormState extends State<BillLineForm> {
     );
   }
 
+  int get _previewTotal {
+    try {
+      return (BillLine.parseQuantity(_qty.text) * Money.parse(_rate.text) + 500) ~/ 1000;
+    } on FormatException { return 0; }
+  }
+
   @override
   Widget build(BuildContext context) => Form(
     key: _form,
@@ -82,10 +89,14 @@ class _BillLineFormState extends State<BillLineForm> {
           AppTextField(label: 'Unit', controller: _unit, validator: _required),
           const SizedBox(height: AppSpacing.md),
         ] else
-          Text('${_product!.name} · ${_product!.details}'),
+          Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_product!.name, style: Theme.of(context).textTheme.titleMedium),
+            Text(_product!.details, style: Theme.of(context).textTheme.bodySmall),
+          ]))),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
-          label: 'Quantity',
+          label: 'Quantity (tadaad)',
+          onChanged: (_) => setState(() {}),
           controller: _qty,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (v) {
@@ -99,7 +110,8 @@ class _BillLineFormState extends State<BillLineForm> {
         ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
-          label: 'Rate',
+          label: 'Rate (Rs.)',
+          onChanged: (_) => setState(() {}),
           controller: _rate,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (v) {
@@ -110,9 +122,11 @@ class _BillLineFormState extends State<BillLineForm> {
             }
           },
         ),
+        const SizedBox(height: AppSpacing.md),
+        ReportMetrics(items: [ReportMetric('Kul raqam', _previewTotal, color: Theme.of(context).colorScheme.primary)]),
         const SizedBox(height: AppSpacing.lg),
         AppButton(
-          label: 'Save Karein',
+          label: widget.line == null ? 'Sale mein add karein' : 'Maal update karein',
           icon: LucideIcons.check,
           fullWidth: true,
           onPressed: _submit,

@@ -84,7 +84,10 @@ class _ProductFormState extends State<ProductForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text('Naam aur unit zaroori hain. Baqi details optional hain.', style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: AppSpacing.md),
         AppTextField(
+          prefixIcon: LucideIcons.package,
           label: 'Maal ka naam',
           controller: _name,
           validator: _required,
@@ -93,7 +96,7 @@ class _ProductFormState extends State<ProductForm> {
         AppTextField(label: 'Unit', controller: _unit, validator: _required),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
-          label: 'Rate (optional)',
+          label: 'Rate (Rs.) — optional',
           controller: _rate,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           validator: (value) {
@@ -109,8 +112,11 @@ class _ProductFormState extends State<ProductForm> {
         ),
         const SizedBox(height: AppSpacing.sm),
         ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
           tilePadding: EdgeInsets.zero,
-          title: const Text('Mazeed Options'),
+          childrenPadding: const EdgeInsets.only(top: AppSpacing.md),
+          title: const Text('Mazeed details (optional)'),
           children: [
             AppTextField(label: 'Brand', controller: _brand),
             const SizedBox(height: AppSpacing.md),

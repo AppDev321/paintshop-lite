@@ -14,6 +14,7 @@ import '../../models/bill.dart';
 import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_correction_form.dart';
 import '../../../../core/widgets/app_amount_row.dart';
+import '../../../../core/widgets/finance_metrics.dart';
 
 final billReceiptProvider = FutureProvider.autoDispose
     .family<BillReceipt, String>(
@@ -273,7 +274,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             ),
             const SizedBox(height: AppSpacing.md),
           ],
-          const Divider(),
+          const SizedBox(height: AppSpacing.sm),
           const SizedBox(height: AppSpacing.sm),
           _amount(context, 'Subtotal', bill.subtotal),
           if (bill.discount > 0)
@@ -292,7 +293,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  'Payment details',
+                  'Payment ka hisaab',
                   style: theme.textTheme.titleMedium,
                 ),
               ),
@@ -307,13 +308,11 @@ class _ReceiptContentState extends State<_ReceiptContent> {
                   : '${payment.account} (${payment.status})',
               payment.amount,
             ),
-          const Divider(),
-          _amount(context, 'Is sale ki payment', s.paid),
-          const SizedBox(height: AppSpacing.sm),
-          if (s.due > 0)
-            _highlight(context, 'Is sale ka baqi', s.due, warning: false)
-          else
-            _highlight(context, 'Is sale ka baqi', 0, warning: false),
+          const SizedBox(height: AppSpacing.md),
+          ReportMetrics(items: [
+            ReportMetric('Wasool', s.paid, color: theme.colorScheme.primary),
+            ReportMetric('Baqi udhaar', s.due, color: theme.colorScheme.error),
+          ]),
         ]),
         if (bill.customerCurrentDue != null) ...[
           const SizedBox(height: AppSpacing.md),
@@ -370,7 +369,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             const SizedBox(height: AppSpacing.sm),
             for (final commission in bill.commissions)
               _amount(context, commission.name, commission.amount),
-            const Divider(),
+            const SizedBox(height: AppSpacing.sm),
             _amount(
               context,
               'Kul commission',

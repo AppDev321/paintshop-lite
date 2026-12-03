@@ -121,6 +121,7 @@ class _BillProductPickerState extends State<BillProductPicker> {
         const SizedBox(height: AppSpacing.md),
         AppButton(
           label: 'Naya Maal Add Karein',
+          style: AppButtonStyle.secondary,
           icon: LucideIcons.plus,
           fullWidth: true,
           loading: _busy,
@@ -156,40 +157,25 @@ class _BillProductPickerState extends State<BillProductPicker> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                     child: Card(
-                      child: ListTile(
-                        leading: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: colors.primaryContainer,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            LucideIcons.package,
-                            color: colors.primary,
-                          ),
+                      margin: EdgeInsets.zero,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _busy ? null : () => Navigator.pop(context, product),
+                        child: Padding(padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Row(children: [
+                            Icon(LucideIcons.package, color: colors.primary),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(product.name, style: theme.textTheme.titleMedium),
+                              if (product.details.isNotEmpty) Text(product.details, style: theme.textTheme.bodySmall),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(product.rate == null ? 'Rate darj nahi' : 'Rs. ${Money.format(product.rate!)}',
+                                style: theme.textTheme.titleSmall?.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
+                            ])),
+                            const SizedBox(width: AppSpacing.sm),
+                            Icon(LucideIcons.chevronRight, color: colors.onSurfaceVariant),
+                          ]),
                         ),
-                        title: Text(
-                          product.name,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        subtitle: Text(product.details),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              product.rate == null
-                                  ? 'Rate nahi'
-                                  : 'Rs. ${Money.format(product.rate!)}',
-                              style: theme.textTheme.titleSmall,
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            const Icon(LucideIcons.chevronRight, size: 18),
-                          ],
-                        ),
-                        onTap: _busy
-                            ? null
-                            : () => Navigator.pop(context, product),
                       ),
                     ),
                   ),
