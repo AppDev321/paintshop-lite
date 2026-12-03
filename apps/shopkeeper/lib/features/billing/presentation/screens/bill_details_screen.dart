@@ -1,19 +1,15 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:printing/printing.dart';
-import 'package:file_selector/file_selector.dart';
-import 'package:pdf/pdf.dart';
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform, debugPrint, debugPrintStack;
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart'
-    show Clipboard, ClipboardData, MissingPluginException, PlatformException;
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../controllers/billing_controller.dart';
-import '../../data/bill_pdf.dart';
+import '../../use_cases/bill_export.dart';
 import '../../models/bill.dart';
 import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_correction_form.dart';
@@ -112,59 +108,17 @@ class _ReceiptContentState extends State<_ReceiptContent> {
   bool _busy = false;
 
   Future<void> _export(String action) async {
-    if (_busy) {
-      return;
-    }
+    if (_busy) return;
     setState(() => _busy = true);
-    var stage = 'PDF generation';
     try {
-      final bytes = await BillPdf.build(bill);
-      if (!mounted) {
-        return;
-      }
-      if (action == 'print') {
-        stage = 'Print service';
-        await Printing.layoutPdf(
-          name: BillPdf.filename(bill),
-          format: PdfPageFormat.a5,
-          onLayout: (format) => BillPdf.build(bill, format: format),
-        );
-      } else if (action == 'share') {
-        stage = 'Share service';
-        await Printing.sharePdf(bytes: bytes, filename: BillPdf.filename(bill));
-      } else {
-        stage = 'File save';
-        final location = await getSaveLocation(
-          suggestedName: BillPdf.filename(bill),
-        );
-        if (location == null) {
-          return;
-        }
-        await XFile.fromData(
-          bytes,
-          mimeType: 'application/pdf',
-          name: BillPdf.filename(bill),
-        ).saveTo(location.path);
-        if (mounted) {
-          showAppMessage(context, 'PDF save ho gayi.');
-        }
-      }
-    } catch (error, stack) {
-      debugPrint('Bill export failed ($stage): ${error.runtimeType}');
-      if (error is PlatformException) {
-        debugPrint('Bill export platform error: ${error.code}');
-      }
-      debugPrintStack(stackTrace: stack);
+      final saved = await BillExport.run(bill, action);
+      if (mounted && saved) showAppMessage(context, 'PDF save ho gayi.');
+    } catch (error) {
       if (mounted) {
-        final message = error is MissingPluginException
-            ? 'Printing plugin load nahi hua. App ko full rebuild karein.'
-            : '$stage mein masla hai. (${error is PlatformException ? error.code : error.runtimeType})';
-        showAppMessage(context, message, isError: true);
+        showAppMessage(context, error is StateError ? error.message.toString() : 'PDF export nahi hui.', isError: true);
       }
     } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -184,16 +138,16 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     final color = amount == 0
         ? Theme.of(context).colorScheme.primary
         : warning
-        ? const Color(0xFF92400E)
-        : const Color(0xFFB91C1C);
+        ? AppColors.warningText
+        : AppColors.errorText;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: amount == 0
             ? Theme.of(context).colorScheme.primaryContainer
             : warning
-            ? const Color(0xFFFFF4E5)
-            : const Color(0xFFFDECEC),
+            ? AppColors.warningSurface
+            : AppColors.errorSurface,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -230,34 +184,11 @@ class _ReceiptContentState extends State<_ReceiptContent> {
   );
 
   Future<void> _copy(BuildContext context) async {
-    final s = bill.summary;
-    final text = StringBuffer()
-      ..writeln(bill.shop)
-      ..writeln('Receipt: ${s.number}')
-      ..writeln(billDateTime(s));
-    if (s.customer.isNotEmpty) {
-      text.writeln('Customer: ${s.customer}');
-    }
-    for (final line in bill.lines) {
-      text.writeln(
-        '${line.product.name} | ${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)} = Rs. ${Money.format(line.total)}',
-      );
-    }
-    text
-      ..writeln('Subtotal: Rs. ${Money.format(bill.subtotal)}')
-      ..writeln('Discount: Rs. ${Money.format(bill.discount)}')
-      ..writeln('Total: Rs. ${Money.format(s.total)}')
-      ..writeln('Wasool: Rs. ${Money.format(s.paid)}')
-      ..writeln('Baqi udhaar: Rs. ${Money.format(s.due)}');
     try {
-      await Clipboard.setData(ClipboardData(text: text.toString()));
-      if (context.mounted) {
-        showAppMessage(context, 'Receipt copy ho gaya.');
-      }
+      await BillExport.copy(bill);
+      if (context.mounted) showAppMessage(context, 'Receipt copy ho gaya.');
     } catch (_) {
-      if (context.mounted) {
-        showAppMessage(context, 'Receipt copy nahi hua.', isError: true);
-      }
+      if (context.mounted) showAppMessage(context, 'Receipt copy nahi hua.', isError: true);
     }
   }
 

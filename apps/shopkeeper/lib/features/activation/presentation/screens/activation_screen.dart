@@ -5,7 +5,7 @@ import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_field.dart';
-import '../../data/activation_provider.dart';
+import '../../controllers/activation_controller.dart';
 import '../../data/activation_service.dart';
 import '../../data/activation_storage.dart';
 
@@ -43,7 +43,7 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
     ActivationDetails? details;
     try {
       details = await ref
-          .read(activationServiceProvider)
+          .read(activationControllerProvider)
           .activate(activationCode: _code.text, deviceName: _name.text);
     } on ActivationFailure catch (error) {
       if (mounted) setState(() => _error = error.message);

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../data/activation_storage.dart';
-import '../../data/shop_setup_service.dart';
+import '../../controllers/activation_controller.dart';
 
 class InitialShopSetupScreen extends ConsumerStatefulWidget {
   const InitialShopSetupScreen({super.key, required this.onCompleted});
@@ -29,7 +29,7 @@ class _InitialShopSetupScreenState
   @override
   void initState() {
     super.initState();
-    _details = ref.read(shopSetupProvider).details();
+    _details = ref.read(activationControllerProvider).details();
   }
 
   @override
@@ -48,7 +48,7 @@ class _InitialShopSetupScreenState
     });
     try {
       await ref
-          .read(shopSetupProvider)
+          .read(activationControllerProvider)
           .complete(
             ownerName: _owner.text,
             phone: _phone.text,
@@ -83,7 +83,7 @@ class _InitialShopSetupScreenState
                   label: 'Dobara koshish karein',
                   onPressed: () {
                     setState(
-                      () => _details = ref.read(shopSetupProvider).details(),
+                      () => _details = ref.read(activationControllerProvider).details(),
                     );
                   },
                 ),
