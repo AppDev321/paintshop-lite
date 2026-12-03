@@ -198,12 +198,17 @@ class DailyReport {
       .where((m) => m.amount < 0)
       .fold(0, (sum, m) => sum - m.amount);
 
-  late final int expensesPending =
-      expenseCategories.fold<int>(0, (sum, row) => sum + row.pending);
-  late final int openingChange = businessBalance - businessOpening - cashIn + cashOut;
+  late final int expensesPending = expenseCategories.fold<int>(
+    0,
+    (sum, row) => sum + row.pending,
+  );
+  late final int openingChange =
+      businessBalance - businessOpening - cashIn + cashOut;
   late final int workerCash = workers.fold<int>(0, (sum, w) => sum + w.balance);
-  late final bool hasOpening = accounts.isNotEmpty && accounts.every((a) => a.hasOpening);
-  late final bool hasClosing = accounts.isNotEmpty && accounts.every((a) => a.hasClosing);
+  late final bool hasOpening =
+      accounts.isNotEmpty && accounts.every((a) => a.hasOpening);
+  late final bool hasClosing =
+      accounts.isNotEmpty && accounts.every((a) => a.hasClosing);
   late final Map<String, int> incomingGroups = _groups(true);
   late final Map<String, int> outgoingGroups = _groups(false);
 
@@ -212,8 +217,14 @@ class DailyReport {
     for (final movement in cashMovements) {
       if (incoming ? movement.amount <= 0 : movement.amount >= 0) continue;
       final name = reportCashLabel(movement.type);
-      final label = movement.person.isEmpty ? name : '$name · ${movement.person}';
-      result.update(label, (value) => value + movement.amount.abs(), ifAbsent: () => movement.amount.abs());
+      final label = movement.person.isEmpty
+          ? name
+          : '$name · ${movement.person}';
+      result.update(
+        label,
+        (value) => value + movement.amount.abs(),
+        ifAbsent: () => movement.amount.abs(),
+      );
     }
     return Map.unmodifiable(result);
   }

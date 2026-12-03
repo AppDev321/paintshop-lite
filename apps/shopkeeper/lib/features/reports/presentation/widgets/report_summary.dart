@@ -208,8 +208,7 @@ Widget reportPrintActions(DailyReport report) => Consumer(
       Expanded(
         child: OutlinedButton.icon(
           onPressed: () =>
-              ref.read(reportsControllerProvider)
-                  .printReport(report),
+              ref.read(reportsControllerProvider).printReport(report),
           icon: const Icon(LucideIcons.printer),
           label: const Text('Print'),
         ),
@@ -218,8 +217,7 @@ Widget reportPrintActions(DailyReport report) => Consumer(
       Expanded(
         child: OutlinedButton.icon(
           onPressed: () =>
-              ref.read(reportsControllerProvider)
-                  .shareReport(report),
+              ref.read(reportsControllerProvider).shareReport(report),
           icon: const Icon(LucideIcons.share2),
           label: const Text('Share PDF'),
         ),

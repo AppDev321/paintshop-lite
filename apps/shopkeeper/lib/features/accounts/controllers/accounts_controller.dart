@@ -140,9 +140,16 @@ class AccountsController extends AsyncNotifier<AccountsState> {
 
   Future<void> deactivate(String id) => _run(() => _service.removeUnused(id));
 
-  Future<({Map<String, AccountPeriod> periods, int total})> periodSummary(String start, String end, List<Account> accounts) async {
+  Future<({Map<String, AccountPeriod> periods, int total})> periodSummary(
+    String start,
+    String end,
+    List<Account> accounts,
+  ) async {
     final periods = await _service.periods(start, end);
-    final total = accounts.fold<int>(0, (sum, account) => sum + (periods[account.id]?.closing ?? 0));
+    final total = accounts.fold<int>(
+      0,
+      (sum, account) => sum + (periods[account.id]?.closing ?? 0),
+    );
     return (periods: periods, total: total);
   }
 

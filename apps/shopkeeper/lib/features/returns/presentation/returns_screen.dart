@@ -109,8 +109,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
           context,
           heightFactor: .90,
           title: 'Original Sale Select Karein',
-          builder: (_) =>
-              ReturnBillPicker(search: controller.searchBills),
+          builder: (_) => ReturnBillPicker(search: controller.searchBills),
         );
         if (bill == null || !mounted) {
           return;
