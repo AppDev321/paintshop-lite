@@ -36,7 +36,8 @@ class AccountHistory extends StatefulWidget {
     String group,
   )
   load;
-  final Future<List<AccountMovementGroup>> Function(String start, String end) loadGroups;
+  final Future<List<AccountMovementGroup>> Function(String start, String end)
+  loadGroups;
   final bool canManage;
   final Future<AccountPeriod> Function(String start, String end) loadPeriod;
 
@@ -46,24 +47,33 @@ class AccountHistory extends StatefulWidget {
 
 class _AccountHistoryState extends State<AccountHistory> {
   late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
-  late Future<List<AccountMovementGroup>> _groups =
-      widget.loadGroups(_dates.start, _dates.end);
-  late Future<AccountPeriod> _period = widget.loadPeriod(_dates.start, _dates.end);
+  late Future<List<AccountMovementGroup>> _groups = widget.loadGroups(
+    _dates.start,
+    _dates.end,
+  );
+  late Future<AccountPeriod> _period = widget.loadPeriod(
+    _dates.start,
+    _dates.end,
+  );
   Account get account => widget.account;
 
   void _openGroup(AccountMovementGroup group) {
     final dates = _dates;
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
-        appBar: AppBar(title: Text(group.label)),
-        body: SafeArea(child: _GroupHistory(
-        account: account,
-        dates: dates,
-        group: group,
-        load: widget.load,
-      )),
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(group.label)),
+          body: SafeArea(
+            child: _GroupHistory(
+              account: account,
+              dates: dates,
+              group: group,
+              load: widget.load,
+            ),
+          ),
+        ),
       ),
-    ));
+    );
   }
 
   Widget _amount(String label, int amount, {Color? color}) => Padding(
@@ -81,10 +91,14 @@ class _AccountHistoryState extends State<AccountHistory> {
   );
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<AccountMovementGroup>>(
+  Widget build(
+    BuildContext context,
+  ) => FutureBuilder<List<AccountMovementGroup>>(
     future: _groups,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) return const AppLoading();
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const AppLoading();
+      }
       if (snapshot.hasError) {
         return const AppErrorState(message: 'Hisaab load nahi hua.');
       }
@@ -142,7 +156,10 @@ class _AccountHistoryState extends State<AccountHistory> {
                   message: 'Period ka hisaab load nahi hua.',
                 );
               }
-              if (snapshot.connectionState == ConnectionState.waiting || !snapshot.hasData) return const AppLoading();
+              if (snapshot.connectionState == ConnectionState.waiting ||
+                  !snapshot.hasData) {
+                return const AppLoading();
+              }
               final p = snapshot.data!;
               return Card(
                 margin: EdgeInsets.zero,
@@ -173,9 +190,15 @@ class _AccountHistoryState extends State<AccountHistory> {
           ),
           const SizedBox(height: AppSpacing.lg),
           if (groups.isEmpty)
-            const AppEmptyState(message: 'Abhi koi entry nahi hai.', icon: Icons.receipt_long_outlined)
+            const AppEmptyState(
+              message: 'Abhi koi entry nahi hai.',
+              icon: Icons.receipt_long_outlined,
+            )
           else ...[
-            Text('Raqam ki tafseel', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Raqam ki tafseel',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: AppSpacing.sm),
             for (final group in groups)
               Padding(
@@ -193,9 +216,17 @@ class _AccountHistoryState extends State<AccountHistory> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             if (group.incoming > 0)
-                              Text('+ Rs. ${Money.format(group.incoming)}', style: const TextStyle(color: AppColors.primary)),
+                              Text(
+                                '+ Rs. ${Money.format(group.incoming)}',
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                ),
+                              ),
                             if (group.outgoing > 0)
-                              Text('- Rs. ${Money.format(group.outgoing)}', style: const TextStyle(color: AppColors.error)),
+                              Text(
+                                '- Rs. ${Money.format(group.outgoing)}',
+                                style: const TextStyle(color: AppColors.error),
+                              ),
                           ],
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -265,7 +296,10 @@ class _TransactionCard extends StatelessWidget {
             _detail('Darj karne ka waqt (PKT)', _time),
             if (t.worker.isNotEmpty) _detail('Darj kiya', t.worker),
             if (t.counterpart.isNotEmpty)
-              _detail(t.amount >= 0 ? 'Kis account se' : 'Kis account mein', t.counterpart),
+              _detail(
+                t.amount >= 0 ? 'Kis account se' : 'Kis account mein',
+                t.counterpart,
+              ),
             if (t.sourceNote.isNotEmpty) _detail('Note', t.sourceNote),
             if (t.reason.isNotEmpty && t.reason != t.sourceNote)
               _detail('Wajah', t.reason),
@@ -326,14 +360,18 @@ class _TransactionCard extends StatelessWidget {
             vertical: AppSpacing.xs,
           ),
           leading: Icon(
-            t.amount >= 0 ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight,
+            t.amount >= 0
+                ? LucideIcons.arrowDownLeft
+                : LucideIcons.arrowUpRight,
             color: color,
           ),
           title: Text(t.title, style: theme.textTheme.titleSmall),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text([t.typeLabel, if (t.person.isNotEmpty) t.person].join(' · ')),
+              Text(
+                [t.typeLabel, if (t.person.isNotEmpty) t.person].join(' · '),
+              ),
               Text(_time, style: theme.textTheme.bodySmall),
             ],
           ),
@@ -356,11 +394,17 @@ class _TransactionCard extends StatelessWidget {
 }
 
 class _GroupHistory extends StatefulWidget {
-  const _GroupHistory({required this.account, required this.dates, required this.group, required this.load});
+  const _GroupHistory({
+    required this.account,
+    required this.dates,
+    required this.group,
+    required this.load,
+  });
   final Account account;
   final HistoryDates dates;
   final AccountMovementGroup group;
-  final Future<List<AccountTransaction>> Function(int, String, String, String) load;
+  final Future<List<AccountTransaction>> Function(int, String, String, String)
+  load;
   @override
   State<_GroupHistory> createState() => _GroupHistoryState();
 }
@@ -376,11 +420,22 @@ class _GroupHistoryState extends State<_GroupHistory> {
 
   Future<void> _next() async {
     if (_busy || !_more) return;
-    setState(() { _busy = true; _error = false; });
+    setState(() {
+      _busy = true;
+      _error = false;
+    });
     try {
-      final rows = await widget.load(_rows.length, widget.dates.start, widget.dates.end, widget.group.kind);
+      final rows = await widget.load(
+        _rows.length,
+        widget.dates.start,
+        widget.dates.end,
+        widget.group.kind,
+      );
       if (!mounted) return;
-      setState(() { _rows.addAll(rows); _more = rows.length == 30; });
+      setState(() {
+        _rows.addAll(rows);
+        _more = rows.length == 30;
+      });
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
@@ -407,9 +462,10 @@ class _GroupHistoryState extends State<_GroupHistory> {
       default:
         return;
     }
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(builder: (_) => screen),
-    );
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   @override
@@ -418,27 +474,53 @@ class _GroupHistoryState extends State<_GroupHistory> {
     children: [
       Text(widget.account.name, style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: AppSpacing.sm),
-      Text(widget.dates.label == 'Sab' ? 'Tamam tareekhein' : '${widget.dates.start} se ${widget.dates.end}'),
+      Text(
+        widget.dates.label == 'Sab'
+            ? 'Tamam tareekhein'
+            : '${widget.dates.start} se ${widget.dates.end}',
+      ),
       const SizedBox(height: AppSpacing.md),
       if (widget.group.incoming > 0)
-        Text('Raqam aayi: Rs. ${Money.format(widget.group.incoming)}', style: const TextStyle(color: AppColors.primary)),
+        Text(
+          'Raqam aayi: Rs. ${Money.format(widget.group.incoming)}',
+          style: const TextStyle(color: AppColors.primary),
+        ),
       if (widget.group.outgoing > 0)
-        Text('Raqam gayi: Rs. ${Money.format(widget.group.outgoing)}', style: const TextStyle(color: AppColors.error)),
+        Text(
+          'Raqam gayi: Rs. ${Money.format(widget.group.outgoing)}',
+          style: const TextStyle(color: AppColors.error),
+        ),
       const SizedBox(height: AppSpacing.md),
       if (['sales', 'expenses', 'returns'].contains(widget.group.kind)) ...[
-        AppButton(label: 'Tamam ${widget.group.label} dekhein', style: AppButtonStyle.secondary, onPressed: _openModule),
+        AppButton(
+          label: 'Tamam ${widget.group.label} dekhein',
+          style: AppButtonStyle.secondary,
+          onPressed: _openModule,
+        ),
         const SizedBox(height: AppSpacing.md),
-        Text('Upar wala option tamam accounts ka record dikhata hai. Neeche sirf is account ki entries hain.', style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          'Upar wala option tamam accounts ka record dikhata hai. Neeche sirf is account ki entries hain.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SizedBox(height: AppSpacing.md),
       ],
       for (var i = 0; i < _rows.length; i++)
         AppDateGroup(
           date: _rows[i].businessDate,
           previous: i == 0 ? null : _rows[i - 1].businessDate,
-          child: _TransactionCard(account: widget.account, transaction: _rows[i]),
+          child: _TransactionCard(
+            account: widget.account,
+            transaction: _rows[i],
+          ),
         ),
-      if (_busy) const AppLoading()
-      else if (_more) AppButton(label: _error ? 'Dobara koshish karein' : 'Aur dekhein', onPressed: _next, style: AppButtonStyle.text),
+      if (_busy)
+        const AppLoading()
+      else if (_more)
+        AppButton(
+          label: _error ? 'Dobara koshish karein' : 'Aur dekhein',
+          onPressed: _next,
+          style: AppButtonStyle.text,
+        ),
     ],
   );
 }

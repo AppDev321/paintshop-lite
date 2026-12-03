@@ -138,7 +138,9 @@ class AccountsService {
         ELSE 'other' END""";
 
   Future<List<AccountMovementGroup>> movementGroups(
-    String id, String start, String end,
+    String id,
+    String start,
+    String end,
   ) async {
     final d = await setup.details();
     await _actor(d);
@@ -152,12 +154,18 @@ class AccountsService {
           AND (?='' OR t.business_date>=?) AND (?='' OR t.business_date<=?)
           AND NOT (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
         GROUP BY kind ORDER BY kind''',
-      [d.shopId,id,start,start,end,end,start],
+      [d.shopId, id, start, start, end, end, start],
     );
-    return rows.map((r) => AccountMovementGroup(
-      r.read<String>('kind'), r.read<int>('incoming'),
-      r.read<int>('outgoing'), r.read<int>('entry_count'),
-    )).toList();
+    return rows
+        .map(
+          (r) => AccountMovementGroup(
+            r.read<String>('kind'),
+            r.read<int>('incoming'),
+            r.read<int>('outgoing'),
+            r.read<int>('entry_count'),
+          ),
+        )
+        .toList();
   }
 
   Future<List<AccountTransaction>> history(
@@ -202,7 +210,18 @@ class AccountsService {
       AND (?='' OR movement_group=?)
       AND NOT (business_date=? AND kind='daily_opening_reconcile')
       ORDER BY business_date DESC,created_at DESC,entry_id DESC LIMIT 30 OFFSET CAST(? AS INTEGER)''',
-      [d.shopId, id, startDate, startDate, endDate, endDate, group, group, startDate, offset.toString()],
+      [
+        d.shopId,
+        id,
+        startDate,
+        startDate,
+        endDate,
+        endDate,
+        group,
+        group,
+        startDate,
+        offset.toString(),
+      ],
     );
     return rows
         .map(
