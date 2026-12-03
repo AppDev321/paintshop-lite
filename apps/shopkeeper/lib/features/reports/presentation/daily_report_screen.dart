@@ -12,6 +12,8 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_amount_row.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/data/billing_repository.dart';
+import '../../billing/presentation/widgets/bill_payment_form.dart';
+import '../../accounts/controllers/accounts_controller.dart';
 import '../data/reports_repository.dart';
 import 'expense_report_screen.dart';
 import 'worker_settlement_screen.dart';
@@ -106,51 +108,25 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final accounts = await ref
-          .read(reportsRepositoryProvider)
-          .openingAccounts();
+      final repo = ref.read(billingRepositoryProvider);
+      var accounts = await repo.openingAccounts();
+      if (accounts.isEmpty) accounts = await repo.openingAccounts(edit: true);
+      final workers = await repo.workerOpeningBalance();
       if (!mounted) return;
       if (accounts.isEmpty) {
-        await showAppBottomSheet<void>(
-          context,
-          title: 'Opening Balance',
-          builder: (_) => const Padding(
-            padding: EdgeInsets.all(AppSpacing.lg),
-            child: Text(
-              'Aaj ki opening pehle se save hai. Dobara entry ki zaroorat nahi.',
-            ),
-          ),
-        );
+        showAppMessage(context, 'Opening ke liye account available nahi.');
         return;
       }
-      final amounts = await showAppBottomSheet<_DailyBalanceInput>(
-        context,
-        title: 'Opening Balance',
-        builder: (_) => _BalanceForm(
-          accounts: accounts
-              .map(
-                (account) => {
-                  ...account,
-                  'name': account['hasPrevious'] == true
-                      ? '${account['name']} · Kal closing: Rs. ${Money.format(account['previous'] as int)}'
-                      : account['name']!,
-                  'initial': Money.format(
-                    (account['balance'] as int).clamp(0, 99999999999),
-                  ),
-                },
-              )
-              .toList(),
-          buttonLabel: 'Opening Save Karein',
-          opening: true,
-        ),
+      final input = await showAppBottomSheet<DailyOpeningInput>(
+        context, heightFactor: .90, title: 'Aaj ki Opening',
+        builder: (_) => DailyOpeningForm(accounts: accounts, workerBalance: workers),
       );
-      if (amounts == null || !mounted) return;
-      await ref
-          .read(billingRepositoryProvider)
-          .openDay(amounts.balances, contribution: amounts.ownerAmount);
+      if (input == null || !mounted) return;
+      await repo.openDay(input.amounts, reason: input.reason, versions: input.versions);
       if (mounted) {
+        ref.invalidate(accountsControllerProvider);
         _refresh();
-        showAppMessage(context, 'Opening balance save ho gaya.');
+        showAppMessage(context, 'Opening balance update ho gaya.');
       }
     } catch (error) {
       if (mounted) showAppMessage(context, _error(error), isError: true);
@@ -304,7 +280,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           _pdfRow('Business opening balance', report.businessOpening),
           _pdfRow('Total money in', report.cashIn),
           _pdfRow('Total money out', report.cashOut),
-          _pdfRow('Business closing ledger balance', report.businessBalance),
+          _pdfRow('Business balance at period end', report.businessBalance),
           for (final movement in report.cashMovements)
             _pdfRow(
               '${_cashLabel(movement.type)} ${movement.person}',
@@ -389,12 +365,12 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               account.name,
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
             ),
-            _pdfRow('Ledger balance at period end', account.ledgerBalance),
+            _pdfRow('Balance at period end', account.ledgerBalance),
             _pdfRow('Full period incoming', account.fullIncoming),
             _pdfRow('Full period outgoing', account.fullOutgoing),
             if (account.hasOpening)
               _pdfRow(
-                'Ledger less expected closing',
+                'Recorded balance difference',
                 account.ledgerBalance - account.expected,
               ),
             if (!account.hasOpening) pw.Text('Opening not recorded'),
@@ -571,6 +547,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     'return_refund' || 'return_refund_payment' => 'Maal wapsi refund',
     'owner_transaction' => 'Malik ki raqam',
     'account_adjustment' => 'Balance adjustment (sale nahi)',
+    'daily_opening_reconcile' => 'Opening raqam ka farq',
     'account_opening' => 'Account ki shuru ki raqam',
     'other_payment' => 'Doosri payment',
     final value => value.replaceAll('_', ' '),
@@ -697,20 +674,20 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               'Opening selected start date par record nahi hai.',
               style: TextStyle(color: colors.error),
             ),
-          _row('Ledger balance', account.ledgerBalance, strong: true),
+          _row('Mojooda raqam', account.ledgerBalance, strong: true),
           _row('Kul aayi raqam', account.fullIncoming, color: colors.primary),
           _row('Kul gayi raqam', account.fullOutgoing, color: colors.error),
           const Divider(height: 24),
           _row('Darj opening', account.opening),
           if (account.hasOpening && account.ledgerBalance != account.expected)
             _row(
-              'Ledger aur closing ka farq',
+              'Hisaab ka farq',
               account.ledgerBalance - account.expected,
               color: colors.error,
             ),
           _row('Opening ke baad aayi', account.incoming, color: colors.primary),
           _row('Opening ke baad gayi', account.outgoing, color: colors.error),
-          _row('Expected closing', account.expected, strong: true),
+          _row('Hisaab ke mutabiq raqam', account.expected, strong: true),
           if (account.hasClosing) ...[
             _row('Actual closing', account.actualClosing),
             _row(
@@ -852,7 +829,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                                 if (_start == _today() && _end == _today()) ...[
                                   ListTile(
                                     leading: const Icon(LucideIcons.wallet),
-                                    title: const Text('Opening balance'),
+                                    title: const Text('Opening dekhein / badlein'),
                                     onTap: _busy ? null : _opening,
                                   ),
                                   ListTile(

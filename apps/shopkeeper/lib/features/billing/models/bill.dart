@@ -42,8 +42,11 @@ class BillAccount {
     this.name,
     this.defaultCash, {
     this.openingBalance = 0,
+    this.savedOpening,
+    this.openingVersion,
   });
   final int openingBalance;
+  final int? savedOpening, openingVersion;
 
   final String id;
   final String name;

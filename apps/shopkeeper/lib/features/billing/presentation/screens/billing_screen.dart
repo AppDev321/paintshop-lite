@@ -81,8 +81,9 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
         return;
       }
       if (options.missingOpenings.isNotEmpty) {
-        final opening = await showAppBottomSheet<Map<String, int>>(
+        final opening = await showAppBottomSheet<DailyOpeningInput>(
           context,
+          heightFactor: .90,
           title: 'Aaj Ka Opening Balance',
           builder: (_) => DailyOpeningForm(accounts: options.missingOpenings),
         );
@@ -93,7 +94,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           context,
           message: 'Opening save ho raha hai...',
           action: () async {
-            await _controller.openDay(opening);
+            await ref.read(billingRepositoryProvider).openDay(opening.amounts, reason: opening.reason);
             return true;
           },
         );

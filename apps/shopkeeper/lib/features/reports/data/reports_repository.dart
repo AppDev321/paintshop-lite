@@ -227,9 +227,10 @@ class ReportsRepository {
       FROM financial_transactions t JOIN ledger_entries l ON l.shop_id=t.shop_id AND l.transaction_id=t.id
       JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id
       WHERE t.shop_id=? AND t.business_date BETWEEN ? AND ? AND a.account_category IN ('cash','bank','wallet')
+      AND NOT (t.transaction_type='daily_opening_reconcile' AND t.business_date=?)
       GROUP BY t.id,t.transaction_type HAVING sum(l.debit_amount-l.credit_amount)<>0
       ) GROUP BY kind, CASE WHEN amount>0 THEN 1 ELSE 0 END ORDER BY kind''',
-      dates,
+      [...dates, startDate],
     );
     final cashMovements = cashRows
         .map(
@@ -241,9 +242,9 @@ class ReportsRepository {
         )
         .toList();
     final balances = (await _query(
-      '''SELECT coalesce(sum(CASE WHEN t.business_date < ? THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
+      '''SELECT coalesce(sum(CASE WHEN t.business_date < ? OR (t.business_date=? AND t.transaction_type='daily_opening_reconcile') THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
       coalesce(sum(l.debit_amount-l.credit_amount),0) AS balance FROM ledger_entries l JOIN financial_transactions t ON t.shop_id=l.shop_id AND t.id=l.transaction_id JOIN accounts a ON a.shop_id=l.shop_id AND a.id=l.account_id WHERE l.shop_id=? AND t.business_date<=? AND a.account_category IN ('cash','bank','wallet')''',
-      [startDate, shopId, endDate],
+      [startDate, startDate, shopId, endDate],
     )).single;
     final returnOffset = await _sum(
       '''SELECT coalesce(sum(amount),0) AS amount FROM return_settlements WHERE shop_id=? AND business_date BETWEEN ? AND ? AND status='confirmed' AND settlement_type='credit_offset' ''',
@@ -341,6 +342,7 @@ class ReportsRepository {
            JOIN financial_transactions t ON t.shop_id=l.shop_id
              AND t.id=l.transaction_id
            WHERE l.shop_id=? AND t.business_date BETWEEN ? AND ?
+             AND NOT (t.transaction_type='daily_opening_reconcile' AND t.business_date=(SELECT o.business_date FROM daily_openings o WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id AND o.business_date=?))
              AND t.created_at > coalesce((
                SELECT o.created_at FROM daily_openings o
                WHERE o.shop_id=l.shop_id AND o.account_id=l.account_id
@@ -364,6 +366,7 @@ class ReportsRepository {
         shopId,
         startDate,
         endDate,
+        startDate,
         startDate,
         endDate,
         startDate,

@@ -577,15 +577,16 @@ class _KhataDetailsState extends ConsumerState<_KhataDetails> {
         return;
       }
       if (options.missingOpenings.isNotEmpty) {
-        final opening = await showAppBottomSheet<Map<String, int>>(
+        final opening = await showAppBottomSheet<DailyOpeningInput>(
           context,
+          heightFactor: .90,
           title: 'Aaj Ka Opening Balance',
           builder: (_) => DailyOpeningForm(accounts: options.missingOpenings),
         );
         if (opening == null || !mounted) {
           return;
         }
-        await billing.openDay(opening);
+        await billing.openDay(opening.amounts, reason: opening.reason);
         options = await billing.options();
       }
       if (!mounted) {
