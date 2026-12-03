@@ -143,8 +143,11 @@ class AccountsController extends AsyncNotifier<AccountsState> {
   Future<AccountPeriod> period(String id, String start, String end) =>
       _service.period(id, start, end);
 
-  Future<List<AccountMovementGroup>> movementGroups(String id, String start, String end) =>
-      _service.movementGroups(id, start, end);
+  Future<List<AccountMovementGroup>> movementGroups(
+    String id,
+    String start,
+    String end,
+  ) => _service.movementGroups(id, start, end);
 
   Future<List<AccountTransaction>> history(
     String id, {

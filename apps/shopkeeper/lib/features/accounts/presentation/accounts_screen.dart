@@ -189,7 +189,8 @@ class _AccountsContentState extends State<_AccountsContent> {
       builder: (_) => AccountHistory(
         initialDates: _dates,
         account: account,
-        loadGroups: (start, end) => controller.movementGroups(account.id, start, end),
+        loadGroups: (start, end) =>
+            controller.movementGroups(account.id, start, end),
         load: (offset, start, end, group) => controller.history(
           account.id,
           offset: offset,
@@ -222,30 +223,46 @@ class _AccountsContentState extends State<_AccountsContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppHistoryDates(value: _dates, onChanged: (value) => setState(() => _dates = value)),
-              const SizedBox(height: AppSpacing.md),
               AccountActions(
-            state: state,
-            onAdd: () => _add(context),
-            onTransfer: () => _transfer(context),
-            onTransferHistory: () => _transferHistory(context),
-            onAdjust: () => _action(context, AccountAction.adjust),
-            onOwnerFunds: () => _action(context, AccountAction.ownerFunds),
+                state: state,
+                onAdd: () => _add(context),
+                onTransfer: () => _transfer(context),
+                onTransferHistory: () => _transferHistory(context),
+                onAdjust: () => _action(context, AccountAction.adjust),
+                onOwnerFunds: () => _action(context, AccountAction.ownerFunds),
               ),
+              const SizedBox(height: AppSpacing.md),
+              AppHistoryDates(
+                value: _dates,
+                onChanged: (value) => setState(() => _dates = value),
+              ),
+              const SizedBox(height: AppSpacing.md),
             ],
           ),
         );
       }
       final account = state.activeAccounts[index - 1];
       return FutureBuilder<AccountPeriod>(
-        key: ValueKey('${account.id}:${_dates.start}:${_dates.end}:${account.balance}'),
+        key: ValueKey(
+          '${account.id}:${_dates.start}:${_dates.end}:${account.balance}',
+        ),
         future: controller.period(account.id, _dates.start, _dates.end),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return const AppErrorState(message: 'Account ka hisaab load nahi hua.');
+          if (snapshot.hasError) {
+            return const AppErrorState(
+              message: 'Account ka hisaab load nahi hua.',
+            );
+          }
           if (!snapshot.hasData) return const AppLoading();
           final p = snapshot.data!;
           return AccountCard(
-            account: Account(id: account.id, name: account.name, category: account.category, active: account.active, balance: p.closing),
+            account: Account(
+              id: account.id,
+              name: account.name,
+              category: account.category,
+              active: account.active,
+              balance: p.closing,
+            ),
             onTap: state.busy ? null : () => _history(context, account),
           );
         },

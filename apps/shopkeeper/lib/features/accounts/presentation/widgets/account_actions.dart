@@ -72,6 +72,7 @@ class AccountActions extends StatelessWidget {
           ),
         ],
       ),
+      const SizedBox(height: AppSpacing.md),
       AppButton(
         label: 'Transfer History',
         icon: Icons.history,

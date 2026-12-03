@@ -70,7 +70,12 @@ class AccountPeriod {
 }
 
 class AccountMovementGroup {
-  const AccountMovementGroup(this.kind, this.incoming, this.outgoing, this.count);
+  const AccountMovementGroup(
+    this.kind,
+    this.incoming,
+    this.outgoing,
+    this.count,
+  );
   final String kind;
   final int incoming, outgoing, count;
   String get label => switch (kind) {

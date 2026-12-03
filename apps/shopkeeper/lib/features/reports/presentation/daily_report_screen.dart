@@ -1203,10 +1203,8 @@ class _DailyBalanceInput {
 }
 
 class _BalanceForm extends StatefulWidget {
-  const _BalanceForm({
-    required this.accounts,
-    required this.buttonLabel,
-  }) : opening = false;
+  const _BalanceForm({required this.accounts, required this.buttonLabel})
+    : opening = false;
   final List<Map<String, Object?>> accounts;
   final String buttonLabel;
   final bool opening;
