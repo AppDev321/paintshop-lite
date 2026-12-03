@@ -1,6 +1,9 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kIsWeb;
+import 'package:flutter/services.dart';
+import '../../core/widgets/app_feedback.dart';
 
 import '../../core/theme/app_dimensions.dart';
 import '../../core/theme/app_spacing.dart';
@@ -9,11 +12,37 @@ import 'app_destinations.dart';
 import 'more_menu.dart';
 import '../../features/subscription/presentation/widgets/license_notice.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.child, required this.location});
 
   final Widget child;
   final String location;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  bool _exitDialogOpen = false;
+  String get location => widget.location;
+
+  Future<void> _back() async {
+    if (location != '/') {
+      context.go('/');
+      return;
+    }
+    if (_exitDialogOpen || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    _exitDialogOpen = true;
+    try {
+      final confirmed = await showAppConfirmation(context,
+        title: 'App band karein?',
+        message: 'Kya aap Paint Shop band karna chahte hain?',
+        confirmLabel: 'App band karein', cancelLabel: 'Nahi');
+      if (confirmed && mounted) await SystemNavigator.pop();
+    } finally {
+      _exitDialogOpen = false;
+    }
+  }
 
   int get _selected {
     final index = appDestinations.indexWhere(
@@ -101,7 +130,7 @@ class AppShell extends StatelessWidget {
                                 title: Text(appDestinations[selected].label),
                               ),
                               const LicenseNotice(),
-                              Expanded(child: child),
+                              Expanded(child: widget.child),
                             ],
                           ),
                         ),
@@ -109,18 +138,25 @@ class AppShell extends StatelessWidget {
                     ),
                   ),
                 )
-              : Scaffold(
-                  appBar: AppBar(title: Text(appDestinations[selected].label)),
+              : PopScope(
+                canPop: false,
+                onPopInvokedWithResult: (didPop, _) { if (!didPop) _back(); },
+                child: Scaffold(
+                  appBar: AppBar(
+                    automaticallyImplyLeading: false,
+                    leading: selected == 0 ? null : BackButton(onPressed: _back),
+                    title: Text(appDestinations[selected].label),
+                  ),
                   body: SafeArea(
                     child: Column(
                       children: [
                         const LicenseNotice(),
-                        Expanded(child: child),
+                        Expanded(child: widget.child),
                       ],
                     ),
                   ),
                   bottomNavigationBar: NavigationBar(
-                    selectedIndex: selected < 3 ? selected : 3,
+                    selectedIndex: selected < 3 ? selected : (location == '/workers' || location == '/settings' ? 3 : 0),
                     onDestinationSelected: (index) {
                       if (index == 3) {
                         _showMore(context);
@@ -132,15 +168,18 @@ class AppShell extends StatelessWidget {
                       for (final item in appDestinations.take(3))
                         NavigationDestination(
                           icon: Icon(item.icon),
+                          selectedIcon: Icon(item.icon, color: AppTheme.light.colorScheme.primary),
                           label: item.label,
                         ),
                       const NavigationDestination(
                         icon: Icon(LucideIcons.ellipsis),
+                        selectedIcon: Icon(LucideIcons.ellipsis),
                         label: 'More',
                       ),
                     ],
                   ),
                 ),
+              ),
         );
       },
     );
