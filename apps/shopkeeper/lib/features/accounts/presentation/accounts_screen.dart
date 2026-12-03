@@ -183,6 +183,7 @@ class _AccountsContent extends StatelessWidget {
           startDate: start,
           endDate: end,
         ),
+        loadPeriod: (start, end) => controller.period(account.id, start, end),
         canManage: state.isOwner && (account.canManage || account.canRemove),
       ),
     );

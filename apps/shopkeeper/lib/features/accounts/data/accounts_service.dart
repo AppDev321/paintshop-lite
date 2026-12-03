@@ -83,6 +83,31 @@ class AccountsService {
         .toList();
   }
 
+  Future<AccountPeriod> period(String id, String start, String end) async {
+    final d = await setup.details();
+    await _actor(d);
+    final rows = await _query(
+      '''SELECT
+         coalesce(sum(CASE WHEN t.business_date<? OR
+           (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
+           THEN l.debit_amount-l.credit_amount ELSE 0 END),0) AS opening,
+         coalesce(sum(CASE WHEN (?='' OR t.business_date>=?) AND
+           NOT (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
+           THEN l.debit_amount ELSE 0 END),0) AS incoming,
+         coalesce(sum(CASE WHEN (?='' OR t.business_date>=?) AND
+           NOT (t.business_date=? AND t.transaction_type='daily_opening_reconcile')
+           THEN l.credit_amount ELSE 0 END),0) AS outgoing,
+         coalesce(sum(l.debit_amount-l.credit_amount),0) AS closing
+         FROM ledger_entries l JOIN financial_transactions t
+           ON t.shop_id=l.shop_id AND t.id=l.transaction_id
+         WHERE l.shop_id=? AND l.account_id=? AND (?='' OR t.business_date<=?)''',
+      [start,start,start,start,start,start,start,start,d.shopId,id,end,end],
+    );
+    final r = rows.single;
+    return AccountPeriod(r.read<int>('opening'), r.read<int>('incoming'),
+      r.read<int>('outgoing'), r.read<int>('closing'));
+  }
+
   Future<List<AccountTransaction>> history(
     String id, {
     int offset = 0,

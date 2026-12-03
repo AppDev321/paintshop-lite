@@ -777,7 +777,7 @@ class _DailyOpeningFormState extends State<DailyOpeningForm> {
         Container(padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(12)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Kul raqam', style: theme.textTheme.labelLarge),
+            Text('Aaj ki kul opening', style: theme.textTheme.labelLarge),
             const SizedBox(height: AppSpacing.xs),
             Text('Rs. ${Money.format(total)}', style: theme.textTheme.headlineSmall?.copyWith(color: colors.onPrimaryContainer)),
           ])),
