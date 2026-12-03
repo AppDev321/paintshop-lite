@@ -25,7 +25,12 @@ class LicenseWriteDenied implements Exception {
 }
 
 class LicenseWriteGuard {
-  LicenseWriteGuard(\n    this._activation,\n    this._access, {\n    this._renewal,\n    this._publish,\n  });
+  LicenseWriteGuard(
+    this._activation,
+    this._access, {
+    this._renewal,
+    this._publish,
+  });
   final void Function(LicenseVerification)? _publish;
   final OnlineRenewalService? _renewal;
   final ActivationStorage _activation;

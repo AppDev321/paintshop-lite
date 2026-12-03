@@ -60,16 +60,24 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   }
 
   Future<void> _checkOpening() async {
-    if (!mounted || _checking || _prompted) {\n      return;\n    }
+    if (!mounted || _checking || _prompted) {
+      return;
+    }
     _checking = true;
     try {
       final details = await ref.read(activationStorageProvider).read();
-      if (!mounted || details == null) {\n        return;\n      }
+      if (!mounted || details == null) {
+        return;
+      }
       final access = await ref.read(subscriptionAccessProvider).check(shopId: details.shopId, deviceId: details.deviceId);
-      if (!mounted || !access.canWrite) {\n        return;\n      }
+      if (!mounted || !access.canWrite) {
+        return;
+      }
       final controller = ref.read(billRecordsControllerProvider);
       final (:accounts, :workerBalance) = await controller.missingOpening();
-      if (!mounted || ref.read(licenseLifecycleProvider)?.canWrite == false) {\n        return;\n      }
+      if (!mounted || ref.read(licenseLifecycleProvider)?.canWrite == false) {
+        return;
+      }
       if (accounts.isEmpty) {
         _prompted = true;
         return;
