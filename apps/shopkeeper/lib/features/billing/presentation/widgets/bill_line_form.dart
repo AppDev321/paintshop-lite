@@ -68,8 +68,12 @@ class _BillLineFormState extends State<BillLineForm> {
 
   int get _previewTotal {
     try {
-      return (BillLine.parseQuantity(_qty.text) * Money.parse(_rate.text) + 500) ~/ 1000;
-    } on FormatException { return 0; }
+      return (BillLine.parseQuantity(_qty.text) * Money.parse(_rate.text) +
+              500) ~/
+          1000;
+    } on FormatException {
+      return 0;
+    }
   }
 
   @override
@@ -89,10 +93,25 @@ class _BillLineFormState extends State<BillLineForm> {
           AppTextField(label: 'Unit', controller: _unit, validator: _required),
           const SizedBox(height: AppSpacing.md),
         ] else
-          Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(AppSpacing.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_product!.name, style: Theme.of(context).textTheme.titleMedium),
-            Text(_product!.details, style: Theme.of(context).textTheme.bodySmall),
-          ]))),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _product!.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    _product!.details,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
           label: 'Quantity (tadaad)',
@@ -123,10 +142,20 @@ class _BillLineFormState extends State<BillLineForm> {
           },
         ),
         const SizedBox(height: AppSpacing.md),
-        ReportMetrics(items: [ReportMetric('Kul raqam', _previewTotal, color: Theme.of(context).colorScheme.primary)]),
+        ReportMetrics(
+          items: [
+            ReportMetric(
+              'Kul raqam',
+              _previewTotal,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.lg),
         AppButton(
-          label: widget.line == null ? 'Sale mein add karein' : 'Maal update karein',
+          label: widget.line == null
+              ? 'Sale mein add karein'
+              : 'Maal update karein',
           icon: LucideIcons.check,
           fullWidth: true,
           onPressed: _submit,

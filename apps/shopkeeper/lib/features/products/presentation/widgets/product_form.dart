@@ -84,7 +84,10 @@ class _ProductFormState extends State<ProductForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Naam aur unit zaroori hain. Baqi details optional hain.', style: Theme.of(context).textTheme.bodyMedium),
+        Text(
+          'Naam aur unit zaroori hain. Baqi details optional hain.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
           prefixIcon: LucideIcons.package,

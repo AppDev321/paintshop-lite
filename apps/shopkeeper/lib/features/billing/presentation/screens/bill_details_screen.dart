@@ -309,10 +309,16 @@ class _ReceiptContentState extends State<_ReceiptContent> {
               payment.amount,
             ),
           const SizedBox(height: AppSpacing.md),
-          ReportMetrics(items: [
-            ReportMetric('Wasool', s.paid, color: theme.colorScheme.primary),
-            ReportMetric('Baqi udhaar', s.due, color: theme.colorScheme.error),
-          ]),
+          ReportMetrics(
+            items: [
+              ReportMetric('Wasool', s.paid, color: theme.colorScheme.primary),
+              ReportMetric(
+                'Baqi udhaar',
+                s.due,
+                color: theme.colorScheme.error,
+              ),
+            ],
+          ),
         ]),
         if (bill.customerCurrentDue != null) ...[
           const SizedBox(height: AppSpacing.md),

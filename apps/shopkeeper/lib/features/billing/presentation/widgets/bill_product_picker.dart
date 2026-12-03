@@ -160,21 +160,49 @@ class _BillProductPickerState extends State<BillProductPicker> {
                       margin: EdgeInsets.zero,
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: _busy ? null : () => Navigator.pop(context, product),
-                        child: Padding(padding: const EdgeInsets.all(AppSpacing.md),
-                          child: Row(children: [
-                            Icon(LucideIcons.package, color: colors.primary),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(product.name, style: theme.textTheme.titleMedium),
-                              if (product.details.isNotEmpty) Text(product.details, style: theme.textTheme.bodySmall),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(product.rate == null ? 'Rate darj nahi' : 'Rs. ${Money.format(product.rate!)}',
-                                style: theme.textTheme.titleSmall?.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
-                            ])),
-                            const SizedBox(width: AppSpacing.sm),
-                            Icon(LucideIcons.chevronRight, color: colors.onSurfaceVariant),
-                          ]),
+                        onTap: _busy
+                            ? null
+                            : () => Navigator.pop(context, product),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons.package, color: colors.primary),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      product.name,
+                                      style: theme.textTheme.titleMedium,
+                                    ),
+                                    if (product.details.isNotEmpty)
+                                      Text(
+                                        product.details,
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                    const SizedBox(height: AppSpacing.xs),
+                                    Text(
+                                      product.rate == null
+                                          ? 'Rate darj nahi'
+                                          : 'Rs. ${Money.format(product.rate!)}',
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: colors.primary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Icon(
+                                LucideIcons.chevronRight,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

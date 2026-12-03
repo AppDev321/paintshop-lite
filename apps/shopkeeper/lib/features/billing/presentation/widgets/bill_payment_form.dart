@@ -450,13 +450,24 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                     if (_advance > 0) _amountRow('Advance adjust', -_advance),
                   ],
                   const SizedBox(height: AppSpacing.md),
-                  ReportMetrics(items: [ReportMetric('Kul hisaab', _maximum, color: colors.primary)]),
+                  ReportMetrics(
+                    items: [
+                      ReportMetric(
+                        'Kul hisaab',
+                        _maximum,
+                        color: colors.primary,
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Text('Raqam kis account mein aayi?', style: theme.textTheme.titleMedium),
+          Text(
+            'Raqam kis account mein aayi?',
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
             label: 'Wasool raqam (Rs.)',
@@ -552,11 +563,25 @@ class _BillPaymentFormState extends State<BillPaymentForm> {
                 children: [
                   Text('Payment ka hisaab', style: theme.textTheme.titleMedium),
                   const SizedBox(height: AppSpacing.sm),
-                  ReportMetrics(items: [
-                    ReportMetric('Total wasool', _received ?? 0, color: colors.primary),
-                    ReportMetric('Nayi sale ki payment', _salePaid, color: colors.primary),
-                    ReportMetric('Is sale ka baqi', _newDue, color: colors.error),
-                  ]),
+                  ReportMetrics(
+                    items: [
+                      ReportMetric(
+                        'Total wasool',
+                        _received ?? 0,
+                        color: colors.primary,
+                      ),
+                      ReportMetric(
+                        'Nayi sale ki payment',
+                        _salePaid,
+                        color: colors.primary,
+                      ),
+                      ReportMetric(
+                        'Is sale ka baqi',
+                        _newDue,
+                        color: colors.error,
+                      ),
+                    ],
+                  ),
                   if (_advance > 0) _amountRow('Advance adjustment', _advance),
                   if (_oldDue > 0)
                     _amountRow('Purana udhaar wasooli', _recovered),

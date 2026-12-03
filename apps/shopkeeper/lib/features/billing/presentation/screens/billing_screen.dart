@@ -251,12 +251,24 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(children: [
-            Expanded(child: TextButton.icon(onPressed: _busy ? null : _held,
-              icon: const Icon(LucideIcons.circlePause), label: const Text('Ruki hui sales'))),
-            Expanded(child: TextButton.icon(onPressed: _busy ? null : _history,
-              icon: const Icon(LucideIcons.history), label: const Text('Sales history'))),
-          ]),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: _busy ? null : _held,
+                  icon: const Icon(LucideIcons.circlePause),
+                  label: const Text('Ruki hui sales'),
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: _busy ? null : _history,
+                  icon: const Icon(LucideIcons.history),
+                  label: const Text('Sales history'),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: lines.isEmpty
@@ -273,18 +285,23 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                       return SaleLineCard(
                         line: line,
                         onEdit: _busy ? null : () => _edit(index, line),
-                        onRemove: _busy ? null : () {
-                          _lastPayment = null;
-                          _controller.remove(index);
-                        },
+                        onRemove: _busy
+                            ? null
+                            : () {
+                                _lastPayment = null;
+                                _controller.remove(index);
+                              },
                       );
                     },
                   ),
           ),
           const SizedBox(height: AppSpacing.md),
-          SaleCartFooter(count: lines.length, total: subtotal,
+          SaleCartFooter(
+            count: lines.length,
+            total: subtotal,
             onHold: _busy ? null : _hold,
-            onPay: _busy || lines.isEmpty ? null : () => _pay(subtotal)),
+            onPay: _busy || lines.isEmpty ? null : () => _pay(subtotal),
+          ),
         ],
       ),
     );
@@ -340,7 +357,14 @@ class _BillSummaryView extends StatelessWidget {
             ),
           ),
         const SizedBox(height: AppSpacing.md),
-        if (saved) Text('Bill save ho gaya', textAlign: TextAlign.center, style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.primary)),
+        if (saved)
+          Text(
+            'Bill save ho gaya',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           bill.number,
@@ -369,10 +393,20 @@ class _BillSummaryView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                ReportMetrics(items: [
-                  ReportMetric('Wasool', bill.paid, color: theme.colorScheme.primary),
-                  ReportMetric('Is sale ka baqi', bill.due, color: theme.colorScheme.error),
-                ]),
+                ReportMetrics(
+                  items: [
+                    ReportMetric(
+                      'Wasool',
+                      bill.paid,
+                      color: theme.colorScheme.primary,
+                    ),
+                    ReportMetric(
+                      'Is sale ka baqi',
+                      bill.due,
+                      color: theme.colorScheme.error,
+                    ),
+                  ],
+                ),
                 if (bill.advanceApplied > 0)
                   _amount(context, 'Advance adjust', bill.advanceApplied),
                 if (bill.previousDue != null) ...[
