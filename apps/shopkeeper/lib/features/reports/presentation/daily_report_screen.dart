@@ -118,11 +118,18 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         return;
       }
       final input = await showAppBottomSheet<DailyOpeningInput>(
-        context, heightFactor: .90, title: 'Aaj ki Opening',
-        builder: (_) => DailyOpeningForm(accounts: accounts, workerBalance: workers),
+        context,
+        heightFactor: .90,
+        title: 'Aaj ki Opening',
+        builder: (_) =>
+            DailyOpeningForm(accounts: accounts, workerBalance: workers),
       );
       if (input == null || !mounted) return;
-      await repo.openDay(input.amounts, reason: input.reason, versions: input.versions);
+      await repo.openDay(
+        input.amounts,
+        reason: input.reason,
+        versions: input.versions,
+      );
       if (mounted) {
         ref.invalidate(accountsControllerProvider);
         _refresh();
@@ -829,7 +836,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                                 if (_start == _today() && _end == _today()) ...[
                                   ListTile(
                                     leading: const Icon(LucideIcons.wallet),
-                                    title: const Text('Opening dekhein / badlein'),
+                                    title: const Text(
+                                      'Opening dekhein / badlein',
+                                    ),
                                     onTap: _busy ? null : _opening,
                                   ),
                                   ListTile(
@@ -1197,8 +1206,7 @@ class _BalanceForm extends StatefulWidget {
   const _BalanceForm({
     required this.accounts,
     required this.buttonLabel,
-    this.opening = false,
-  });
+  }) : opening = false;
   final List<Map<String, Object?>> accounts;
   final String buttonLabel;
   final bool opening;

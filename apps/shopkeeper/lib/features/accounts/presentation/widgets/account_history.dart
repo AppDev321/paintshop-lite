@@ -43,7 +43,10 @@ class _AccountHistoryState extends State<AccountHistory> {
     _dates.start,
     _dates.end,
   );
-  late Future<AccountPeriod> _period = widget.loadPeriod(_dates.start, _dates.end);
+  late Future<AccountPeriod> _period = widget.loadPeriod(
+    _dates.start,
+    _dates.end,
+  );
   bool _more = true, _busy = false;
   int _generation = 0;
   Account get account => widget.account;
@@ -71,11 +74,16 @@ class _AccountHistoryState extends State<AccountHistory> {
 
   Widget _amount(String label, int amount, {Color? color}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-    child: Row(children: [
-      Expanded(child: Text(label)),
-      const SizedBox(width: AppSpacing.sm),
-      Text('Rs. ${Money.format(amount)}', style: TextStyle(color: color, fontWeight: FontWeight.w600)),
-    ]),
+    child: Row(
+      children: [
+        Expanded(child: Text(label)),
+        const SizedBox(width: AppSpacing.sm),
+        Text(
+          'Rs. ${Money.format(amount)}',
+          style: TextStyle(color: color, fontWeight: FontWeight.w600),
+        ),
+      ],
+    ),
   );
 
   @override
@@ -158,21 +166,38 @@ class _AccountHistoryState extends State<AccountHistory> {
           FutureBuilder<AccountPeriod>(
             future: _period,
             builder: (context, snapshot) {
-              if (snapshot.hasError) return const AppErrorState(message: 'Period ka hisaab load nahi hua.');
+              if (snapshot.hasError) {
+                return const AppErrorState(
+                  message: 'Period ka hisaab load nahi hua.',
+                );
+              }
               if (!snapshot.hasData) return const AppLoading();
               final p = snapshot.data!;
-              return Card(margin: EdgeInsets.zero, child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('Selected tareekh ka hisaab', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.md),
-                  _amount('Shuru ki raqam', p.opening),
-                  _amount('Raqam aayi', p.incoming, color: AppColors.primary),
-                  _amount('Raqam gayi', p.outgoing, color: AppColors.error),
-                  const Divider(),
-                  _amount('Akhir mein baqi', p.closing),
-                ]),
-              ));
+              return Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Selected tareekh ka hisaab',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _amount('Shuru ki raqam', p.opening),
+                      _amount(
+                        'Raqam aayi',
+                        p.incoming,
+                        color: AppColors.primary,
+                      ),
+                      _amount('Raqam gayi', p.outgoing, color: AppColors.error),
+                      const Divider(),
+                      _amount('Akhir mein baqi', p.closing),
+                    ],
+                  ),
+                ),
+              );
             },
           ),
           const SizedBox(height: AppSpacing.lg),

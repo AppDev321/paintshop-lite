@@ -203,12 +203,18 @@ class BillingRepository {
          ORDER BY a.account_category='cash' DESC,a.name''',
       [date, d.shopId, date],
     );
-    return rows.map((r) => BillAccount(
-      r.read<String>('id'), r.read<String>('name'), false,
-      openingBalance: r.read<int>('previous'),
-      savedOpening: r.read<int>('actual_amount'),
-      openingVersion: r.read<int>('version'),
-    )).toList();
+    return rows
+        .map(
+          (r) => BillAccount(
+            r.read<String>('id'),
+            r.read<String>('name'),
+            false,
+            openingBalance: r.read<int>('previous'),
+            savedOpening: r.read<int>('actual_amount'),
+            openingVersion: r.read<int>('version'),
+          ),
+        )
+        .toList();
   }
 
   Future<int> workerOpeningBalance() async {
@@ -246,8 +252,13 @@ class BillingRepository {
       if (contribution > 0) {
         final cash = missing.where((a) => a.name == 'Cash in Hand').toList();
         if (cash.length != 1) throw StateError('Cash opening check karein.');
-        await _accounts.ownerFunds(cash.single.id, 'contribution', contribution,
-          'Subah shop mein raqam dali', allowNegative: true);
+        await _accounts.ownerFunds(
+          cash.single.id,
+          'contribution',
+          contribution,
+          'Subah shop mein raqam dali',
+          allowNegative: true,
+        );
       }
       for (final entry in amounts.entries) {
         final existing = await _query(
@@ -259,7 +270,8 @@ class BillingRepository {
           throw StateError('Account dobara select karein.');
         }
         if (versions.containsKey(entry.key) &&
-            (existing.isEmpty || existing.single.read<int>('version') != versions[entry.key])) {
+            (existing.isEmpty ||
+                existing.single.read<int>('version') != versions[entry.key])) {
           throw StateError('Opening badal gayi hai. Dobara kholein.');
         }
         final old = existing.firstOrNull;
@@ -271,38 +283,84 @@ class BillingRepository {
              WHERE l.shop_id=? AND l.account_id=?
              AND (t.business_date<? OR (t.business_date=? AND
                (t.created_at<=? OR t.transaction_type='daily_opening_reconcile')))''',
-          [d.shopId, entry.key, date, date, old?.read<String>('created_at') ?? now],
+          [
+            d.shopId,
+            entry.key,
+            date,
+            date,
+            old?.read<String>('created_at') ?? now,
+          ],
         )).single.read<int>('balance');
         final delta = entry.value - recorded;
         final op = _uuid.v4();
         final ledger = <Map<String, Object?>>[];
         if (delta != 0) {
           final equity = await _system(d, 'adjustment', 'equity', now);
-          ledger.add(await _ledger.post(d, actor, now, op, id,
-            'daily_opening_reconcile', 'Opening raqam ka farq',
-            delta > 0 ? entry.key : equity, delta > 0 ? equity : entry.key,
-            delta.abs(), date: date));
+          ledger.add(
+            await _ledger.post(
+              d,
+              actor,
+              now,
+              op,
+              id,
+              'daily_opening_reconcile',
+              'Opening raqam ka farq',
+              delta > 0 ? entry.key : equity,
+              delta > 0 ? equity : entry.key,
+              delta.abs(),
+              date: date,
+            ),
+          );
         }
         if (old == null) {
           await _db.customStatement(
             '''INSERT INTO daily_openings
                (id,shop_id,worker_id,device_id,business_date,account_id,actual_amount,notes,created_at,updated_at)
                VALUES (?,?,?,?,?,?,?,?,?,?)''',
-            [id,d.shopId,actor,d.deviceId,date,entry.key,entry.value,reason.trim(),now,now],
+            [
+              id,
+              d.shopId,
+              actor,
+              d.deviceId,
+              date,
+              entry.key,
+              entry.value,
+              reason.trim(),
+              now,
+              now,
+            ],
           );
         } else {
           await _db.customStatement(
             'UPDATE daily_openings SET actual_amount=?,notes=?,updated_at=?,version=version+1 WHERE shop_id=? AND id=?',
-            [entry.value,reason.trim(),now,d.shopId,id],
+            [entry.value, reason.trim(), now, d.shopId, id],
           );
         }
-        await _recorder.record(d, actor, now, op, 'daily_opening', id, {
-          'business_date': date,
-          'openings': [{'id': id, 'account_id': entry.key, 'actual_amount': entry.value,
-            'version': (old?.read<int>('version') ?? 0) + 1}],
-          'ledger': ledger, 'reason': reason.trim(),
-        }, before: old == null ? null : {'actual_amount': old.read<int>('actual_amount')},
-          reason: reason.trim().isEmpty ? null : reason.trim());
+        await _recorder.record(
+          d,
+          actor,
+          now,
+          op,
+          'daily_opening',
+          id,
+          {
+            'business_date': date,
+            'openings': [
+              {
+                'id': id,
+                'account_id': entry.key,
+                'actual_amount': entry.value,
+                'version': (old?.read<int>('version') ?? 0) + 1,
+              },
+            ],
+            'ledger': ledger,
+            'reason': reason.trim(),
+          },
+          before: old == null
+              ? null
+              : {'actual_amount': old.read<int>('actual_amount')},
+          reason: reason.trim().isEmpty ? null : reason.trim(),
+        );
       }
     });
   }

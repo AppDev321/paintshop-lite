@@ -94,7 +94,9 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           context,
           message: 'Opening save ho raha hai...',
           action: () async {
-            await ref.read(billingRepositoryProvider).openDay(opening.amounts, reason: opening.reason);
+            await ref
+                .read(billingRepositoryProvider)
+                .openDay(opening.amounts, reason: opening.reason);
             return true;
           },
         );

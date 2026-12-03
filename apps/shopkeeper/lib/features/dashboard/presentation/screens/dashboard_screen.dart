@@ -42,7 +42,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         context,
         title: 'Shop Opening',
         heightFactor: .85,
-        builder: (_) => DailyOpeningForm(accounts: accounts, workerBalance: workerBalance),
+        builder: (_) =>
+            DailyOpeningForm(accounts: accounts, workerBalance: workerBalance),
       );
       if (input == null || !mounted) {
         _prompted = false;
@@ -99,4 +100,3 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     ),
   );
 }
-
