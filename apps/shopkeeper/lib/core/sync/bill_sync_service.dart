@@ -15,7 +15,7 @@ final billSyncServiceProvider = Provider<BillSyncService>((ref) {
     ref.watch(databaseProvider),
     ref.watch(supabaseProvider),
     ref.watch(shopSetupProvider),
-    ref.watch(installationIdProvider).requireValue,
+    () => ref.read(installationIdProvider.future),
   );
 });
 
