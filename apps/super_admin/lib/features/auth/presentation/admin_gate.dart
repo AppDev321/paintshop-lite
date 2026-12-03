@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -11,12 +12,17 @@ class AdminGate extends ConsumerWidget {
   final Widget child;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref
-        .watch(adminAccessProvider)
-        .when(
+    final accessState = ref.watch(adminAccessProvider);
+    final repo = ref.watch(adminAuthRepositoryProvider);
+    final userId = repo.client.auth.currentUser?.id;
+    // Preserve only the unprivileged MFA form during a same-user refresh.
+    // Never preserve the authorized application while access is being checked.
+    return accessState.when(
           skipLoadingOnRefresh: false,
           skipLoadingOnReload: false,
-          loading: () => const Scaffold(body: AppLoading()),
+          loading: () => accessState.value?['status'] == 'mfa_required' && userId != null
+              ? _AuthForm(key: ValueKey('mfa-$userId'), mfa: true)
+              : const Scaffold(body: AppLoading()),
           error: (_, _) => Scaffold(
             body: AppErrorState(
               message: 'Admin access could not be verified.',
@@ -26,7 +32,7 @@ class AdminGate extends ConsumerWidget {
           data: (access) => switch (access['status']) {
             'authorized' => child,
             'signed_out' => const _AuthForm(key: ValueKey('login'), mfa: false),
-            'mfa_required' => const _AuthForm(key: ValueKey('mfa'), mfa: true),
+            'mfa_required' => _AuthForm(key: ValueKey('mfa-$userId'), mfa: true),
             _ => Scaffold(
               body: AppEmptyState(
                 message: 'Admin access denied.',
@@ -75,12 +81,18 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
         await repo.signIn(_email.text, _password.text);
       } else if (_factor == null) {
         final factors = await repo.factors();
+        if (!mounted) return;
         if (factors.isNotEmpty) {
           _factor = factors.first.id;
         } else {
           final enrollment = await repo.enroll();
+          if (!mounted) return;
           _factor = enrollment.id;
           _secret = enrollment.totp?.secret;
+          if (_secret == null || _secret!.isEmpty) {
+            _factor = null;
+            throw StateError('Authenticator setup key was not returned.');
+          }
         }
       } else {
         await repo.verify(_factor!, _code.text);
@@ -88,6 +100,8 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
       if (mounted && (!widget.mfa || _code.text.isNotEmpty)) {
         ref.invalidate(adminAccessProvider);
       }
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
         setState(
