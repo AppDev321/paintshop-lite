@@ -45,7 +45,8 @@ class SubscriptionAccessController {
         envelope: stored.envelope,
         revision: stored.revision,
         payload: stored.payload,
-        lastObservedAt: stored.lastObservedAt,
+        lastObservedAt: DateTime.now().toUtc().isAfter(stored.lastObservedAt)
+          ? DateTime.now().toUtc() : stored.lastObservedAt,
         serverBlocked: true,
       ),
     );

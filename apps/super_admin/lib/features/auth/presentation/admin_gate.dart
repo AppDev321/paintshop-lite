@@ -14,6 +14,8 @@ class AdminGate extends ConsumerWidget {
     return ref
         .watch(adminAccessProvider)
         .when(
+          skipLoadingOnRefresh: false,
+          skipLoadingOnReload: false,
           loading: () => const Scaffold(body: AppLoading()),
           error: (_, _) => Scaffold(
             body: AppErrorState(
@@ -23,8 +25,8 @@ class AdminGate extends ConsumerWidget {
           ),
           data: (access) => switch (access['status']) {
             'authorized' => child,
-            'signed_out' => const _AuthForm(mfa: false),
-            'mfa_required' => const _AuthForm(mfa: true),
+            'signed_out' => const _AuthForm(key: ValueKey('login'), mfa: false),
+            'mfa_required' => const _AuthForm(key: ValueKey('mfa'), mfa: true),
             _ => Scaffold(
               body: AppEmptyState(
                 message: 'Admin access denied.',
@@ -41,7 +43,7 @@ class AdminGate extends ConsumerWidget {
 }
 
 class _AuthForm extends ConsumerStatefulWidget {
-  const _AuthForm({required this.mfa});
+  const _AuthForm({super.key, required this.mfa});
   final bool mfa;
   @override
   ConsumerState<_AuthForm> createState() => _AuthFormState();

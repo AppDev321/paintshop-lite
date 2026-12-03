@@ -24,6 +24,9 @@ export async function signLicense(grant: LicenseGrant, privateKeyBase64: string)
   }
   const issued = new Date(grant.issued_at);
   const starts = new Date(grant.starts_at);
+  if (grant.plan_type !== undefined && !['monthly', 'lifetime'].includes(grant.plan_type)) {
+    throw new Error('Invalid subscription plan');
+  }
   const lifetime = grant.plan_type === 'lifetime';
   const expires = grant.expires_at === null ? null : new Date(grant.expires_at);
   if (!(issued >= starts) || (lifetime ? expires !== null : !(expires && expires > starts && issued.getTime() < expires.getTime() + 7 * 86400000))) throw new Error('Invalid license dates');

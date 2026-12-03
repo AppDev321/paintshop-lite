@@ -7,6 +7,7 @@ USING (user_id = (SELECT auth.uid()) AND coalesce((SELECT auth.jwt()->>'is_anony
 CREATE FUNCTION public.admin_access() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
 SELECT jsonb_build_object('status', CASE
+WHEN auth.uid() IS NULL OR coalesce(auth.jwt()->>'is_anonymous','true') <> 'false' THEN 'denied'
 WHEN NOT EXISTS (SELECT 1 FROM public.super_admins WHERE user_id = auth.uid() AND is_active) THEN 'denied'
 WHEN coalesce(auth.jwt()->>'aal','') <> 'aal2' THEN 'mfa_required'
 ELSE 'authorized' END);
