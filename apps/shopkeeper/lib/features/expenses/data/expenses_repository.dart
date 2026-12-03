@@ -440,6 +440,9 @@ class ExpensesRepository {
     await db.transaction(() async {
       final actor = await _actor(d);
       final e = (await _list(d, '', id: id)).single;
+      if (!canCorrectExpense(e.date)) {
+        throw StateError('Sirf aaj aur kal ka kharcha cancel ho sakta hai.');
+      }
       if (e.cancelled || e.paid != 0) {
         throw StateError('Sirf unpaid kharcha cancel ho sakta hai.');
       }
@@ -490,6 +493,9 @@ class ExpensesRepository {
     await db.transaction(() async {
       final actor = await _actor(d);
       final old = (await _list(d, '', id: id)).single;
+      if (!canCorrectExpense(old.date)) {
+        throw StateError('Sirf aaj aur kal ka kharcha edit ho sakta hai.');
+      }
       if (old.cancelled || input.amount < old.paid) {
         throw StateError('Naya total paid raqam se kam nahi ho sakta.');
       }

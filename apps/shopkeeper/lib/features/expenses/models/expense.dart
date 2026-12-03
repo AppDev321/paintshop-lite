@@ -1,3 +1,14 @@
+// Business dates use Pakistan time, independent of the device time zone.
+bool canCorrectExpense(String date, {DateTime? now}) {
+  final pk = (now ?? DateTime.now()).toUtc().add(const Duration(hours: 5));
+  final today = DateTime.utc(pk.year, pk.month, pk.day);
+  final value = DateTime.tryParse(date);
+  if (value == null) return false;
+  final day = DateTime.utc(value.year, value.month, value.day);
+  return !day.isBefore(today.subtract(const Duration(days: 1))) &&
+      !day.isAfter(today);
+}
+
 class Expense {
   const Expense(
     this.id,
@@ -13,6 +24,7 @@ class Expense {
   final int amount, paid;
   final bool cancelled;
   int get due => amount - paid;
+  bool get canEdit => !cancelled && canCorrectExpense(date);
 }
 
 class ExpenseInput {
