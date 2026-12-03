@@ -84,7 +84,6 @@ class BillSyncService {
           (payload['paid'] as num? ?? -1) != (payload['total'] as num? ?? -2);
       if (unsupported) continue;
 
-      final attempt = row.read<int>('attempt_count');
       final retryAt = DateTime.now().toUtc().add(const Duration(minutes: 2)).toIso8601String();
       await _db.customStatement(
         "UPDATE sync_outbox SET status='processing',last_error=NULL,next_retry_at=? WHERE id=? AND status IN ('pending','failed','processing')",
@@ -140,7 +139,8 @@ class BillSyncService {
     ).getSingleOrNull();
     if (row == null) return;
     final attempts = row.read<int>('attempt_count') + 1;
-    final delayMinutes = (1 << attempts.clamp(0, 4)).clamp(2, 30);
+    final exponent = attempts.clamp(1, 4).toInt();
+    final delayMinutes = (1 << exponent).clamp(2, 30).toInt();
     final retryAt = DateTime.now()
         .toUtc()
         .add(Duration(minutes: delayMinutes))
