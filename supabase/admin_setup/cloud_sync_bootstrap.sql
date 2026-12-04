@@ -31,7 +31,6 @@ BEGIN
     -- Never merge or overwrite an existing cloud business during bootstrap.
     IF EXISTS (SELECT 1 FROM public.workers WHERE shop_id=v_device.shop_id)
        OR EXISTS (SELECT 1 FROM public.accounts WHERE shop_id=v_device.shop_id)
-       OR EXISTS (SELECT 1 FROM public.shop_settings WHERE shop_id=v_device.shop_id)
        OR EXISTS (SELECT 1 FROM public.change_log WHERE shop_id=v_device.shop_id)
        OR EXISTS (SELECT 1 FROM public.financial_transactions WHERE shop_id=v_device.shop_id)
        OR EXISTS (SELECT 1 FROM public.products WHERE shop_id=v_device.shop_id)
@@ -49,7 +48,7 @@ BEGIN
     INSERT INTO public.accounts(id,shop_id,name,account_type,account_category)
       VALUES(p_drawer_id,v_shop.id,'Shop Drawer','asset','personal')
       RETURNING * INTO v_drawer;
-    INSERT INTO public.shop_settings(shop_id) VALUES(v_shop.id);
+    INSERT INTO public.shop_settings(shop_id) VALUES(v_shop.id) ON CONFLICT (shop_id) DO NOTHING;
     PERFORM private.sync_publish_change(v_shop.id,p_operation_id,'workers',v_owner.id,'upsert',to_jsonb(v_owner));
     PERFORM private.sync_publish_change(v_shop.id,p_operation_id,'accounts',v_cash.id,'upsert',to_jsonb(v_cash));
     v_cursor := private.sync_publish_change(v_shop.id,p_operation_id,'accounts',v_drawer.id,'upsert',to_jsonb(v_drawer));
