@@ -31,7 +31,7 @@ class SyncCountdown extends ConsumerWidget {
     final remainder = (seconds % 60).toString().padLeft(2, '0');
     final label = seconds == 0
         ? 'Agla auto sync: abhi'
-        : 'Agla auto sync: $minutes:$remainder baad';
+        : 'Agla sync: $minutes:$remainder';
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(
       color: AppColors.textSecondary,
     );
