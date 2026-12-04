@@ -1,11 +1,11 @@
 {
-    "name": "paintshop_admin",
-    "short_name": "paintshop_admin",
+    "name": "Paint Shop Lite Admin",
+    "short_name": "Lite Admin",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#00695C",
+    "theme_color": "#00695C",
+    "description": "Paint Shop Lite administration",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
