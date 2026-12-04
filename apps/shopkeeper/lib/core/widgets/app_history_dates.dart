@@ -37,65 +37,60 @@ class AppHistoryDates extends StatelessWidget {
   });
   final HistoryDates value;
   final ValueChanged<HistoryDates> onChanged;
-  Future<void> _select(BuildContext context, String label) async {
-    if (label != 'Custom') {
-      onChanged(HistoryDates.period(label));
-      return;
-    }
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: HistoryDates.today(),
-    );
-    if (range != null && context.mounted) {
-      onChanged(HistoryDates('Custom', HistoryDates.date(range.start), HistoryDates.date(range.end)));
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final other = !['Aaj', 'Kal'].contains(value.label);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          crossAxisAlignment: WrapCrossAlignment.center,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
           children: [
-            for (final label in ['Aaj', 'Kal'])
+            for (final label in [
+              'Aaj',
+              'Kal',
+              'Hafta',
+              'Mahina',
+              'Saal',
+              'Sab',
+            ]) ...[
               ChoiceChip(
                 label: Text(label),
                 selected: value.label == label,
                 onSelected: (_) => onChanged(HistoryDates.period(label)),
               ),
-            PopupMenuButton<String>(
-              tooltip: 'Tareekh select karein',
-              onSelected: (label) => _select(context, label),
-              itemBuilder: (_) => [
-                for (final label in ['Hafta', 'Mahina', 'Saal', 'Sab', 'Custom'])
-                  PopupMenuItem(value: label, child: Text(label)),
-              ],
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(LucideIcons.calendarDays, size: 18),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(other ? value.label : 'Aur tareekhein'),
-                  const Icon(Icons.arrow_drop_down),
-                ]),
-              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            ChoiceChip(
+              avatar: const Icon(LucideIcons.calendarDays, size: 16),
+              label: const Text('Custom'),
+              selected: value.label == 'Custom',
+              onSelected: (_) async {
+                final range = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2000),
+                  lastDate: HistoryDates.today(),
+                );
+                if (range != null && context.mounted) {
+                  onChanged(
+                    HistoryDates(
+                      'Custom',
+                      HistoryDates.date(range.start),
+                      HistoryDates.date(range.end),
+                    ),
+                  );
+                }
+              },
             ),
           ],
         ),
-        if (value.label != 'Sab')
-          Text(
-            value.start == value.end
-                ? shopDateTime(value.start)
-                : '${shopDateTime(value.start)} se ${shopDateTime(value.end)}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-      ],
-    );
-  }
+      ),
+      if (value.label != 'Sab')
+        Text(
+          value.start == value.end
+              ? shopDateTime(value.start)
+              : '${shopDateTime(value.start)} se ${shopDateTime(value.end)}',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+    ],
+  );
 }

@@ -1,3 +1,4 @@
+import '../../../core/utils/shop_date_time.dart';
 import '../../products/models/product_item.dart';
 
 class BillLine {
@@ -123,12 +124,7 @@ String receiptQuantity(int milli) {
       : '${milli ~/ 1000}.${fraction.replaceFirst(RegExp(r'0+$'), '')}';
 }
 
-String receiptHistoryTime(String value) {
-  final time = DateTime.tryParse(value);
-  if (time == null) return value;
-  final pkt = time.toUtc().add(const Duration(hours: 5));
-  return pkt.toIso8601String().substring(0, 16).replaceFirst('T', ' ') + ' PKT';
-}
+String receiptHistoryTime(String value) => shopDateTime(value);
 
 class ReceiptCorrectionItem {
   const ReceiptCorrectionItem(this.name, this.unit, this.quantity, this.rate);
