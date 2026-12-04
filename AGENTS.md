@@ -118,3 +118,6 @@ Extracted Shopkeeper billing, catalogue and report widgets and Super Admin authe
 
 ## Implementation checkpoint — final UI consistency audit
 Receipt labels distinguish retained bill receipts from refunds and outstanding dues. Sale correction chips reflect increases, decreases and unchanged bill amounts. The shared bottom sheet handles short keyboard viewports. Temporary checks cover scaled text, landscape keyboard and bounded pagination. Device printing and live activation remain separate from these checks.
+
+## Implementation checkpoint — readable sync issues
+Sync issue list now resolves shop-scoped local bill numbers, names, amounts, discounts and confirmed receipts, plus local return, expense, customer, painter, worker and product context when available. Roman Urdu labels replace raw operation names for supported records. Existing conflicts are preserved; no cloud overwrite, retry of conflicts, or financial resolution added. Cloud comparison requires a separate authorized read contract because conflict replies only contain status and reason. Analyzer/build and device verification pending.

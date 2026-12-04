@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_spacing.dart';
 import '../utils/shop_date_time.dart';
+import '../utils/money.dart';
 import '../widgets/app_feedback.dart';
 import 'bill_sync_service.dart';
 import 'sync_status_provider.dart';
@@ -101,6 +102,87 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     return 'Record ko admin se check karwayein.';
   }
 
+  String _operationLabel(Object? type) => switch (type) {
+    'confirm_bill' => 'Naya bill',
+    'correct_bill' => 'Bill ki correction',
+    'cancel_bill' => 'Bill cancel',
+    'create_return' => 'Maal wapsi',
+    'create_expense' => 'Naya kharcha',
+    'edit_expense' => 'Kharchay ki correction',
+    'create_customer' => 'Naya customer',
+    'edit_customer' => 'Customer ki tabdeeli',
+    'recover_customer' => 'Customer se wasooli',
+    'add_previous_due' => 'Pichla udhar',
+    'create_painter' => 'Naya painter',
+    'edit_painter' => 'Painter ki tabdeeli',
+    'pay_painter' => 'Painter ko payment',
+    'create_worker' => 'Naya worker',
+    'edit_worker' => 'Worker ki tabdeeli',
+    'create_product' => 'Naya product',
+    'edit_product' => 'Product ki tabdeeli',
+    _ => type?.toString().replaceAll('_', ' ') ?? 'Sync record',
+  };
+
+  String? _value(Map<String, Object?> row, String key) {
+    final value = row[key]?.toString().trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  String? _amount(Map<String, Object?> row, String key, String label) {
+    final amount = row[key];
+    return amount is int ? 'Rs. ${Money.format(amount)} - $label' : null;
+  }
+
+  Widget _issueCard(Map<String, Object?> row) {
+    final bill = _value(row, 'bill_number');
+    final name = _value(row, 'customer_name') ?? _value(row, 'record_name');
+    final expense = _value(row, 'expense_description');
+    final operation = _operationLabel(row['operation_type']);
+    final isConflict = row['status'] == 'conflict';
+    final details = <String?>[
+      if (bill != null) operation,
+      if (name != null) 'Naam: $name',
+      if (expense != null) 'Kharcha: $expense',
+      _amount(row, 'record_amount', 'Is device ki raqam'),
+      _amount(row, 'bill_total', 'Is device ka bill'),
+      _amount(row, 'bill_discount', 'Discount'),
+      _amount(row, 'bill_paid', 'Is device par wasooli'),
+      _reason(row),
+      if (isConflict && bill != null)
+        'Cloud ki raqam yahan available nahi. Admin se bill check karwayein.',
+      shopDateTime(row['created_at']?.toString()),
+    ].whereType<String>();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              bill == null ? operation : 'Bill #$bill',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            for (final detail in details)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(detail),
+              ),
+            if (bill == null && name == null && expense == null)
+              Text('Ref: ${row['entity_id']}'),
+            if (isConflict)
+              const Text('Admin ko is record ki tafseel dein.'),
+            if (!isConflict)
+              TextButton(
+                onPressed: _loading ? null : () => _retry(row),
+                child: const Text('Dobara sync karein'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Sync masail')),
@@ -141,23 +223,7 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
                   );
           }
           final row = _rows[index - 1];
-          return Card(
-            child: ListTile(
-              title: Text(
-                row['operation_type'].toString().replaceAll('_', ' '),
-              ),
-              subtitle: Text(
-                "${_reason(row)}\n${shopDateTime(row['created_at']?.toString())}\nRef: ${row['entity_id']}",
-              ),
-              isThreeLine: true,
-              trailing: row['status'] == 'failed'
-                  ? TextButton(
-                      onPressed: _loading ? null : () => _retry(row),
-                      child: const Text('Retry'),
-                    )
-                  : null,
-            ),
-          );
+          return _issueCard(row);
         },
       ),
     ),
