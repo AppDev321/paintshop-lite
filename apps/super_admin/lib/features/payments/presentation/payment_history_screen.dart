@@ -48,12 +48,6 @@ class PaymentHistoryScreen extends ConsumerWidget {
                               'Review subscription payments and transaction history.',
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Refresh',
-                            onPressed: () =>
-                                ref.invalidate(subscriptionsProvider),
-                            icon: const Icon(Icons.refresh),
-                          ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.md),

@@ -112,3 +112,6 @@ The shopkeeper uses the 28-table Lite Drift schema in paint_shop_lite_v1.sqlite.
 
 ## Implementation checkpoint — stability audit
 Local writes verify the stored signed license without waiting for renewal. The foreground lifecycle owns automatic renewal. Sync claims compare the current outbox state and attempt count. Invalid payloads stay in the local conflict queue, and pull pages only commit against the cursor they were fetched from. Temporary checks exercised the 28-table SQLite repositories, mocked HTTP sync and Edge handlers, and rollback-only Lite cloud RPCs. Live device activation, receipt printing, visual checks, and low-memory profiling remain pending. Edge Function source changes require deployment to take effect.
+
+## Implementation checkpoint — code optimization
+Extracted Shopkeeper billing, catalogue and report widgets and Super Admin authentication, shop forms and device cards while preserving their controls and layout. Committed sync pages refresh affected visible data, and short financial subtotals and small metadata payloads avoid isolate startup. SQLite, Supabase and license contracts are unchanged. Low-memory device profiling and full visual comparison remain pending.

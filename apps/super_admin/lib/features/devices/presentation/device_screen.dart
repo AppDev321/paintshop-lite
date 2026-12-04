@@ -1,3 +1,5 @@
+import 'widgets/registered_device_card.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +10,6 @@ import '../../../core/widgets/admin_ui.dart';
 
 import '../../../core/widgets/app_widgets.dart';
 import '../../shops/controllers/shop_controller.dart';
-import '../../subscriptions/domain/subscription_summary.dart';
 import '../controllers/device_controller.dart';
 import 'shop_access_dialog.dart';
 import '../data/license_download.dart';
@@ -229,8 +230,10 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
               orElse: () => shops.first,
             );
             final id = shop['id'].toString();
-            final devices = ref.watch(devicesProvider(id)).asData?.value;
-            final used = devices?.where((d) => d['status'] == 'active').length;
+            final devicesState = ref.watch(devicesProvider(id));
+            final used = devicesState.asData?.value
+                .where((d) => d['status'] == 'active')
+                .length;
             final limit = shop['connectivity_mode'] == 'offline_only'
                 ? 1
                 : (shop['max_devices'] as num).toInt();
@@ -299,74 +302,32 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 Expanded(
-                  child: ref
-                      .watch(devicesProvider(id))
-                      .when(
-                        loading: () => const AppLoading(),
-                        error: (_, _) => AppErrorState(
-                          message: 'Unable to load devices',
-                          onRetry: () => ref.invalidate(devicesProvider(id)),
-                        ),
-                        data: (devices) => devices.isEmpty
-                            ? const AppEmptyState(
-                                message: 'No registered devices',
-                              )
-                            : ListView.builder(
-                                itemCount: devices.length,
-                                itemBuilder: (_, i) {
-                                  final d = devices[i];
-                                  return Card(
-                                    child: ListTile(
-                                      leading: AdminIconTile(
-                                        d['platform'] == 'windows'
-                                            ? Icons.computer
-                                            : Icons.phone_android,
-                                      ),
-                                      title: Text(
-                                        '${d['device_name']} · ${d['device_code']}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
-                                      subtitle: Text(
-                                        '${d['status']} · ${d['platform']} · Last contact: ${billingDate(d['last_seen_at'])}',
-                                      ),
-                                      trailing: d['status'] == 'active'
-                                          ? Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                if (shop['status'] == 'active')
-                                                  IconButton(
-                                                    tooltip: 'Download signed license',
-                                                    icon: const Icon(
-                                                      Icons.download,
-                                                    ),
-                                                    onPressed: _busy
-                                                        ? null
-                                                        : () => _download(
-                                                            shop,
-                                                            d,
-                                                          ),
-                                                  ),
-                                                TextButton(
-                                                  onPressed: _busy
-                                                      ? null
-                                                      : () => _revoke(id, d),
-                                                  child: const Text('Revoke'),
-                                                ),
-                                              ],
-                                            )
-                                          : TextButton(
-                                              onPressed: _busy
-                                                  ? null
-                                                  : () => _reactivate(id, d),
-                                              child: const Text('Reactivate'),
-                                            ),
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
+                  child: devicesState.when(
+                    loading: () => const AppLoading(),
+                    error: (_, _) => AppErrorState(
+                      message: 'Unable to load devices',
+                      onRetry: () => ref.invalidate(devicesProvider(id)),
+                    ),
+                    data: (devices) => devices.isEmpty
+                        ? const AppEmptyState(message: 'No registered devices')
+                        : ListView.builder(
+                            itemCount: devices.length,
+                            itemBuilder: (_, i) {
+                              final d = devices[i];
+                              return RegisteredDeviceCard(
+                                device: d,
+                                shopActive: shop['status'] == 'active',
+                                onDownload: _busy
+                                    ? null
+                                    : () => _download(shop, d),
+                                onRevoke: _busy ? null : () => _revoke(id, d),
+                                onReactivate: _busy
+                                    ? null
+                                    : () => _reactivate(id, d),
+                              );
+                            },
+                          ),
+                  ),
                 ),
               ],
             );

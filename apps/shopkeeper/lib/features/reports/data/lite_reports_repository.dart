@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+
 import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/shop_setup_service.dart';
@@ -33,19 +34,22 @@ class LiteReportsRepository {
   void _validateDates(String start, String end) {
     bool valid(String date) {
       final parsed = DateTime.tryParse(date);
-      return date.length == 10 && parsed != null &&
-          parsed.toIso8601String().substring(0,10) == date;
+      return date.length == 10 &&
+          parsed != null &&
+          parsed.toIso8601String().substring(0, 10) == date;
     }
-    if (!valid(start) || !valid(end) || start.compareTo(end)>0) {
+
+    if (!valid(start) || !valid(end) || start.compareTo(end) > 0) {
       throw const FormatException('Report ki tareekh check karein.');
     }
   }
 
-  Future<LiteReport> summary(String start,String end) async {
-    _validateDates(start,end);
-    final d=await _setup.details();
-    final row=await _db.customSelect(
-      '''WITH ${_correctionEvents}, adjustments AS (
+  Future<LiteReport> summary(String start, String end) async {
+    _validateDates(start, end);
+    final d = await _setup.details();
+    final row = await _db
+        .customSelect(
+          '''WITH $_correctionEvents, adjustments AS (
            SELECT bill_id,sum(delta) AS all_delta,
              sum(CASE WHEN business_date BETWEEN ?2 AND ?3 THEN delta ELSE 0 END) AS period_delta,
              sum(CASE WHEN business_date>?3 THEN delta ELSE 0 END) AS later_delta,
@@ -127,24 +131,34 @@ class LiteReportsRepository {
              WHERE c.shop_id=?1 AND c.status='confirmed' AND b.status='confirmed'
                AND c.business_date BETWEEN ?2 AND ?3),0) AS commission_earned
          FROM sales CROSS JOIN new_due CROSS JOIN money CROSS JOIN returned''',
-      variables:[Variable(d.shopId),Variable(start),Variable(end)],
-    ).getSingle();
+          variables: [Variable(d.shopId), Variable(start), Variable(end)],
+        )
+        .getSingle();
     return LiteReport(
-      sales:row.read<int>('original_sales')+row.read<int>('correction_adjustment'),
-      correctionAdjustment:row.read<int>('correction_adjustment'),
-      billCount:row.read<int>('bill_count'),
-      billReceived:row.read<int>('bill_received'),recovery:row.read<int>('recovery'),
-      newDue:row.read<int>('new_due'),previousDueAdded:row.read<int>('previous_due'),
-      returns:row.read<int>('returns_total'),returnCredit:row.read<int>('return_credit'),
-      returnDeduction:row.read<int>('return_deduction'),
-      refunds:row.read<int>('refunds'),expenses:row.read<int>('expenses'),
-      commissionEarned:row.read<int>('commission_earned'),commissionPaid:row.read<int>('commission_paid'),
-      cashReceived:row.read<int>('cash_received'),onlineReceived:row.read<int>('online_received'),
-      cashPaid:row.read<int>('cash_paid'),onlinePaid:row.read<int>('online_paid'),
+      sales:
+          row.read<int>('original_sales') +
+          row.read<int>('correction_adjustment'),
+      correctionAdjustment: row.read<int>('correction_adjustment'),
+      billCount: row.read<int>('bill_count'),
+      billReceived: row.read<int>('bill_received'),
+      recovery: row.read<int>('recovery'),
+      newDue: row.read<int>('new_due'),
+      previousDueAdded: row.read<int>('previous_due'),
+      returns: row.read<int>('returns_total'),
+      returnCredit: row.read<int>('return_credit'),
+      returnDeduction: row.read<int>('return_deduction'),
+      refunds: row.read<int>('refunds'),
+      expenses: row.read<int>('expenses'),
+      commissionEarned: row.read<int>('commission_earned'),
+      commissionPaid: row.read<int>('commission_paid'),
+      cashReceived: row.read<int>('cash_received'),
+      onlineReceived: row.read<int>('online_received'),
+      cashPaid: row.read<int>('cash_paid'),
+      onlinePaid: row.read<int>('online_paid'),
     );
   }
 
-  static const _historyRows = '''WITH ${_correctionEvents}, all_adjustments AS (
+  static const _historyRows = '''WITH $_correctionEvents, all_adjustments AS (
            SELECT bill_id,sum(delta) AS delta FROM correction_events GROUP BY bill_id
          ) SELECT * FROM (
            SELECT b.id,'sale' AS kind,'Bill '||b.bill_number AS description,
@@ -197,8 +211,9 @@ class LiteReportsRepository {
   }) async {
     _validateDates(start, end);
     final d = await _setup.details();
-    final row = await _db.customSelect(
-      '''SELECT count(*) AS entry_count,
+    final row = await _db
+        .customSelect(
+          '''SELECT count(*) AS entry_count,
            count(CASE WHEN kind='sale' AND description LIKE 'Bill %' THEN 1 END) AS bill_count,
            coalesce(sum(CASE WHEN kind='sale' THEN amount ELSE 0 END),0) AS sales,
            coalesce(sum(CASE WHEN kind IN ('billPayment','recovery')
@@ -207,11 +222,15 @@ class LiteReportsRepository {
              THEN amount ELSE 0 END),0) AS paid
          FROM ($_historyRows)
          WHERE (?4='' OR kind=?4) AND (?5='' OR method=?5)''',
-      variables: [
-        Variable(d.shopId), Variable(start), Variable(end),
-        Variable(type?.name ?? ''), Variable(method?.name ?? ''),
-      ],
-    ).getSingle();
+          variables: [
+            Variable(d.shopId),
+            Variable(start),
+            Variable(end),
+            Variable(type?.name ?? ''),
+            Variable(method?.name ?? ''),
+          ],
+        )
+        .getSingle();
     return HistoryDaySummary(
       date: '',
       count: row.read<int>('entry_count'),
@@ -231,8 +250,9 @@ class LiteReportsRepository {
   }) async {
     _validateDates(start, end);
     final d = await _setup.details();
-    final rows = await _db.customSelect(
-      '''SELECT business_date, count(*) AS entry_count,
+    final rows = await _db
+        .customSelect(
+          '''SELECT business_date, count(*) AS entry_count,
            count(CASE WHEN kind='sale' AND description LIKE 'Bill %' THEN 1 END) AS bill_count,
            coalesce(sum(CASE WHEN kind='sale' THEN amount ELSE 0 END),0) AS sales,
            coalesce(sum(CASE WHEN kind IN ('billPayment','recovery')
@@ -243,41 +263,66 @@ class LiteReportsRepository {
          WHERE (?4='' OR kind=?4) AND (?5='' OR method=?5)
            AND (?6='' OR business_date<?6)
          GROUP BY business_date ORDER BY business_date DESC LIMIT 31''',
-      variables: [
-        Variable(d.shopId), Variable(start), Variable(end),
-        Variable(type?.name ?? ''), Variable(method?.name ?? ''),
-        Variable(before ?? ''),
-      ],
-    ).get();
-    return rows.map((row) => LiteTransactionDay(
-      date: row.read<String>('business_date'),
-      count: row.read<int>('entry_count'),
-      received: row.read<int>('received'),
-      paid: row.read<int>('paid'),
-      sales: row.read<int>('sales'),
-      billCount: row.read<int>('bill_count'),
-    )).toList(growable: false);
+          variables: [
+            Variable(d.shopId),
+            Variable(start),
+            Variable(end),
+            Variable(type?.name ?? ''),
+            Variable(method?.name ?? ''),
+            Variable(before ?? ''),
+          ],
+        )
+        .get();
+    return rows
+        .map(
+          (row) => LiteTransactionDay(
+            date: row.read<String>('business_date'),
+            count: row.read<int>('entry_count'),
+            received: row.read<int>('received'),
+            paid: row.read<int>('paid'),
+            sales: row.read<int>('sales'),
+            billCount: row.read<int>('bill_count'),
+          ),
+        )
+        .toList(growable: false);
   }
 
-  Future<List<LiteTransaction>> history(String start,String end,{
-    LiteTransactionType? type, PaymentMethod? method,int offset=0,int limit=50,
+  Future<List<LiteTransaction>> history(
+    String start,
+    String end, {
+    LiteTransactionType? type,
+    PaymentMethod? method,
+    int offset = 0,
+    int limit = 50,
   }) async {
-    _validateDates(start,end);
-    final d=await _setup.details();
-    final rows=await _db.customSelect(
-      '''$_historyRows WHERE (?4='' OR kind=?4) AND (?5='' OR method=?5)
+    _validateDates(start, end);
+    final d = await _setup.details();
+    final rows = await _db
+        .customSelect(
+          '''$_historyRows WHERE (?4='' OR kind=?4) AND (?5='' OR method=?5)
          ORDER BY business_date DESC,created_at DESC,kind,id DESC LIMIT ?7 OFFSET ?6''',
-      variables:[Variable(d.shopId),Variable(start),Variable(end),Variable(type?.name??''),
-        Variable(method?.name??''),Variable(offset<0?0:offset),Variable(limit.clamp(1,51).toInt())],
-    ).get();
-    return rows.map((r){
-      final payment=r.readNullable<String>('method');
+          variables: [
+            Variable(d.shopId),
+            Variable(start),
+            Variable(end),
+            Variable(type?.name ?? ''),
+            Variable(method?.name ?? ''),
+            Variable(offset < 0 ? 0 : offset),
+            Variable(limit.clamp(1, 51).toInt()),
+          ],
+        )
+        .get();
+    return rows.map((r) {
+      final payment = r.readNullable<String>('method');
       return LiteTransaction(
-        id:r.read<String>('id'),type:LiteTransactionType.values.byName(r.read<String>('kind')),
-        description:r.read<String>('description'),date:r.read<String>('business_date'),
-        createdAt:r.read<String>('created_at'),amount:r.read<int>('amount'),
-        method:payment==null?null:PaymentMethod.values.byName(payment),
-        billId:r.readNullable<String>('bill_id'),
+        id: r.read<String>('id'),
+        type: LiteTransactionType.values.byName(r.read<String>('kind')),
+        description: r.read<String>('description'),
+        date: r.read<String>('business_date'),
+        createdAt: r.read<String>('created_at'),
+        amount: r.read<int>('amount'),
+        method: payment == null ? null : PaymentMethod.values.byName(payment),
+        billId: r.readNullable<String>('bill_id'),
       );
     }).toList();
   }

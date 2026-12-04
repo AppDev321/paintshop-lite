@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/sync/bill_sync_service.dart'
+    show syncDataRevisionProvider;
 import '../../../core/database/lite_repository_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -40,8 +42,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
   ExpensesController get _controller => ref.read(expensesControllerProvider);
 
-  bool get _grouped => _day == null &&
-      (_dates.start.isEmpty || _dates.start != _dates.end);
+  bool get _grouped =>
+      _day == null && (_dates.start.isEmpty || _dates.start != _dates.end);
 
   Future<List<LiteExpense>> _load(int offset) => _controller.list(
     _query,
@@ -117,85 +119,98 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 
   Widget _periodHeader() => HistoryPeriodCard(
-    future: _consolidated ??= ref.read(liteExpensesRepositoryProvider)
-        .historyPeriod(search: _query, startDate: _day ?? _dates.start, endDate: _day ?? _dates.end),
+    future: _consolidated ??= ref
+        .read(liteExpensesRepositoryProvider)
+        .historyPeriod(
+          search: _query,
+          startDate: _day ?? _dates.start,
+          endDate: _day ?? _dates.end,
+        ),
     title: _day != null ? 'Din ka kul hisaab' : '${_dates.label} ka kul hisaab',
     countLabel: 'Kul kharchay',
     totalLabel: 'Kul kharcha',
     secondaryLabel: 'Cash kharcha',
-                  extraLabel: 'Online kharcha',
+    extraLabel: 'Online kharcha',
     totalColor: AppColors.errorText,
     onRetry: _reload,
   );
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpacing.md),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppButton(
-          label: 'Naya Kharcha',
-          icon: LucideIcons.plus,
-          onPressed: _busy ? null : () => _form(),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppTextField(
-          label: 'Kharcha talash karein',
-          controller: _search,
-          prefixIcon: LucideIcons.search,
-          onChanged: (_) {
-            _debounce?.cancel();
-            _debounce = Timer(const Duration(milliseconds: 250), () {
-              if (mounted) _reload(resetDay: true);
-            });
-          },
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        AppHistoryDates(
-          value: _dates,
-          onChanged: (value) {
-            _dates = value;
-            _reload(resetDay: true);
-          },
-        ),
-        const SizedBox(height: AppSpacing.md),
-        if (_day != null)
-          HistorySelectedDay(date: _day!, onBack: () => _selectDay(null)),
-        Expanded(
-          child: _grouped
-              ? HistoryDayList(
-                  key: ValueKey(_generation),
-                  load: (before) => ref.read(liteExpensesRepositoryProvider)
-                      .historyDays(search: _query, startDate: _dates.start,
-                        endDate: _dates.end, before: before),
-                  onOpen: _selectDay,
-                  totalLabel: 'Kul kharcha',
-                  secondaryLabel: 'Cash kharcha',
-                  extraLabel: 'Online kharcha',
-                  countLabel: 'kharchay',
-                  totalColor: AppColors.errorText,
-                  header: _periodHeader(),
-                )
-              : HistoryPagedList<LiteExpense>(
-                  key: ValueKey(_generation),
-                  pageSize: 40,
-                  emptyMessage: 'Koi kharcha nahi.',
-                  load: _load,
-                  header: _periodHeader(),
-                  itemBuilder: (context, expense, previous) => AppDateGroup(
-                    date: expense.date,
-                    previous: previous?.date,
-                    child: ExpenseCard(
-                      expense: expense,
-                      onEdit: _busy || expense.cancelled
-                          ? null : () => _form(expense),
+  Widget build(BuildContext context) {
+    ref.listen(syncDataRevisionProvider, (_, _) => _reload());
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppButton(
+            label: 'Naya Kharcha',
+            icon: LucideIcons.plus,
+            onPressed: _busy ? null : () => _form(),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppTextField(
+            label: 'Kharcha talash karein',
+            controller: _search,
+            prefixIcon: LucideIcons.search,
+            onChanged: (_) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 250), () {
+                if (mounted) _reload(resetDay: true);
+              });
+            },
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppHistoryDates(
+            value: _dates,
+            onChanged: (value) {
+              _dates = value;
+              _reload(resetDay: true);
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (_day != null)
+            HistorySelectedDay(date: _day!, onBack: () => _selectDay(null)),
+          Expanded(
+            child: _grouped
+                ? HistoryDayList(
+                    key: ValueKey(_generation),
+                    load: (before) => ref
+                        .read(liteExpensesRepositoryProvider)
+                        .historyDays(
+                          search: _query,
+                          startDate: _dates.start,
+                          endDate: _dates.end,
+                          before: before,
+                        ),
+                    onOpen: _selectDay,
+                    totalLabel: 'Kul kharcha',
+                    secondaryLabel: 'Cash kharcha',
+                    extraLabel: 'Online kharcha',
+                    countLabel: 'kharchay',
+                    totalColor: AppColors.errorText,
+                    header: _periodHeader(),
+                  )
+                : HistoryPagedList<LiteExpense>(
+                    key: ValueKey(_generation),
+                    pageSize: 40,
+                    emptyMessage: 'Koi kharcha nahi.',
+                    load: _load,
+                    header: _periodHeader(),
+                    itemBuilder: (context, expense, previous) => AppDateGroup(
+                      date: expense.date,
+                      previous: previous?.date,
+                      child: ExpenseCard(
+                        expense: expense,
+                        onEdit: _busy || expense.cancelled
+                            ? null
+                            : () => _form(expense),
+                      ),
                     ),
                   ),
-                ),
-        ),
-      ],
-    ),
-  );
-
+          ),
+        ],
+      ),
+    );
+  }
 }

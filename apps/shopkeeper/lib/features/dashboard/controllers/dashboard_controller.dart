@@ -1,3 +1,6 @@
+import '../../../core/sync/bill_sync_service.dart'
+    show syncDataRevisionProvider;
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +13,7 @@ import '../../reports/models/lite_report.dart';
 final dashboardProvider = FutureProvider.autoDispose<DashboardData>((
   ref,
 ) async {
+  ref.watch(syncDataRevisionProvider);
   final dates = HistoryDates.period('Aaj');
   final now = DateTime.now().toUtc().add(const Duration(hours: 5));
   final midnight = DateTime.utc(now.year, now.month, now.day + 1);

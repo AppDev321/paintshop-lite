@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/sync/bill_sync_service.dart'
+    show syncDataRevisionProvider;
 import '../../subscription/data/license_write_guard.dart';
 import '../data/products_repository.dart';
 import '../models/product_item.dart';
@@ -23,8 +25,10 @@ class ProductsController extends AsyncNotifier<List<ProductItem>> {
   ProductsRepository get _repository => ref.read(productsRepositoryProvider);
 
   @override
-  Future<List<ProductItem>> build() =>
-      _repository.search(ref.watch(productsSearchProvider));
+  Future<List<ProductItem>> build() {
+    ref.watch(syncDataRevisionProvider);
+    return _repository.search(ref.watch(productsSearchProvider));
+  }
 
   Future<List<ProductItem>> next(String query, int offset) =>
       _repository.search(query, offset: offset);

@@ -1,13 +1,10 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show compute;
 
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../features/activation/data/activation_storage.dart';
 import 'app_database.dart';
-
-String _encodeOperation(Map<String, Object?> row) => jsonEncode(row);
 
 class OperationRecorder {
   OperationRecorder(this.db);
@@ -25,10 +22,8 @@ class OperationRecorder {
     Map<String, Object?>? before,
     String? reason,
   }) async {
-    final encoded = await compute(_encodeOperation, payload);
-    final previous = before == null
-        ? null
-        : await compute(_encodeOperation, before);
+    final encoded = jsonEncode(payload);
+    final previous = before == null ? null : jsonEncode(before);
     await db.customStatement(
       '''INSERT INTO audit_history
       (id,shop_id,device_id,entity_type,entity_id,action,before_data,after_data,reason,created_at,updated_at)

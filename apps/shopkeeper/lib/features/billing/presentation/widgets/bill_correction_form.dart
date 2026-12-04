@@ -71,10 +71,8 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
       product = await showAppBottomSheet<ProductItem>(
         context,
         title: 'Maal Select Karein',
-        builder: (_) => BillProductPicker(
-          search: widget.search,
-          create: widget.create,
-        ),
+        builder: (_) =>
+            BillProductPicker(search: widget.search, create: widget.create),
       );
       if (!mounted || product == null) return;
     }
@@ -122,17 +120,21 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
       discount = null;
     }
     final b = widget.bill;
-    final linesValid = _lines.isNotEmpty &&
+    final linesValid =
+        _lines.isNotEmpty &&
         _lines.length <= 1000 &&
-        _lines.every((line) =>
-            line.quantity > 0 &&
-            line.quantity <= 999999999 &&
-            line.rate > 0 &&
-            line.rate <= 999999999);
+        _lines.every(
+          (line) =>
+              line.quantity > 0 &&
+              line.quantity <= 999999999 &&
+              line.rate > 0 &&
+              line.rate <= 999999999,
+        );
     final subtotal = linesValid
         ? _lines.fold<int>(0, (sum, line) => sum + line.total)
         : 0;
-    final total = discount == null ||
+    final total =
+        discount == null ||
             !linesValid ||
             subtotal > 99999999999 ||
             discount > subtotal
@@ -154,16 +156,19 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
       }
     }
     final adjustedPaid = b.summary.paid - refund + (additional ?? 0);
-    final remainingDue = total == null ? 0 : total-adjustedPaid;
-    final paymentValid = additional != null && additional <= maximumReceipt &&
+    final remainingDue = total == null ? 0 : total - adjustedPaid;
+    final paymentValid =
+        additional != null &&
+        additional <= maximumReceipt &&
         (maximumReceipt == 0 || _onCredit || additional > 0);
-    final valid = total != null &&
+    final valid =
+        total != null &&
         paymentValid &&
         remainingDue >= 0 &&
         (b.customerCurrentDue == null
             ? remainingDue == 0
             : b.customerCurrentDue! + remainingDue - b.summary.due >= 0) &&
-        (_changed || discount != b.discount || (additional ?? 0) > 0);
+        (_changed || discount != b.discount || additional > 0);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,7 +258,10 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
             ],
           ),
           if (maximumReceipt > 0) ...[
-            AppAmountRow(label: 'Ab zyada se zyada wasooli', amount: maximumReceipt),
+            AppAmountRow(
+              label: 'Ab zyada se zyada wasooli',
+              amount: maximumReceipt,
+            ),
             if (!_onCredit)
               AppTextField(
                 label: 'Ab wasool karein (Rs.)',
@@ -276,10 +284,16 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           ],
         ],
         if (total != null && b.customerCurrentDue != null) ...[
-          AppAmountRow(label: 'Customer ka mojooda udhar', amount: b.customerCurrentDue!),
+          AppAmountRow(
+            label: 'Customer ka mojooda udhar',
+            amount: b.customerCurrentDue!,
+          ),
           if (paymentValid)
-            AppAmountRow(label: 'Correction ke baad kul udhar',
-              amount: b.customerCurrentDue! + remainingDue - b.summary.due, strong: true),
+            AppAmountRow(
+              label: 'Correction ke baad kul udhar',
+              amount: b.customerCurrentDue! + remainingDue - b.summary.due,
+              strong: true,
+            ),
           if (maximumReceipt < gap)
             const Text('Khata ki pehle wali wasooli dobara nahi li jayegi.'),
         ],
@@ -329,13 +343,15 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
                         ],
                       ),
                     );
-                    if (confirmed != true || !mounted) return;
+                    if (confirmed != true || !context.mounted) return;
                   }
                   Navigator.pop<BillDiscountCorrection>(context, (
                     discount: discount!,
                     reason: _reason.text.trim(),
                     lines: _changed ? List<BillLine>.of(_lines) : null,
-                    additional: amount > 0 ? LitePayment(_method, amount) : null,
+                    additional: amount > 0
+                        ? LitePayment(_method, amount)
+                        : null,
                     refund: refund > 0 ? LitePayment(_method, refund) : null,
                   ));
                 }

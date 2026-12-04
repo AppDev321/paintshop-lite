@@ -64,10 +64,8 @@ class _ReturnFormState extends State<ReturnForm> {
     final result = await showAppBottomSheet<ReturnLine>(
       context,
       title: 'Wapsi ka maal',
-      builder: (_) => ReturnLineForm(
-        item: item,
-        initialQuantity: existing?.quantity,
-      ),
+      builder: (_) =>
+          ReturnLineForm(item: item, initialQuantity: existing?.quantity),
     );
     if (result != null && mounted) {
       setState(() {
@@ -130,22 +128,31 @@ class _ReturnFormState extends State<ReturnForm> {
               subtitle: Text(
                 '${formatReturnQuantity(line.quantity)} ${line.unit} · Rs. ${Money.format(line.amount)}',
               ),
-              onTap: () => _add(widget.items.firstWhere((i) => i.id == line.itemId), existing: line),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(
-                  tooltip: 'Tadaad edit karein',
-                  icon: const Icon(LucideIcons.pencil),
-                  onPressed: () => _add(widget.items.firstWhere((i) => i.id == line.itemId), existing: line),
-                ),
-                IconButton(
-                  tooltip: 'Maal hata dein',
-                  icon: const Icon(LucideIcons.x),
-                  onPressed: () => setState(() {
-                    _lines.remove(line);
-                    _suggest();
-                  }),
-                ),
-              ]),
+              onTap: () => _add(
+                widget.items.firstWhere((i) => i.id == line.itemId),
+                existing: line,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Tadaad edit karein',
+                    icon: const Icon(LucideIcons.pencil),
+                    onPressed: () => _add(
+                      widget.items.firstWhere((i) => i.id == line.itemId),
+                      existing: line,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Maal hata dein',
+                    icon: const Icon(LucideIcons.x),
+                    onPressed: () => setState(() {
+                      _lines.remove(line);
+                      _suggest();
+                    }),
+                  ),
+                ],
+              ),
             ),
           ),
         if (_lines.isNotEmpty) ...[
@@ -165,7 +172,9 @@ class _ReturnFormState extends State<ReturnForm> {
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
-          Text('Refund limit: Rs. ${Money.format((_total - (credit ?? 0)).clamp(0, widget.maximumRefund).toInt())}'),
+          Text(
+            'Refund limit: Rs. ${Money.format((_total - (credit ?? 0)).clamp(0, widget.maximumRefund).toInt())}',
+          ),
           AppTextField(
             label: 'Cash refund (Rs.)',
             controller: _cash,
@@ -184,7 +193,11 @@ class _ReturnFormState extends State<ReturnForm> {
               'Refund aur udhar adjustment kul wapsi aur available limits se zyada nahi ho sakte.',
             ),
           if (valid) ...[
-            AppAmountRow(label: 'Actual refund', amount: cash + online, strong: true),
+            AppAmountRow(
+              label: 'Actual refund',
+              amount: cash + online,
+              strong: true,
+            ),
             if (deduction > 0) ...[
               AppAmountRow(label: 'Refund mein katoti', amount: deduction),
               const Text('Yeh farq customer ko baad mein dena nahi hoga.'),
@@ -205,14 +218,23 @@ class _ReturnFormState extends State<ReturnForm> {
                       context: context,
                       builder: (dialogContext) => AlertDialog(
                         title: const Text('Kam refund confirm karein'),
-                        content: Text('Rs. ${Money.format(deduction)} refund mein katoti hogi. Yeh final settlement hai, baqi payment nahi.'),
+                        content: Text(
+                          'Rs. ${Money.format(deduction)} refund mein katoti hogi. Yeh final settlement hai, baqi payment nahi.',
+                        ),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Wapas')),
-                          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirm')),
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: const Text('Wapas'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: const Text('Confirm'),
+                          ),
                         ],
                       ),
                     );
-                    if (confirmed != true || !mounted) return;
+                    if (confirmed != true || !context.mounted) return;
                   }
                   Navigator.pop(
                     context,

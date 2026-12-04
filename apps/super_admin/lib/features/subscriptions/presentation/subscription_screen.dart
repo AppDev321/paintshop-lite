@@ -60,11 +60,6 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                             : 'Manage plans, renewals and upcoming due dates.',
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Refresh',
-                      onPressed: _refresh,
-                      icon: const Icon(Icons.refresh),
-                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xl),

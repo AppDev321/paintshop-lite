@@ -20,6 +20,17 @@ import '../../features/subscription/domain/shop_license.dart';
 Map<String, dynamic> _decodeSyncPayload(String raw) =>
     jsonDecode(raw) as Map<String, dynamic>;
 
+final syncDataRevisionProvider = NotifierProvider<SyncDataRevision, int>(
+  SyncDataRevision.new,
+);
+
+class SyncDataRevision extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void advance() => state++;
+}
+
 final billSyncServiceProvider = Provider<BillSyncService>(
   (ref) => BillSyncService(
     ref.watch(databaseProvider),
@@ -27,6 +38,9 @@ final billSyncServiceProvider = Provider<BillSyncService>(
     ref.watch(shopSetupProvider),
     () => ref.read(installationIdProvider.future),
     ref.watch(subscriptionAccessProvider),
+    onDataChanged: () {
+      if (ref.mounted) ref.read(syncDataRevisionProvider.notifier).advance();
+    },
   ),
 );
 
@@ -36,13 +50,15 @@ class BillSyncService {
     this._supabase,
     this._setup,
     this._installationId,
-    this._access,
-  );
+    this._access, {
+    this.onDataChanged,
+  });
   final AppDatabase _db;
   final SupabaseClient _supabase;
   final ShopSetupService _setup;
   final Future<String> Function() _installationId;
   final SubscriptionAccessController _access;
+  final void Function()? onDataChanged;
   Future<int>? _inFlight;
 
   static const _sales = {
@@ -438,7 +454,9 @@ class BillSyncService {
       if (claimed != 1) return uploaded;
       var stage = 'PAYLOAD';
       try {
-        final payload = await compute(_decodeSyncPayload, raw);
+        final payload = raw.length <= 2048
+            ? _decodeSyncPayload(raw)
+            : await compute(_decodeSyncPayload, raw);
         stage = 'REQUEST';
         final response = await _supabase
             .rpc(
@@ -523,137 +541,143 @@ class BillSyncService {
         return uploaded;
       }
     }
-    for (var page = 0; page < 10; page++) {
-      if (await _hasPending(d.shopId)) break;
-      final state = await _db
-          .customSelect(
-            'SELECT last_cursor FROM sync_state WHERE shop_id=?',
-            variables: [Variable(d.shopId)],
-          )
-          .getSingleOrNull();
-      final cursor = state?.read<int>('last_cursor') ?? 0;
-      final raw = await _supabase
-          .rpc(
-            'lite_sync_pull',
-            params: {
-              'p_installation_id': installation,
-              'p_cursor': cursor,
-              'p_limit': 100,
-            },
-          )
-          .timeout(const Duration(seconds: 30));
-      final response = Map<String, dynamic>.from(raw as Map);
-      if (response['shop_id'] != d.shopId ||
-          response['cursor'] is! int ||
-          (response['cursor'] as int) < cursor) {
-        throw StateError('Invalid sync page');
-      }
-      final next = response['cursor'] as int;
-      final hasMore = response['has_more'] == true;
-      if (hasMore && next == cursor) {
-        throw StateError('Sync cursor did not advance');
-      }
-      final devices = (response['devices'] as List)
-          .cast<Map<String, dynamic>>();
-      if (!devices.any(
-        (device) =>
-            device['id'] == d.deviceId &&
-            device['shop_id'] == d.shopId &&
-            device['device_code'] == d.deviceCode &&
-            device['status'] == 'active',
-      )) {
-        throw StateError('Active device missing from sync page');
-      }
-      final applied = await _db.transaction(() async {
-        if (await _hasPending(d.shopId)) return false;
-        final current = await _db
+    var dataChanged = false;
+    try {
+      for (var page = 0; page < 10; page++) {
+        if (await _hasPending(d.shopId)) break;
+        final state = await _db
             .customSelect(
               'SELECT last_cursor FROM sync_state WHERE shop_id=?',
               variables: [Variable(d.shopId)],
             )
             .getSingleOrNull();
-        if ((current?.read<int>('last_cursor') ?? 0) != cursor) return false;
-        await _apply(
-          'shops',
-          Map<String, dynamic>.from(response['shop'] as Map),
-          d,
-        );
-        for (final rawDevice in devices) {
-          final device = Map<String, dynamic>.from(rawDevice as Map);
-          if (device['id'] == d.deviceId) {
-            device['auth_user_id'] = d.authUserId;
-            device['installation_id'] = installation;
-          }
-          await _apply('shop_devices', device, d);
+        final cursor = state?.read<int>('last_cursor') ?? 0;
+        final raw = await _supabase
+            .rpc(
+              'lite_sync_pull',
+              params: {
+                'p_installation_id': installation,
+                'p_cursor': cursor,
+                'p_limit': 100,
+              },
+            )
+            .timeout(const Duration(seconds: 30));
+        final response = Map<String, dynamic>.from(raw as Map);
+        if (response['shop_id'] != d.shopId ||
+            response['cursor'] is! int ||
+            (response['cursor'] as int) < cursor) {
+          throw StateError('Invalid sync page');
         }
-        for (final rawChange in response['changes'] as List) {
-          final change = Map<String, dynamic>.from(rawChange as Map);
-          if (change['action'] == 'delete' &&
-              change['entity_type'] == 'bill_items') {
-            final id = change['entity_id'];
-            final version = change['version'];
-            if (id is! String ||
-                id.length != 36 ||
-                version is! int ||
-                version < 1 ||
-                change['row'] != null) {
-              throw StateError('Invalid bill item deletion');
-            }
-            await _db.customStatement(
-              'DELETE FROM bill_items WHERE shop_id=? AND id=? AND version<=?',
-              [d.shopId, id, version],
-            );
-            continue;
-          }
-          if (change['action'] != 'upsert') {
-            throw StateError(
-              'Unsupported cloud deletion; manual review required',
-            );
-          }
-          await _apply(
-            change['entity_type'] as String,
-            Map<String, dynamic>.from(change['row'] as Map),
-            d,
-          );
+        final next = response['cursor'] as int;
+        final hasMore = response['has_more'] == true;
+        if (hasMore && next == cursor) {
+          throw StateError('Sync cursor did not advance');
         }
-        await _db.customStatement(
-          'INSERT INTO sync_state(shop_id,last_cursor,last_synced_at) VALUES (?,?,?) ON CONFLICT(shop_id) DO UPDATE SET last_cursor=excluded.last_cursor,last_synced_at=excluded.last_synced_at',
-          [
-            d.shopId,
-            next,
-            hasMore ? null : DateTime.now().toUtc().toIso8601String(),
-          ],
-        );
-        if (!hasMore) {
-          final owner = await _db
+        final devices = (response['devices'] as List)
+            .cast<Map<String, dynamic>>();
+        if (!devices.any(
+          (device) =>
+              device['id'] == d.deviceId &&
+              device['shop_id'] == d.shopId &&
+              device['device_code'] == d.deviceCode &&
+              device['status'] == 'active',
+        )) {
+          throw StateError('Active device missing from sync page');
+        }
+        final applied = await _db.transaction(() async {
+          if (await _hasPending(d.shopId)) return false;
+          final current = await _db
               .customSelect(
-                "SELECT id FROM workers WHERE shop_id=? AND role='owner' AND status='active'",
+                'SELECT last_cursor FROM sync_state WHERE shop_id=?',
                 variables: [Variable(d.shopId)],
               )
               .getSingleOrNull();
-          if (owner == null) throw StateError('Shop owner missing');
-          await _db.customStatement(
-            'INSERT INTO shop_settings(shop_id,updated_at) VALUES (?,?) ON CONFLICT(shop_id) DO NOTHING',
-            [d.shopId, DateTime.now().toUtc().toIso8601String()],
+          if ((current?.read<int>('last_cursor') ?? 0) != cursor) return false;
+          await _apply(
+            'shops',
+            Map<String, dynamic>.from(response['shop'] as Map),
+            d,
           );
-          final seq = await _db
-              .customSelect(
-                "SELECT coalesce(max(CAST(substr(bill_number,length(?)+2) AS INTEGER)),0)+1 AS next FROM bills WHERE shop_id=? AND device_id=? AND bill_number IS NOT NULL",
-                variables: [
-                  Variable(d.deviceCode),
-                  Variable(d.shopId),
-                  Variable(d.deviceId),
-                ],
-              )
-              .getSingle();
+          for (final rawDevice in devices) {
+            final device = Map<String, dynamic>.from(rawDevice as Map);
+            if (device['id'] == d.deviceId) {
+              device['auth_user_id'] = d.authUserId;
+              device['installation_id'] = installation;
+            }
+            await _apply('shop_devices', device, d);
+          }
+          for (final rawChange in response['changes'] as List) {
+            final change = Map<String, dynamic>.from(rawChange as Map);
+            if (change['action'] == 'delete' &&
+                change['entity_type'] == 'bill_items') {
+              final id = change['entity_id'];
+              final version = change['version'];
+              if (id is! String ||
+                  id.length != 36 ||
+                  version is! int ||
+                  version < 1 ||
+                  change['row'] != null) {
+                throw StateError('Invalid bill item deletion');
+              }
+              await _db.customStatement(
+                'DELETE FROM bill_items WHERE shop_id=? AND id=? AND version<=?',
+                [d.shopId, id, version],
+              );
+              continue;
+            }
+            if (change['action'] != 'upsert') {
+              throw StateError(
+                'Unsupported cloud deletion; manual review required',
+              );
+            }
+            await _apply(
+              change['entity_type'] as String,
+              Map<String, dynamic>.from(change['row'] as Map),
+              d,
+            );
+          }
           await _db.customStatement(
-            'INSERT INTO local_device_state(device_id,next_bill_sequence,last_selected_worker_id) VALUES (?,?,?) ON CONFLICT(device_id) DO UPDATE SET next_bill_sequence=max(local_device_state.next_bill_sequence,excluded.next_bill_sequence)',
-            [d.deviceId, seq.read<int>('next'), owner.read<String>('id')],
+            'INSERT INTO sync_state(shop_id,last_cursor,last_synced_at) VALUES (?,?,?) ON CONFLICT(shop_id) DO UPDATE SET last_cursor=excluded.last_cursor,last_synced_at=excluded.last_synced_at',
+            [
+              d.shopId,
+              next,
+              hasMore ? null : DateTime.now().toUtc().toIso8601String(),
+            ],
           );
-        }
-        return true;
-      });
-      if (!applied || !hasMore) break;
+          if (!hasMore) {
+            final owner = await _db
+                .customSelect(
+                  "SELECT id FROM workers WHERE shop_id=? AND role='owner' AND status='active'",
+                  variables: [Variable(d.shopId)],
+                )
+                .getSingleOrNull();
+            if (owner == null) throw StateError('Shop owner missing');
+            await _db.customStatement(
+              'INSERT INTO shop_settings(shop_id,updated_at) VALUES (?,?) ON CONFLICT(shop_id) DO NOTHING',
+              [d.shopId, DateTime.now().toUtc().toIso8601String()],
+            );
+            final seq = await _db
+                .customSelect(
+                  "SELECT coalesce(max(CAST(substr(bill_number,length(?)+2) AS INTEGER)),0)+1 AS next FROM bills WHERE shop_id=? AND device_id=? AND bill_number IS NOT NULL",
+                  variables: [
+                    Variable(d.deviceCode),
+                    Variable(d.shopId),
+                    Variable(d.deviceId),
+                  ],
+                )
+                .getSingle();
+            await _db.customStatement(
+              'INSERT INTO local_device_state(device_id,next_bill_sequence,last_selected_worker_id) VALUES (?,?,?) ON CONFLICT(device_id) DO UPDATE SET next_bill_sequence=max(local_device_state.next_bill_sequence,excluded.next_bill_sequence)',
+              [d.deviceId, seq.read<int>('next'), owner.read<String>('id')],
+            );
+          }
+          return true;
+        });
+        dataChanged = dataChanged || (applied && next > cursor);
+        if (!applied || !hasMore) break;
+      }
+    } finally {
+      if (dataChanged) onDataChanged?.call();
     }
     return uploaded;
   }

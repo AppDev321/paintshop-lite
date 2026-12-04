@@ -13,7 +13,6 @@ import '../../features/subscription/domain/shop_license.dart';
 import '../router/app_router.dart';
 import '../../core/sync/bill_sync_service.dart';
 import '../../core/sync/sync_status_provider.dart';
-import '../../features/dashboard/controllers/dashboard_controller.dart';
 
 class RenewalLifecycle extends ConsumerStatefulWidget {
   const RenewalLifecycle({super.key, required this.child});
@@ -85,8 +84,13 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     }
   }
 
-  void _connectionChanged(List<ConnectivityResult> results, {bool force = false}) {
-    final connected = results.any((result) => result != ConnectivityResult.none);
+  void _connectionChanged(
+    List<ConnectivityResult> results, {
+    bool force = false,
+  }) {
+    final connected = results.any(
+      (result) => result != ConnectivityResult.none,
+    );
     final changed = connected != _connected;
     _connected = connected;
     ref.read(syncActivityProvider.notifier).connection(connected);
@@ -111,7 +115,9 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
       final access = await ref
           .read(subscriptionAccessProvider)
           .check(shopId: details.shopId, deviceId: details.deviceId);
-      if (!mounted || !_foreground || !_connected ||
+      if (!mounted ||
+          !_foreground ||
+          !_connected ||
           !access.canWrite ||
           access.license?.connectivityMode != ConnectivityMode.onlineOffline) {
         return;
@@ -120,7 +126,6 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
       ref.read(syncActivityProvider.notifier).syncing(true);
       await ref.read(billSyncServiceProvider).syncPendingBills();
       if (!mounted) return;
-      ref.invalidate(dashboardProvider);
       ref.read(appRouterProvider).refresh();
     } catch (_) {
     } finally {

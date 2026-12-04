@@ -1,3 +1,5 @@
+import '../../../core/sync/bill_sync_service.dart'
+    show syncDataRevisionProvider;
 import '../../../core/widgets/app_date_group.dart';
 
 import 'dart:async';
@@ -42,12 +44,15 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   String _query = '';
   String? _day;
 
-  bool get _grouped => _day == null &&
-      (_dates.start.isEmpty || _dates.start != _dates.end);
+  bool get _grouped =>
+      _day == null && (_dates.start.isEmpty || _dates.start != _dates.end);
 
-  Future<List<ReturnRecord>> _load(int offset) =>
-      ref.read(returnsControllerProvider).list(
-        _query, offset: offset, limit: 41,
+  Future<List<ReturnRecord>> _load(int offset) => ref
+      .read(returnsControllerProvider)
+      .list(
+        _query,
+        offset: offset,
+        limit: 41,
         startDate: _day ?? _dates.start,
         endDate: _day ?? _dates.end,
       );
@@ -135,8 +140,13 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   }
 
   Widget _periodHeader() => HistoryPeriodCard(
-    future: _consolidated ??= ref.read(liteReturnsRepositoryProvider)
-        .historyPeriod(search: _query, startDate: _day ?? _dates.start, endDate: _day ?? _dates.end),
+    future: _consolidated ??= ref
+        .read(liteReturnsRepositoryProvider)
+        .historyPeriod(
+          search: _query,
+          startDate: _day ?? _dates.start,
+          endDate: _day ?? _dates.end,
+        ),
     title: _day != null ? 'Din ka kul hisaab' : '${_dates.label} ka kul hisaab',
     countLabel: 'Kul wapsiyan',
     totalLabel: 'Kul wapsi',
@@ -147,6 +157,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(syncDataRevisionProvider, (_, _) => _reload());
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -184,31 +195,38 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
             child: _grouped
                 ? HistoryDayList(
                     key: ValueKey(_generation),
-                    load: (before) => ref.read(liteReturnsRepositoryProvider)
-                        .historyDays(search: _query, startDate: _dates.start,
-                          endDate: _dates.end, before: before),
+                    load: (before) => ref
+                        .read(liteReturnsRepositoryProvider)
+                        .historyDays(
+                          search: _query,
+                          startDate: _dates.start,
+                          endDate: _dates.end,
+                          before: before,
+                        ),
                     onOpen: _selectDay,
                     totalLabel: 'Kul wapsi',
                     secondaryLabel: 'Refund diya',
                     countLabel: 'wapsi',
-                      header: _periodHeader(),
+                    header: _periodHeader(),
                     secondaryColor: AppColors.errorText,
                   )
                 : HistoryPagedList<ReturnRecord>(
                     key: ValueKey(_generation),
                     pageSize: 40,
                     emptyMessage: 'Abhi koi maal wapsi nahi.',
-                      header: _periodHeader(),
+                    header: _periodHeader(),
                     load: _load,
                     itemBuilder: (context, record, previous) => AppDateGroup(
                       date: record.date,
                       previous: previous?.date,
                       child: ReturnHistoryCard(
                         record: record,
-                        onOpenBill: record.billId == null ? null : () async {
-                          await openBillDetails(context, record.billId!);
-                          if (mounted) _reload();
-                        },
+                        onOpenBill: record.billId == null
+                            ? null
+                            : () async {
+                                await openBillDetails(context, record.billId!);
+                                if (mounted) _reload();
+                              },
                         onPrint: _busy ? null : () => _print(record),
                       ),
                     ),

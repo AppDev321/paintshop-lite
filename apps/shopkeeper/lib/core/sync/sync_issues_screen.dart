@@ -1,14 +1,12 @@
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../database/database_provider.dart';
-import '../../features/activation/data/shop_setup_service.dart';
 import '../theme/app_spacing.dart';
 import '../utils/shop_date_time.dart';
 import '../widgets/app_feedback.dart';
 import 'bill_sync_service.dart';
 import 'sync_status_provider.dart';
+import 'sync_issue_repository.dart';
 
 class SyncIssuesScreen extends ConsumerStatefulWidget {
   const SyncIssuesScreen({super.key});
@@ -40,18 +38,12 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
       }
     });
     try {
-      final details = await ref.read(shopSetupProvider).details();
-      if (!mounted) return;
       final rows = await ref
-          .read(databaseProvider)
-          .customSelect(
-            "SELECT o.id,o.operation_type,o.entity_id,o.status,o.last_error,o.attempt_count,o.created_at FROM sync_outbox o WHERE o.shop_id=? AND o.status IN ('failed','conflict') ORDER BY o.rowid LIMIT 30 OFFSET ?",
-            variables: [Variable(details.shopId), Variable(_rows.length)],
-          )
-          .get();
+          .read(syncIssueRepositoryProvider)
+          .list(offset: _rows.length);
       if (!mounted) return;
       setState(() {
-        _rows.addAll(rows.map((r) => r.data));
+        _rows.addAll(rows);
         _more = rows.length == 30;
       });
     } catch (_) {
@@ -65,13 +57,7 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     if (_loading || row['status'] != 'failed') return;
     setState(() => _loading = true);
     try {
-      final details = await ref.read(shopSetupProvider).details();
-      if (!mounted) return;
-      final db = ref.read(databaseProvider);
-      await db.customStatement(
-        "UPDATE sync_outbox SET next_retry_at=NULL WHERE shop_id=? AND id=? AND status='failed'",
-        [details.shopId, row['id']],
-      );
+      await ref.read(syncIssueRepositoryProvider).makeRetryable(row['id']);
       if (!mounted) return;
       await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
       if (mounted) ref.invalidate(syncStatusProvider);
