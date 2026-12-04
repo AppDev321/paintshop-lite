@@ -35,8 +35,8 @@ BEGIN
  END IF;
  opening:=p_type IN ('opening_due','opening_payable','opening_advance');
  typ:=CASE WHEN opening THEN p_type ELSE p_payload->>'payment_type' END;
- IF NOT ((opening AND (typ='opening_advance' OR (painter AND typ='opening_payable') OR (NOT painter AND typ='opening_due')))
- OR (p_type=tbl AND typ='advance')) THEN RAISE EXCEPTION 'SYNC_UNSUPPORTED_KHATA_OPERATION'; END IF;
+ IF NOT coalesce(((opening AND (typ='opening_advance' OR (painter AND typ='opening_payable') OR (NOT painter AND typ='opening_due')))
+ OR (p_type=tbl AND typ='advance')),false) THEN RAISE EXCEPTION 'SYNC_UNSUPPORTED_KHATA_OPERATION'; END IF;
  amount:=(p_payload->>'amount')::bigint;
  IF amount IS NULL OR amount<=0 OR amount>99999999999 THEN RAISE EXCEPTION 'SYNC_INVALID_AMOUNT'; END IF;
  IF p_payload ? 'allocations' AND p_payload->'allocations' IS DISTINCT FROM '[]'::jsonb THEN
@@ -61,7 +61,7 @@ BEGIN
  END IF;
  posting:=p_payload->'ledger';
  IF jsonb_typeof(posting) IS DISTINCT FROM 'object' OR posting->>'reversal_of_id' IS NOT NULL
- OR posting->>'transaction_type' IS DISTINCT FROM CASE WHEN opening THEN typ WHEN painter THEN 'painter_advance' ELSE 'customer_advance' END
+ OR posting->>'transaction_type' IS DISTINCT FROM (CASE WHEN opening THEN typ WHEN painter THEN 'painter_advance' ELSE 'customer_advance' END)
  OR jsonb_typeof(posting->'entries') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'SYNC_INVALID_LEDGER'; END IF;
  IF jsonb_array_length(posting->'entries')<>2 THEN RAISE EXCEPTION 'SYNC_INVALID_LEDGER'; END IF;
  tx_id:=(posting->>'id')::uuid; tx_date:=(posting->>'business_date')::date;
