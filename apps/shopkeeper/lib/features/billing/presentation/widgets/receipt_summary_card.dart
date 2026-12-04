@@ -43,9 +43,8 @@ class ReceiptSummaryCard extends StatelessWidget {
           runSpacing: AppSpacing.xs,
           children: [
             if (bill.corrections.isNotEmpty)
-              receiptChip(context, 'Correction: ${bill.corrections.length}'),
-            if (bill.returns.isNotEmpty)
-              receiptChip(context, 'Maal wapsi: ${bill.returns.length}'),
+              receiptChip(context, 'Bill mein correction'),
+            if (bill.returns.isNotEmpty) receiptChip(context, 'Maal wapsi hui'),
           ],
         ),
       ],
@@ -75,7 +74,7 @@ class ReceiptSummaryCard extends StatelessWidget {
       ReportMetrics(
         items: [
           ReportMetric(
-            'Net bill wasooli',
+            'Refund ke baad wasooli',
             bill.netBillReceived,
             color: theme.colorScheme.primary,
           ),

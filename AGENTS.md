@@ -115,3 +115,6 @@ Local writes verify the stored signed license without waiting for renewal. The f
 
 ## Implementation checkpoint — code optimization
 Extracted Shopkeeper billing, catalogue and report widgets and Super Admin authentication, shop forms and device cards while preserving their controls and layout. Committed sync pages refresh affected visible data, and short financial subtotals and small metadata payloads avoid isolate startup. SQLite, Supabase and license contracts are unchanged. Low-memory device profiling and full visual comparison remain pending.
+
+## Implementation checkpoint — final UI consistency audit
+Receipt labels distinguish retained bill receipts from refunds and outstanding dues. Sale correction chips reflect increases, decreases and unchanged bill amounts. The shared bottom sheet handles short keyboard viewports. Temporary checks cover scaled text, landscape keyboard and bounded pagination. Device printing and live activation remain separate from these checks.

@@ -46,12 +46,14 @@ class _CorrectionCard extends StatelessWidget {
         ? 'Bill kam hua'
         : correction.additional > 0 || correction.refund > 0
         ? 'Payment update'
-        : 'Bill update';
+        : 'Bill ki raqam wahi hai';
     final color = delta == null || delta == 0
         ? theme.colorScheme.primary
-        : delta > 0 ? AppColors.successText : AppColors.warningText;
-    final hasItems = correction.beforeItems.isNotEmpty ||
-        correction.afterItems.isNotEmpty;
+        : delta > 0
+        ? theme.colorScheme.primary
+        : AppColors.warningText;
+    final hasItems =
+        correction.beforeItems.isNotEmpty || correction.afterItems.isNotEmpty;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
@@ -78,7 +80,7 @@ class _CorrectionCard extends StatelessWidget {
           Text(correction.date, style: theme.textTheme.bodySmall),
           const SizedBox(height: AppSpacing.sm),
           if (before != null && after != null && before == after)
-            receiptAmountTable(context, [('Bill (unchanged)', after)])
+            receiptAmountTable(context, [('Bill ki raqam', after)])
           else
             receiptAmountTable(context, [
               if (before != null) ('Pehle bill', before),
@@ -89,8 +91,7 @@ class _CorrectionCard extends StatelessWidget {
             receiptAmountTable(context, [
               if (correction.additional > 0)
                 ('Mazeed wasool', correction.additional),
-              if (correction.refund > 0)
-                ('Refund diya', correction.refund),
+              if (correction.refund > 0) ('Refund diya', correction.refund),
             ]),
           ],
           if (hasItems)
@@ -99,17 +100,29 @@ class _CorrectionCard extends StatelessWidget {
               childrenPadding: const EdgeInsets.only(bottom: AppSpacing.xs),
               shape: const Border(),
               collapsedShape: const Border(),
-              title: Text('Maal ki tabdeeli', style: theme.textTheme.bodyMedium),
+              title: Text(
+                'Maal ki tabdeeli',
+                style: theme.textTheme.bodyMedium,
+              ),
               children: [
                 if (correction.beforeItems.isNotEmpty)
-                  _ItemSnapshot(label: 'Pehle ka maal', items: correction.beforeItems),
+                  _ItemSnapshot(
+                    label: 'Pehle ka maal',
+                    items: correction.beforeItems,
+                  ),
                 if (correction.afterItems.isNotEmpty)
-                  _ItemSnapshot(label: 'Updated maal', items: correction.afterItems),
+                  _ItemSnapshot(
+                    label: 'Updated maal',
+                    items: correction.afterItems,
+                  ),
               ],
             ),
           if (correction.reason.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xs),
-            Text('Wajah: ${correction.reason}', style: theme.textTheme.bodySmall),
+            Text(
+              'Wajah: ${correction.reason}',
+              style: theme.textTheme.bodySmall,
+            ),
           ],
         ],
       ),
@@ -139,7 +152,9 @@ class _ItemSnapshot extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: Text(item.name, style: theme.textTheme.bodySmall)),
+                  Expanded(
+                    child: Text(item.name, style: theme.textTheme.bodySmall),
+                  ),
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(
                     child: Text(

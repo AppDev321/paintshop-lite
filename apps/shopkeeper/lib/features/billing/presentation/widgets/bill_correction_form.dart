@@ -252,10 +252,10 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
               const CorrectionNotice(
                 'Sahi payment likhein. Zero payment ke liye Udhar select karein.',
               ),
-            if (paymentValid && (additional ?? 0) > 0)
+            if (paymentValid && additional > 0)
               CorrectionMoney(
                 label: 'Mazeed wasool',
-                amount: additional!,
+                amount: additional,
                 outgoing: false,
               ),
           ],
@@ -273,7 +273,9 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
         ],
         if (total != null && b.customerCurrentDue != null) ...[
           if (maximumReceipt < gap)
-            const CorrectionNotice('Khata ki pehle wali wasooli dobara nahi li jayegi.'),
+            const CorrectionNotice(
+              'Khata ki pehle wali wasooli dobara nahi li jayegi.',
+            ),
         ],
         if (total != null &&
             paymentValid &&
@@ -288,53 +290,54 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
             'Pehle ki wasooli ki wajah se customer ka balance negative ho jayega.',
           ),
         if (b.commissions.isNotEmpty)
-          const CorrectionNotice('Painter commission aur uski payment nahi badlegi.', neutral: true),
+          const CorrectionNotice(
+            'Painter commission aur uski payment nahi badlegi.',
+            neutral: true,
+          ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(label: 'Wajah (optional)', controller: _reason),
       ],
     );
     final save = AppButton(
-          label: 'Correction Save Karein',
-          icon: LucideIcons.check,
-          fullWidth: true,
-          onPressed: valid
-              ? () async {
-                  final amount = additional ?? 0;
-                  if (refund > 0 || amount > 0) {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Payment confirm karein'),
-                        content: Text(
-                          refund > 0
-                              ? 'Customer ko Rs. ${Money.format(refund)} refund de diya hai?'
-                              : 'Customer se Rs. ${Money.format(amount)} wasool kar liye hain?',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Wapas'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('Confirm'),
-                          ),
-                        ],
+      label: 'Correction Save Karein',
+      icon: LucideIcons.check,
+      fullWidth: true,
+      onPressed: valid
+          ? () async {
+              final amount = additional ?? 0;
+              if (refund > 0 || amount > 0) {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Payment confirm karein'),
+                    content: Text(
+                      refund > 0
+                          ? 'Customer ko Rs. ${Money.format(refund)} refund de diya hai?'
+                          : 'Customer se Rs. ${Money.format(amount)} wasool kar liye hain?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Wapas'),
                       ),
-                    );
-                    if (confirmed != true || !context.mounted) return;
-                  }
-                  Navigator.pop<BillDiscountCorrection>(context, (
-                    discount: discount!,
-                    reason: _reason.text.trim(),
-                    lines: _changed ? List<BillLine>.of(_lines) : null,
-                    additional: amount > 0
-                        ? LitePayment(_method, amount)
-                        : null,
-                    refund: refund > 0 ? LitePayment(_method, refund) : null,
-                  ));
-                }
-              : null,
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Confirm'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed != true || !context.mounted) return;
+              }
+              Navigator.pop<BillDiscountCorrection>(context, (
+                discount: discount!,
+                reason: _reason.text.trim(),
+                lines: _changed ? List<BillLine>.of(_lines) : null,
+                additional: amount > 0 ? LitePayment(_method, amount) : null,
+                refund: refund > 0 ? LitePayment(_method, refund) : null,
+              ));
+            }
+          : null,
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -344,7 +347,11 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [body, const SizedBox(height: AppSpacing.sm), save],
+              children: [
+                body,
+                const SizedBox(height: AppSpacing.sm),
+                save,
+              ],
             ),
           );
         }
@@ -355,7 +362,8 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 child: body,
               ),
             ),

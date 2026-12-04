@@ -21,6 +21,30 @@ Future<T?> showAppBottomSheet<T>(
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
       final height = MediaQuery.sizeOf(context).height;
       final available = (constraints.maxHeight - keyboard).clamp(0.0, height);
+      final compact = keyboard > 0 && available < 144;
+      final header = Row(
+        children: [
+          Expanded(
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          ),
+          IconButton(
+            tooltip: 'Band karein',
+            onPressed: () => Navigator.pop(sheetContext),
+            icon: const Icon(LucideIcons.x),
+          ),
+        ],
+      );
+      final content = builder(sheetContext);
+      final body = scrollContent
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.only(
+                top: AppSpacing.sm,
+                bottom: AppSpacing.md,
+              ),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: content,
+            )
+          : content;
       return Padding(
         padding: EdgeInsets.only(bottom: keyboard),
         child: ConstrainedBox(
@@ -30,45 +54,34 @@ Future<T?> showAppBottomSheet<T>(
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 AppSpacing.lg,
                 0,
                 AppSpacing.lg,
-                AppSpacing.lg,
+                compact ? 0 : AppSpacing.lg,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Band karein',
-                        onPressed: () => Navigator.pop(sheetContext),
-                        icon: const Icon(LucideIcons.x),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Flexible(
-                    child: !scrollContent ? builder(sheetContext) : SingleChildScrollView(
-                      padding: const EdgeInsets.only(
-                        top: AppSpacing.sm,
-                        bottom: AppSpacing.md,
-                      ),
+              child: compact && scrollContent
+                  ? SingleChildScrollView(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
-                      child: builder(sheetContext),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [header, content],
+                      ),
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (compact)
+                          Flexible(child: SingleChildScrollView(child: header))
+                        else ...[
+                          header,
+                          const SizedBox(height: AppSpacing.md),
+                        ],
+                        Flexible(child: body),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),
