@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -14,7 +15,7 @@ class OperationRecorder {
 
   Future<void> record(
     ActivationDetails d,
-    String workerId,
+    String? workerId,
     String now,
     String op,
     String type,
@@ -23,20 +24,20 @@ class OperationRecorder {
     Map<String, Object?>? before,
     String? reason,
   }) async {
-    final encoded = jsonEncode(payload);
+    final encoded = await Isolate.run(() => jsonEncode(payload));
+    final previous = before == null ? null : await Isolate.run(() => jsonEncode(before));
     await db.customStatement(
       '''INSERT INTO audit_history
-      (id,shop_id,worker_id,device_id,entity_type,entity_id,action,before_data,after_data,reason,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
+      (id,shop_id,device_id,entity_type,entity_id,action,before_data,after_data,reason,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
       [
         _uuid.v4(),
         d.shopId,
-        workerId,
         d.deviceId,
         type,
         entity,
         type,
-        before == null ? null : jsonEncode(before),
+        previous,
         encoded,
         reason,
         now,

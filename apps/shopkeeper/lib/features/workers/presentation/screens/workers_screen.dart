@@ -124,7 +124,7 @@ class _WorkersContent extends StatelessWidget {
             label: 'Naya Worker',
             icon: Icons.person_add_outlined,
             fullWidth: true,
-            onPressed: state.busy || !state.isOwner
+            onPressed: state.busy
                 ? null
                 : () => _edit(context),
           ),
@@ -133,7 +133,7 @@ class _WorkersContent extends StatelessWidget {
       final worker = state.workers[index - 1];
       return WorkerCard(
         worker: worker,
-        canManage: state.isOwner,
+        canManage: true,
         busy: state.busy,
         onAction: (action) => _action(context, worker, action),
       );

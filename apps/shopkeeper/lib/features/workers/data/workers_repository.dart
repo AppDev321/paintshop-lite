@@ -37,25 +37,22 @@ class WorkersRepository {
         .get();
   }
 
-  Future<QueryRow> _actor(ActivationDetails details) async {
-    final rows = await _query(
-      '''SELECT w.id, w.role FROM local_device_state s
-         JOIN shop_devices d ON d.id = s.device_id
-         JOIN workers w ON w.id = s.last_selected_worker_id
-           AND w.shop_id = d.shop_id
-         WHERE d.id = ? AND d.shop_id = ? AND d.auth_user_id = ?
-           AND d.status = 'active' AND w.status = 'active' ''',
-      [details.deviceId, details.shopId, details.authUserId],
+  Future<QueryRow> _device(ActivationDetails details) async {
+    final rows=await _query(
+      '''SELECT s.last_selected_worker_id FROM shop_devices d
+         JOIN shops sh ON sh.id=d.shop_id
+         JOIN local_device_state s ON s.device_id=d.id
+         WHERE d.id=? AND d.shop_id=? AND d.auth_user_id=?
+           AND d.status='active' AND sh.status='active' ''',
+      [details.deviceId,details.shopId,details.authUserId],
     );
-    if (rows.length != 1) {
-      throw StateError('Worker dobara select karein.');
-    }
+    if(rows.length!=1)throw StateError('Shop ya device verify nahi hui.');
     return rows.single;
   }
 
   Future<List<WorkerSummary>> list() async {
     final details = await _setup.details();
-    final actor = await _actor(details);
+    final device = await _device(details);
     final rows = await _query(
       '''SELECT w.id, w.name, w.phone, w.role, w.status
          FROM workers w
@@ -64,7 +61,7 @@ class WorkersRepository {
            w.name COLLATE NOCASE''',
       [details.shopId],
     );
-    final selected = actor.read<String>('id');
+    final selected = device.readNullable<String>('last_selected_worker_id');
     return rows
         .map(
           (row) => WorkerSummary(
@@ -82,18 +79,14 @@ class WorkersRepository {
   Future<void> select(String id) => _setup.selectWorker(id);
 
   Future<void> _mutate(
-    Future<void> Function(ActivationDetails, String, String, String) action,
+    Future<void> Function(ActivationDetails, String, String) action,
   ) async {
     final details = await _setup.details();
     await _guard.requireWrite(shopId: details.shopId);
     await _db.transaction(() async {
-      final actor = await _actor(details);
-      if (actor.read<String>('role') != 'owner') {
-        throw StateError('Sirf malik worker manage kar sakta hai.');
-      }
+      await _device(details);
       await action(
         details,
-        actor.read<String>('id'),
         DateTime.now().toUtc().toIso8601String(),
         _uuid.v4(),
       );
@@ -137,7 +130,7 @@ class WorkersRepository {
   }
 
   Future<void> add(WorkerDetails input) =>
-      _mutate((details, actor, now, operation) async {
+      _mutate((details, now, operation) async {
         final worker = _validate(input);
         final id = _uuid.v4();
         await _uniqueName(details, worker.name, id);
@@ -156,7 +149,7 @@ class WorkersRepository {
         );
         await _recorder.record(
           details,
-          actor,
+          null,
           now,
           operation,
           'create_worker',
@@ -173,7 +166,6 @@ class WorkersRepository {
 
   Future<void> edit(String id, WorkerDetails input) => _mutate((
     details,
-    actor,
     now,
     operation,
   ) async {
@@ -193,7 +185,7 @@ class WorkersRepository {
     );
     await _recorder.record(
       details,
-      actor,
+      null,
       now,
       operation,
       'edit_worker',
@@ -213,7 +205,6 @@ class WorkersRepository {
 
   Future<void> setActive(String id, bool active) => _mutate((
     details,
-    actor,
     now,
     operation,
   ) async {
@@ -237,7 +228,7 @@ class WorkersRepository {
     }
     await _recorder.record(
       details,
-      actor,
+      null,
       now,
       operation,
       'worker_status',

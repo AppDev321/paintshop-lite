@@ -41,20 +41,14 @@ class ProductsRepository {
       )
       .get();
 
-  Future<String> _actor(ActivationDetails d) async {
-    final rows = await _query(
-      '''SELECT w.id FROM local_device_state s
-         JOIN shop_devices d ON d.id = s.device_id
-         JOIN workers w ON w.shop_id = d.shop_id
-           AND w.id = s.last_selected_worker_id
-         WHERE d.id = ? AND d.shop_id = ? AND d.auth_user_id = ?
-           AND d.status = 'active' AND w.status = 'active' ''',
-      [d.deviceId, d.shopId, d.authUserId],
+  Future<void> _verifyDevice(ActivationDetails d) async {
+    final rows=await _query(
+      '''SELECT d.id FROM shop_devices d JOIN shops s ON s.id=d.shop_id
+         WHERE d.id=? AND d.shop_id=? AND d.auth_user_id=?
+         AND d.status='active' AND s.status='active' ''',
+      [d.deviceId,d.shopId,d.authUserId],
     );
-    if (rows.length != 1) {
-      throw StateError('Worker dobara select karein.');
-    }
-    return rows.single.read<String>('id');
+    if(rows.length!=1)throw StateError('Shop ya device verify nahi hui.');
   }
 
   Future<List<ProductItem>> search(
@@ -63,7 +57,7 @@ class ProductsRepository {
     bool activeOnly = false,
   }) async {
     final d = await _setup.details();
-    await _actor(d);
+    await _verifyDevice(d);
     final words = search
         .trim()
         .toLowerCase()
@@ -114,7 +108,6 @@ class ProductsRepository {
         .toList();
   }
 
-  // Table names are internal constants, never user input.
   Future<String?> _lookup(
     String table,
     String shop,
@@ -161,7 +154,7 @@ class ProductsRepository {
     final d = await _setup.details();
     await _guard.requireWrite(shopId: d.shopId);
     await _db.transaction(() async {
-      final actor = await _actor(d);
+      await _verifyDevice(d);
       final now = DateTime.now().toUtc().toIso8601String();
       QueryRow? previous;
       if (id != null) {
@@ -277,7 +270,7 @@ class ProductsRepository {
       }
       await _recorder.record(
         d,
-        actor,
+        null,
         now,
         _uuid.v4(),
         previous == null ? 'create_product' : 'edit_product',
