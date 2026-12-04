@@ -28,6 +28,23 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
   );
   final _reason = TextEditingController();
   bool _onCredit = false;
+  late final _additional = TextEditingController(
+    text: Money.format(widget.bill.summary.due.clamp(0, 99999999999).toInt()),
+  );
+
+  // Reset the suggested receipt whenever the bill amount changes.
+  void _suggestPayment() {
+    try {
+      final discount = Money.parse(_discount.text);
+      final subtotal = _lines.fold<int>(0, (sum, line) => sum + line.total);
+      final total = subtotal - discount;
+      final gap = (total - widget.bill.summary.paid)
+          .clamp(0, 99999999999).toInt();
+      _additional.text = Money.format(gap);
+    } on FormatException {
+      _additional.text = '0';
+    }
+  }
   PaymentMethod _method = PaymentMethod.cash;
   late final _lines=List<BillLine>.of(widget.bill.lines);
   bool _changed=false;
@@ -41,19 +58,20 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     }
     final line=await showAppBottomSheet<BillLine>(context,title:'Maal Add Karein',
       builder:(_)=>BillLineForm(product:product));
-    if(mounted && line!=null)setState((){_lines.add(line);_changed=true;});
+    if(mounted && line!=null)setState((){_lines.add(line);_changed=true;_suggestPayment();});
   }
 
   Future<void> _edit(int index) async {
     final line=await showAppBottomSheet<BillLine>(context,title:'Maal Edit Karein',
       builder:(_)=>BillLineForm(line:_lines[index]));
-    if(mounted && line!=null)setState((){_lines[index]=line;_changed=true;});
+    if(mounted && line!=null)setState((){_lines[index]=line;_changed=true;_suggestPayment();});
   }
 
   @override
   void dispose() {
     _discount.dispose();
     _reason.dispose();
+    _additional.dispose();
     super.dispose();
   }
 
@@ -73,14 +91,23 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     final total = discount == null || !linesValid || subtotal>99999999999 ||
         discount>subtotal ? null : subtotal-discount;
     final refund = total == null ? 0 : (b.summary.paid-total).clamp(0,b.summary.paid).toInt();
-    final increase = total == null ? 0 : (total-b.summary.total).clamp(0,99999999999).toInt();
-    final additional = _onCredit && b.customerCurrentDue != null ? 0 : increase;
-    final adjustedPaid = b.summary.paid - refund + additional;
+    final gap = total == null ? 0 : (total-b.summary.paid).clamp(0,99999999999).toInt();
+    int? additional = 0;
+    if (gap > 0 && !_onCredit) {
+      try {
+        additional = Money.parse(_additional.text);
+      } on FormatException {
+        additional = null;
+      }
+    }
+    final adjustedPaid = b.summary.paid - refund + (additional ?? 0);
     final remainingDue = total == null ? 0 : total-adjustedPaid;
-    final valid = total != null && remainingDue >= 0 &&
+    final paymentValid = additional != null && additional <= gap &&
+        (gap == 0 || _onCredit || additional > 0);
+    final valid = total != null && paymentValid && remainingDue >= 0 &&
         (b.customerCurrentDue==null ? remainingDue==0 :
           b.customerCurrentDue!+remainingDue-b.summary.due>=0) &&
-        (_changed || discount != b.discount);
+        (_changed || discount != b.discount || (additional ?? 0) > 0);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -99,7 +126,7 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           trailing:Row(mainAxisSize:MainAxisSize.min,children:[
             IconButton(tooltip:'Edit',icon:const Icon(LucideIcons.pencil),onPressed:()=>_edit(i)),
             IconButton(tooltip:'Remove',icon:const Icon(LucideIcons.trash2),
-              onPressed:()=>setState((){_lines.removeAt(i);_changed=true;})),
+              onPressed:()=>setState((){_lines.removeAt(i);_changed=true;_suggestPayment();})),
           ]),
         ),
         if(!linesValid || subtotal>99999999999)
@@ -110,13 +137,13 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           label: 'Discount (Rs.)',
           controller: _discount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(_suggestPayment),
         ),
         if (total != null)
           AppAmountRow(label: 'Naya total', amount: total, strong: true),
         if(refund>0)
           AppAmountRow(label:'Refund dena hai',amount:refund,strong:true),
-        if(increase>0 || refund>0) ...[
+        if(gap>0 || refund>0) ...[
           const SizedBox(height:AppSpacing.sm),
           Text(refund>0?'Refund ka tareeqa':'Mazeed payment ka tareeqa'),
           Wrap(spacing:AppSpacing.sm,children:[
@@ -124,16 +151,29 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
               ChoiceChip(label:Text(method==PaymentMethod.cash?'Cash':'Online'),
                 selected:(refund>0 || !_onCredit) && _method==method,
                 onSelected:(_)=>setState((){_method=method;_onCredit=false;})),
-            if(increase>0 && b.customerCurrentDue!=null)
+            if(gap>0 && b.customerCurrentDue!=null)
               ChoiceChip(label:const Text('Udhar'),selected:_onCredit,
                 onSelected:(_)=>setState(()=>_onCredit=true)),
           ]),
-          if(increase>0) AppAmountRow(label:'Mazeed wasool',amount:additional,strong:true),
-          if(increase>0 && _onCredit && b.customerCurrentDue!=null)
-            AppAmountRow(label:'Naya udhar',amount:increase),
+          if(gap>0) ...[
+            AppAmountRow(label:'Ada karne wali raqam',amount:gap),
+            if(!_onCredit)
+              AppTextField(
+                label:'Ab wasool karein (Rs.)',
+                controller:_additional,
+                keyboardType:const TextInputType.numberWithOptions(decimal:true),
+                onChanged:(_)=>setState((){}),
+              ),
+            if(!paymentValid)
+              const Text('Sahi payment likhein. Zero payment ke liye Udhar select karein.'),
+            if(paymentValid)
+              AppAmountRow(label:'Ab kul wasool (refund ke baad)',amount:adjustedPaid,strong:true),
+          ],
         ],
-        if(total!=null && b.customerCurrentDue!=null)
+        if(total!=null && paymentValid && b.customerCurrentDue!=null)
           AppAmountRow(label:'Bill ka baqi udhar',amount:remainingDue),
+        if(total!=null && paymentValid && b.customerCurrentDue==null && remainingDue>0)
+          const Text('Cash customer ka bill poora ada karein.'),
         if(total!=null && !valid && b.customerCurrentDue!=null &&
           b.customerCurrentDue!+remainingDue-b.summary.due<0)
           const Text('Pehle ki wasooli ki wajah se customer ka balance negative ho jayega.'),
@@ -148,7 +188,7 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           fullWidth: true,
           onPressed: valid
               ? () async {
-                  final amount = additional;
+                  final amount = additional ?? 0;
                   if (refund > 0 || amount > 0) {
                     final confirmed = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
                       title:const Text('Payment confirm karein'),
