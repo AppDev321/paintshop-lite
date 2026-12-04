@@ -14,7 +14,6 @@ import '../../features/subscription/presentation/screens/subscription_screen.dar
 import '../../features/subscription/presentation/screens/offline_license_import_screen.dart';
 import '../../features/activation/data/shop_setup_service.dart';
 import '../../features/activation/presentation/screens/initial_shop_setup_screen.dart';
-import '../../features/workers/presentation/screens/worker_selection_screen.dart';
 
 class StartupGuard {
   StartupGuard(this._ref);
@@ -23,7 +22,6 @@ class StartupGuard {
 
   static const renewalPath = '/license-renewal';
   static const startupPath = '/startup';
-  static const workerPath = '/select-worker';
   static const restorePath = '/restore-required';
   static const activationPath = '/activate';
   static const setupPath = '/initial-setup';
@@ -62,11 +60,7 @@ class StartupGuard {
             case ShopSetupState.needsRestore:
               target = restorePath;
               break;
-            case ShopSetupState.needsWorker:
-              target = workerPath;
-              break;
             case ShopSetupState.ready:
-              if (state.uri.path == workerPath) return null;
               final entryPaths = [
                 startupPath,
                 activationPath,
@@ -103,14 +97,6 @@ class StartupGuard {
       builder: (context, state) => InitialShopSetupScreen(
         onCompleted: () {
           if (context.mounted) context.go(startupPath);
-        },
-      ),
-    ),
-    GoRoute(
-      path: workerPath,
-      builder: (context, state) => WorkerSelectionScreen(
-        onSelected: () {
-          if (context.mounted) context.go('/');
         },
       ),
     ),

@@ -20,6 +20,7 @@ import '../widgets/sale_cart_widgets.dart';
 import '../../../../core/widgets/finance_metrics.dart';
 import '../../../subscription/data/license_lifecycle_state.dart';
 import '../../../subscription/data/license_write_guard.dart';
+import '../../../activation/data/shop_setup_service.dart';
 
 class BillingScreen extends ConsumerStatefulWidget {
   const BillingScreen({super.key});
@@ -29,8 +30,44 @@ class BillingScreen extends ConsumerStatefulWidget {
 
 class _BillingScreenState extends ConsumerState<BillingScreen> {
   bool _busy = false;
+  late Future<ShopWorker?> _worker = ref.read(shopSetupProvider).selectedWorker();
   BillingController get _controller =>
       ref.read(billingControllerProvider.notifier);
+
+  Future<bool> _selectWorker({bool force=false}) async {
+    final setup=ref.read(shopSetupProvider);
+    final current=await setup.selectedWorker();
+    if(!mounted)return false;
+    if(current!=null&&!force)return true;
+    final workers=await setup.loadWorkers();
+    if(!mounted)return false;
+    final selected=await showAppBottomSheet<ShopWorker>(context,
+      title:'Bill banane wala worker',builder:(_)=>Column(
+        mainAxisSize:MainAxisSize.min,children:[
+          if(workers.isEmpty)const AppEmptyState(message:'Koi active worker nahi.'),
+          for(final worker in workers)
+            Card(child:ListTile(
+              leading:Icon(worker.role=='owner'?LucideIcons.store:LucideIcons.userRound),
+              title:Text(worker.name),
+              trailing:Icon(worker.id==current?.id?LucideIcons.check:LucideIcons.chevronRight),
+              onTap:()=>Navigator.pop(context,worker),
+            )),
+        ],
+      ));
+    if(selected==null||!mounted)return false;
+    await setup.selectWorker(selected.id);
+    if(!mounted)return false;
+    setState(()=>_worker=Future.value(selected));
+    return true;
+  }
+
+  Future<void> _changeWorker() async {
+    if(_busy)return;
+    setState(()=>_busy=true);
+    try{await _selectWorker(force:true);}
+    catch(e){if(mounted)showAppMessage(context,BillingController.errorMessage(e),isError:true);}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
 
   Future<void> _add({bool custom = false}) async {
     ProductItem? product;
@@ -74,6 +111,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
     }
     setState(() => _busy = true);
     try {
+      if(!await _selectWorker()||!mounted)return;
       final payment = await showAppBottomSheet<LiteBillPaymentInput>(
         context,
         title: 'Payment',
@@ -137,6 +175,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
     }
     setState(() => _busy = true);
     try {
+      if(!await _selectWorker()||!mounted)return;
       await runAppProgress<bool>(
         context,
         message: 'Sale hold ho rahi hai...',
@@ -218,6 +257,15 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          FutureBuilder<ShopWorker?>(future:_worker,builder:(context,snapshot)=>
+            Card(child:ListTile(
+              leading:const Icon(LucideIcons.userRound),
+              title:Text(snapshot.data?.name??'Worker select karein'),
+              subtitle:const Text('Bill banane wala'),
+              trailing:const Icon(LucideIcons.chevronRight),
+              onTap:_busy||blocked?null:_changeWorker,
+            ))),
+          const SizedBox(height:AppSpacing.sm),
           Row(
             children: [
               Expanded(

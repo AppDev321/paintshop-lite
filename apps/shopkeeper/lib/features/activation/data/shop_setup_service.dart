@@ -12,7 +12,7 @@ import '../../subscription/data/subscription_access_provider.dart';
 import 'activation_provider.dart';
 import 'activation_storage.dart';
 
-enum ShopSetupState { needsSetup, needsRestore, needsWorker, ready }
+enum ShopSetupState { needsSetup, needsRestore, ready }
 
 class ShopWorker {
   const ShopWorker(this.id, this.name, this.role);
@@ -51,7 +51,6 @@ class ShopSetupService {
         )
         .getSingleOrNull();
     if (shop == null) {
-      // A replacement or additional device must not create another owner.
       final existing = await _db
           .customSelect('SELECT id FROM shops LIMIT 1')
           .getSingleOrNull();
@@ -61,7 +60,7 @@ class ShopSetupService {
     }
     final device = await _db
         .customSelect(
-          '''SELECT s.last_selected_worker_id FROM local_device_state s
+          '''SELECT s.device_id FROM local_device_state s
          JOIN shop_devices d ON d.id = s.device_id
          WHERE d.id = ? AND d.shop_id = ? AND d.auth_user_id = ?
            AND d.status = 'active' ''',
@@ -77,10 +76,7 @@ class ShopSetupService {
     if (!workers.any((worker) => worker.role == 'owner')) {
       return ShopSetupState.needsRestore;
     }
-    final selected = device.readNullable<String>('last_selected_worker_id');
-    return workers.any((worker) => worker.id == selected)
-        ? ShopSetupState.ready
-        : ShopSetupState.needsWorker;
+    return ShopSetupState.ready;
   }
 
   Future<void> confirmWelcome() async {
@@ -210,6 +206,19 @@ class ShopSetupService {
   Future<List<ShopWorker>> loadWorkers() async =>
       activeWorkers(await details());
 
+  Future<ShopWorker?> selectedWorker() async {
+    final d=await details();
+    final row=await _db.customSelect(
+      '''SELECT w.id,w.name,w.role FROM local_device_state s
+         JOIN shop_devices d ON d.id=s.device_id
+         JOIN workers w ON w.shop_id=d.shop_id AND w.id=s.last_selected_worker_id
+         WHERE d.id=? AND d.shop_id=? AND d.auth_user_id=?
+           AND d.status='active' AND w.status='active' ''',
+      variables:[Variable(d.deviceId),Variable(d.shopId),Variable(d.authUserId)],
+    ).getSingleOrNull();
+    return row==null?null:ShopWorker(row.read<String>('id'),row.read<String>('name'),row.read<String>('role'));
+  }
+
   Future<void> selectWorker(String workerId) async {
     final details = await this.details();
     final access = await _access.check(
@@ -221,8 +230,7 @@ class ShopSetupService {
     }
     await _db.transaction(() async {
       final status = await state(details);
-      if (status != ShopSetupState.ready &&
-          status != ShopSetupState.needsWorker) {
+      if (status != ShopSetupState.ready) {
         throw StateError('Setup required');
       }
       final workers = await activeWorkers(details);
