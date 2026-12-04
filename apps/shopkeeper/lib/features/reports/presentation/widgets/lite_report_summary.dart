@@ -23,7 +23,7 @@ class LiteReportSummary extends StatelessWidget {
       ]),
       _section(context,'Raqam aayi',[
         AppAmountRow(label:'Bill payments',amount:r.billReceived),
-        AppAmountRow(label:'Purani wasooli',amount:r.recovery),
+        AppAmountRow(label:'Udhar ki wasooli',amount:r.recovery),
         AppAmountRow(label:'Cash',amount:r.cashReceived),
         AppAmountRow(label:'Online',amount:r.onlineReceived),
         AppAmountRow(label:'Kul wasool',amount:r.received,strong:true,color:colors.primary),

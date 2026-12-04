@@ -73,7 +73,7 @@ Future<Uint8List> _buildReportPdf(_ReportInput input) async {
       PdfStyle.amount('Udhar mein wapsi adjust',r.returnCredit),
       PdfStyle.heading('Raqam aayi'),
       PdfStyle.amount('Bill payments',r.billReceived),
-      PdfStyle.amount('Purani wasooli',r.recovery),
+      PdfStyle.amount('Udhar ki wasooli',r.recovery),
       PdfStyle.amount('Cash',r.cashReceived),
       PdfStyle.amount('Online',r.onlineReceived),
       PdfStyle.amount('Kul wasool',r.received,bold:true,color:PdfStyle.green),

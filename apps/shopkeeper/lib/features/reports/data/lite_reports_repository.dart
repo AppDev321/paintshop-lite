@@ -25,12 +25,38 @@ class LiteReportsRepository {
     _validateDates(start,end);
     final d=await _setup.details();
     final row=await _db.customSelect(
-      '''WITH sales AS (
-           SELECT count(*) AS bill_count,coalesce(sum(b.total),0) AS sales,
-             coalesce(sum(b.total-coalesce((SELECT sum(p.amount) FROM bill_payments p
-               WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0)),0) AS new_due
+      '''WITH period_bills AS (
+           SELECT b.id,b.customer_id,b.total,
+             max(0,b.total-coalesce((SELECT sum(p.amount) FROM bill_payments p
+               WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'
+                 AND p.business_date<=?3),0)-coalesce((SELECT sum(r.credit_offset) FROM returns r
+               WHERE r.shop_id=b.shop_id AND r.bill_id=b.id AND r.status='confirmed'
+                 AND r.business_date<=?3),0)) AS remaining_credit
            FROM bills b WHERE b.shop_id=?1 AND b.status='confirmed'
              AND b.business_date BETWEEN ?2 AND ?3
+         ), sales AS (
+           SELECT count(*) AS bill_count,coalesce(sum(total),0) AS sales FROM period_bills
+         ), new_credit AS (
+           SELECT customer_id,sum(remaining_credit) AS amount FROM period_bills
+           WHERE customer_id IS NOT NULL AND remaining_credit>0 GROUP BY customer_id
+         ), new_due AS (
+           SELECT coalesce(sum(min(n.amount,max(0,
+             coalesce((SELECT sum(b.total-coalesce((SELECT sum(p.amount) FROM bill_payments p
+               WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'
+                 AND p.business_date<=?3),0)) FROM bills b
+               WHERE b.shop_id=?1 AND b.customer_id=n.customer_id AND b.status='confirmed'
+                 AND b.business_date<=?3),0)
+             +coalesce((SELECT sum(p.amount) FROM customer_previous_dues p
+               WHERE p.shop_id=?1 AND p.customer_id=n.customer_id AND p.status='confirmed'
+                 AND p.business_date<=?3),0)
+             -coalesce((SELECT sum(p.amount) FROM customer_payments p
+               WHERE p.shop_id=?1 AND p.customer_id=n.customer_id AND p.status='confirmed'
+                 AND p.business_date<=?3),0)
+             -coalesce((SELECT sum(r.credit_offset) FROM returns r JOIN bills b
+               ON b.shop_id=r.shop_id AND b.id=r.bill_id
+               WHERE b.shop_id=?1 AND b.customer_id=n.customer_id AND b.status='confirmed'
+                 AND r.status='confirmed' AND r.business_date<=?3),0)
+           ))),0) AS new_due FROM new_credit n
          ), movements AS (
            SELECT 'billPayment' AS kind,amount,payment_method AS method FROM bill_payments
              WHERE shop_id=?1 AND status='confirmed' AND business_date BETWEEN ?2 AND ?3
@@ -59,14 +85,14 @@ class LiteReportsRepository {
              coalesce(sum(credit_offset),0) AS return_credit
            FROM returns WHERE shop_id=?1 AND status='confirmed' AND business_date BETWEEN ?2 AND ?3
          )
-         SELECT sales.*,money.*,returned.*,
+         SELECT sales.*,new_due.*,money.*,returned.*,
            coalesce((SELECT sum(amount) FROM customer_previous_dues
              WHERE shop_id=?1 AND status='confirmed' AND business_date BETWEEN ?2 AND ?3),0) AS previous_due,
            coalesce((SELECT sum(c.amount) FROM painter_commissions c
              JOIN bills b ON b.shop_id=c.shop_id AND b.id=c.bill_id
              WHERE c.shop_id=?1 AND c.status='confirmed' AND b.status='confirmed'
                AND c.business_date BETWEEN ?2 AND ?3),0) AS commission_earned
-         FROM sales CROSS JOIN money CROSS JOIN returned''',
+         FROM sales CROSS JOIN new_due CROSS JOIN money CROSS JOIN returned''',
       variables:[Variable(d.shopId),Variable(start),Variable(end)],
     ).getSingle();
     return LiteReport(

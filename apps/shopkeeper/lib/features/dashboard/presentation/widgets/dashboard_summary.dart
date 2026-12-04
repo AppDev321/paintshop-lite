@@ -32,7 +32,7 @@ class DashboardSummary extends StatelessWidget {
             ReportMetric('Kul sale',r.sales),
             ReportMetric('Kul bills',r.billCount,isCount:true),
             ReportMetric('Naya udhar',r.newDue,color:colors.error),
-            ReportMetric('Purani wasooli',r.recovery,color:colors.primary),
+            ReportMetric('Udhar ki wasooli',r.recovery,color:colors.primary),
             ReportMetric('Kharchay',r.expenses,color:colors.error),
             ReportMetric('Maal wapsi',r.returns),
           ]),
