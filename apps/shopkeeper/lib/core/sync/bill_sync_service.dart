@@ -691,8 +691,11 @@ class BillSyncService {
     '''WITH pending AS (
       SELECT o.rowid AS queue_order,o.id,o.status,o.next_retry_at,
         o.operation_type,o.entity_id,o.attempt_count,
-        b.id AS bill_id,coalesce(b.customer_id,cp.customer_id,cd.customer_id) AS customer_id,
-        py.painter_id,
+        b.id AS bill_id,
+        coalesce(b.customer_id,cp.customer_id,cd.customer_id,c.id) AS customer_id,
+        coalesce(py.painter_id,pa.id) AS painter_id,
+        pv.id AS product_variant_id,
+        CASE WHEN json_valid(o.payload) THEN o.payload ELSE '{}' END AS safe_payload,
         w.id AS worker_entity_id,
         CASE WHEN o.operation_type='confirm_bill' THEN b.worker_id END AS bill_worker_id,
         CASE
@@ -704,6 +707,10 @@ class BillSyncService {
           WHEN o.operation_type='pay_painter' AND py.id IS NOT NULL THEN 1
           WHEN o.operation_type IN ('create_worker','edit_worker','worker_status')
             AND w.id IS NOT NULL THEN 1
+          WHEN o.operation_type IN ('create_customer','edit_customer') AND c.id IS NOT NULL THEN 1
+          WHEN o.operation_type IN ('create_painter','edit_painter') AND pa.id IS NOT NULL THEN 1
+          WHEN o.operation_type IN ('create_product','edit_product') AND pv.id IS NOT NULL
+            AND json_valid(o.payload) THEN 1
           ELSE 0
         END AS known_scope
       FROM sync_outbox o
@@ -723,12 +730,29 @@ class BillSyncService {
         AND e.id=o.entity_id AND o.operation_type IN ('create_expense','edit_expense')
       LEFT JOIN workers w ON w.shop_id=o.shop_id AND w.id=o.entity_id
         AND o.operation_type IN ('create_worker','edit_worker','worker_status')
+      LEFT JOIN customers c ON c.shop_id=o.shop_id AND c.id=o.entity_id
+        AND o.operation_type IN ('create_customer','edit_customer')
+      LEFT JOIN painters pa ON pa.shop_id=o.shop_id AND pa.id=o.entity_id
+        AND o.operation_type IN ('create_painter','edit_painter')
+      LEFT JOIN product_variants pv ON pv.shop_id=o.shop_id AND pv.id=o.entity_id
+        AND o.operation_type IN ('create_product','edit_product')
       WHERE o.shop_id=?1 AND o.status<>'synced'
     ), painter_scope AS (
       SELECT queue_order,painter_id FROM pending WHERE painter_id IS NOT NULL
       UNION
       SELECT p.queue_order,pc.painter_id FROM pending p
       JOIN painter_commissions pc ON pc.shop_id=?1 AND pc.bill_id=p.bill_id
+    ), product_scope AS (
+      SELECT queue_order,'variant' AS kind,product_variant_id AS key FROM pending
+        WHERE product_variant_id IS NOT NULL
+      UNION ALL
+      SELECT p.queue_order,k.value,json_extract(p.safe_payload,'$.'||k.value)
+        FROM pending p CROSS JOIN json_each('["product_id","brand_id","category_id","unit_id","packing_unit_id"]') k
+        WHERE p.product_variant_id IS NOT NULL
+      UNION ALL
+      SELECT p.queue_order,'variant',json_extract(i.value,'$.product_variant_id')
+        FROM pending p CROSS JOIN json_each(p.safe_payload,'$.items') i
+        WHERE p.operation_type IN ('confirm_bill','correct_bill') AND i.type='object'
     )
     SELECT p.queue_order,p.id,p.status,p.next_retry_at,p.operation_type,p.entity_id,
       p.attempt_count,o.payload
@@ -746,6 +770,12 @@ class BillSyncService {
             OR earlier.customer_id=p.customer_id
             OR earlier.worker_entity_id=p.bill_worker_id
             OR earlier.bill_worker_id=p.worker_entity_id
+            OR ((earlier.product_variant_id IS NOT NULL OR p.product_variant_id IS NOT NULL)
+              AND EXISTS (
+                SELECT 1 FROM product_scope a JOIN product_scope b
+                  ON a.kind=b.kind AND a.key=b.key
+                WHERE a.queue_order=earlier.queue_order AND b.queue_order=p.queue_order
+              ))
             OR EXISTS (
               SELECT 1 FROM painter_scope a JOIN painter_scope b ON a.painter_id=b.painter_id
               WHERE a.queue_order=earlier.queue_order AND b.queue_order=p.queue_order
