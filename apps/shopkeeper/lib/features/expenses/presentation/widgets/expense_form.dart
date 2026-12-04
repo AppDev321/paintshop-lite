@@ -1,18 +1,26 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_history_dates.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../billing/models/lite_payment.dart';
 import '../../models/lite_expense.dart';
+import 'expense_suggestions.dart';
 
-typedef ExpenseFormValue = ({String description, int amount, String date, PaymentMethod method});
+typedef ExpenseFormValue = ({
+  String description,
+  int amount,
+  String date,
+  PaymentMethod method,
+});
 
 class ExpenseForm extends StatefulWidget {
-  const ExpenseForm({super.key, this.expense});
+  const ExpenseForm({super.key, this.expense, this.recent});
   final LiteExpense? expense;
+  final Future<List<String>>? recent;
 
   @override
   State<ExpenseForm> createState() => _ExpenseFormState();
@@ -22,13 +30,15 @@ class _ExpenseFormState extends State<ExpenseForm> {
   final _key = GlobalKey<FormState>();
   late final _description = TextEditingController(text: widget.expense?.description ?? '');
   final _amount = TextEditingController();
-  late String _date = HistoryDates.date(HistoryDates.today());
+  final _amountFocus = FocusNode();
   PaymentMethod _method = PaymentMethod.cash;
+  bool _submitted = false;
 
   @override
   void dispose() {
     _description.dispose();
     _amount.dispose();
+    _amountFocus.dispose();
     super.dispose();
   }
 
@@ -40,9 +50,46 @@ class _ExpenseFormState extends State<ExpenseForm> {
     }
   }
 
+  String? _descriptionError(String? value) {
+    final description = (value ?? '').trim();
+    return description.isEmpty || description.length > 300
+        ? 'Sahi tafseel likhein.' : null;
+  }
+
+  String? _amountError(String? value) {
+    final amount = _parse(value ?? '');
+    return amount == null || amount <= 0 || amount > 99999999999
+        ? 'Sahi raqam likhein.' : null;
+  }
+
+  void _select(String value) {
+    _description.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+    setState(() {});
+    _amountFocus.requestFocus();
+  }
+
+  void _submit() {
+    if (_submitted || !(_key.currentState?.validate() ?? false)) return;
+    final existing = widget.expense;
+    _submitted = true;
+    Navigator.pop<ExpenseFormValue>(context, (
+      description: _description.text.trim(),
+      amount: existing?.amount ?? _parse(_amount.text)!,
+      date: existing?.date ?? HistoryDates.date(HistoryDates.today()),
+      method: existing?.method ?? _method,
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final editing = widget.expense != null;
+    final valid = _descriptionError(_description.text) == null &&
+        (editing || _amountError(_amount.text) == null);
+    final amount = _parse(_amount.text);
     return Form(
       key: _key,
       child: Column(
@@ -51,60 +98,90 @@ class _ExpenseFormState extends State<ExpenseForm> {
         children: [
           AppTextField(
             label: 'Kharcha ki tafseel',
-            hint: 'Misal: Bijli ka bill',
+            hint: 'Misal: Chai',
             controller: _description,
             prefixIcon: LucideIcons.wallet,
-            validator: (v) => (v ?? '').trim().isEmpty || (v ?? '').trim().length > 300
-                ? 'Sahi tafseel likhein.' : null,
+            validator: _descriptionError,
+            textInputAction: editing ? TextInputAction.done : TextInputAction.next,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (!editing) _amountFocus.requestFocus();
+            },
           ),
           if (!editing) ...[
+            ExpenseSuggestions(
+              recent: widget.recent,
+              query: _description.text,
+              onSelected: _select,
+            ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
               label: 'Raqam (Rs.)',
+              hint: '0',
               controller: _amount,
+              focusNode: _amountFocus,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              validator: (v) {
-                final amount = _parse(v ?? '');
-                return amount == null || amount <= 0 || amount > 99999999999
-                    ? 'Sahi raqam likhein.' : null;
-              },
+              textInputAction: TextInputAction.done,
+              validator: _amountError,
+              onChanged: (_) => setState(() {}),
             ),
+            if (_amount.text.isNotEmpty && _amountError(_amount.text) != null)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(_amountError(_amount.text)!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    )),
+              ),
             const SizedBox(height: AppSpacing.md),
-            OutlinedButton.icon(
-              icon: const Icon(LucideIcons.calendarDays),
-              label: Text(MaterialLocalizations.of(context).formatMediumDate(DateTime.parse(_date))),
-              onPressed: () async {
-                final date = await showDatePicker(context: context,
-                  initialDate: DateTime.parse(_date), firstDate: DateTime(2000),
-                  lastDate: HistoryDates.today());
-                if (date != null && mounted) setState(() => _date = HistoryDates.date(date));
-              },
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text('Payment ka tareeqa', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: AppSpacing.sm),
+            Text('Payment ka tareeqa', style: theme.textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.xs),
             Wrap(
               spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
               children: [
-                ChoiceChip(label: const Text('Cash'), selected: _method == PaymentMethod.cash,
-                  onSelected: (_) => setState(() => _method = PaymentMethod.cash)),
-                ChoiceChip(label: const Text('Online'), selected: _method == PaymentMethod.online,
-                  onSelected: (_) => setState(() => _method = PaymentMethod.online)),
+                ChoiceChip(
+                  avatar: const Icon(LucideIcons.wallet, size: 18),
+                  label: const Text('Cash'),
+                  selected: _method == PaymentMethod.cash,
+                  onSelected: (_) => setState(() => _method = PaymentMethod.cash),
+                ),
+                ChoiceChip(
+                  avatar: const Icon(LucideIcons.smartphone, size: 18),
+                  label: const Text('Online'),
+                  selected: _method == PaymentMethod.online,
+                  onSelected: (_) => setState(() => _method = PaymentMethod.online),
+                ),
               ],
             ),
+            if (valid && amount != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.errorSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('Kharcha darj hoga', style: theme.textTheme.bodySmall)),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(child: Text('Rs. ${Money.format(amount)}',
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: AppColors.errorText, fontWeight: FontWeight.w700,
+                      ))),
+                  ],
+                ),
+              ),
+            ],
           ],
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           AppButton(
-            label: 'Save Karein', icon: LucideIcons.check, fullWidth: true,
-            onPressed: () {
-              if (!_key.currentState!.validate()) return;
-              Navigator.pop<ExpenseFormValue>(context, (
-                description: _description.text.trim(),
-                amount: widget.expense?.amount ?? _parse(_amount.text)!,
-                date: widget.expense?.date ?? _date,
-                method: widget.expense?.method ?? _method,
-              ));
-            },
+            label: editing ? 'Tafseel save karein' : 'Kharcha save karein',
+            icon: LucideIcons.check,
+            fullWidth: true,
+            onPressed: valid && !_submitted ? _submit : null,
           ),
         ],
       ),

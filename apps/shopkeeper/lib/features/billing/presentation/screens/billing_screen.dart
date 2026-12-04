@@ -115,6 +115,8 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       final payment = await showAppBottomSheet<LiteBillPaymentInput>(
         context,
         title: 'Payment',
+        heightFactor: .92,
+        scrollContent: false,
         builder: (_) => LiteBillPaymentForm(
           subtotal: subtotal,
           searchPainters: _controller.painters,

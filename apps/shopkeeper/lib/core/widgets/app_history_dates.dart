@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../theme/app_spacing.dart';
+import '../utils/shop_date_time.dart';
 
 class HistoryDates {
   const HistoryDates(this.label, this.start, this.end);
@@ -86,8 +87,8 @@ class AppHistoryDates extends StatelessWidget {
       if (value.label != 'Sab')
         Text(
           value.start == value.end
-              ? value.start
-              : '${value.start} se ${value.end}',
+              ? shopDateTime(value.start)
+              : '${shopDateTime(value.start)} se ${shopDateTime(value.end)}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
     ],

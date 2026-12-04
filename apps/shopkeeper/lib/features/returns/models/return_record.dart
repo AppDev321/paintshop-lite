@@ -48,8 +48,10 @@ class ReturnRecord {
     this.total,
     this.offset,
     this.refund,
-    this.pending,
-  );
+    this.pending, {
+    this.createdAt,
+  });
+  final String? createdAt;
   final String id, number, date, reason;
   final String? billId;
   final int total, offset, refund, pending;

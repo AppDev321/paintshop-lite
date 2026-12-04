@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../khata/data/customer_due_query.dart';
 import '../../products/models/product_item.dart';
@@ -537,17 +538,7 @@ class LiteBillingRepository {
     });
   }
 
-  Future<List<BillSummary>> recent({
-    String search = '',
-    int offset = 0,
-    String startDate = '',
-    String endDate = '',
-    String status = 'all',
-  }) async {
-    final d = await _setup.details();
-    final rows = await _db
-        .customSelect(
-          '''SELECT * FROM (
+  static const _historyRows = '''SELECT * FROM (
         SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.total,
           b.status,b.confirmed_at,b.previous_due,
           coalesce((SELECT sum(p.amount) FROM bill_payments p
@@ -558,10 +549,75 @@ class LiteBillingRepository {
         FROM bills b WHERE b.shop_id=?1 AND b.status IN ('confirmed','cancelled')
           AND (?2='' OR instr(lower(b.bill_number),?2)>0 OR
             instr(lower(coalesce(b.customer_name,'')),?2)>0 OR instr(coalesce(b.customer_phone,''),?2)>0)
-          AND (?3='' OR b.business_date>=?3) AND (?4='' OR b.business_date<=?4)
+          AND b.business_date>=coalesce(nullif(?3,''),'0000-01-01') AND b.business_date<=coalesce(nullif(?4,''),'9999-12-31')
       ) WHERE (?5='all' OR (?5='cancelled' AND status='cancelled') OR
-        (status='confirmed' AND ((?5='paid' AND paid>=total) OR (?5='due' AND paid<total))))
-      ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT 30 OFFSET ?6''',
+        (status='confirmed' AND ((?5='paid' AND paid>=total) OR (?5='due' AND paid<total))))''';
+
+  Future<HistoryDaySummary> historyPeriod({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
+  }) async {
+    final d = await _setup.details();
+    final row = await _db.customSelect(
+      '''SELECT count(*) AS entry_count,
+          count(CASE WHEN status='confirmed' THEN 1 END) AS bill_count,
+          coalesce(sum(CASE WHEN status='confirmed' THEN total ELSE 0 END),0) AS total,
+          coalesce(sum(CASE WHEN status='confirmed' THEN paid ELSE 0 END),0) AS secondary
+        FROM ($_historyRows)
+''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(status)],
+    ).getSingle();
+    return HistoryDaySummary(
+      date: '',
+      count: row.read<int>('entry_count'),
+      billCount: row.read<int>('bill_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    );
+  }
+
+  Future<List<HistoryDaySummary>> historyDays({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
+    String? before,
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''SELECT business_date, count(*) AS entry_count,
+          count(CASE WHEN status='confirmed' THEN 1 END) AS bill_count,
+          coalesce(sum(CASE WHEN status='confirmed' THEN total ELSE 0 END),0) AS total,
+          coalesce(sum(CASE WHEN status='confirmed' THEN paid ELSE 0 END),0) AS secondary
+        FROM ($_historyRows)
+        WHERE business_date<coalesce(nullif(?6,''),'9999-12-31')
+        GROUP BY business_date ORDER BY business_date DESC LIMIT 31''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(status), Variable(before ?? '')],
+    ).get();
+    return rows.map((row) => HistoryDaySummary(
+      date: row.read<String>('business_date'),
+      count: row.read<int>('entry_count'),
+      billCount: row.read<int>('bill_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    )).toList(growable: false);
+  }
+
+  Future<List<BillSummary>> recent({
+    String search = '',
+    int offset = 0,
+    int limit = 30,
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db
+        .customSelect(
+          '''$_historyRows
+      ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT ?7 OFFSET ?6''',
           variables: [
             Variable(d.shopId),
             Variable(search.trim().toLowerCase()),
@@ -569,6 +625,7 @@ class LiteBillingRepository {
             Variable(endDate),
             Variable(status),
             Variable(offset < 0 ? 0 : offset),
+            Variable(limit.clamp(1, 31).toInt()),
           ],
         )
         .get();
@@ -640,6 +697,7 @@ class LiteBillingRepository {
             recovery ? '$method - Purana udhar' : amount<0?'$method - Correction refund':method,
             amount,
             status,
+            createdAt: payment.read<String>('created_at'),
           ),
         );
       }
@@ -668,7 +726,7 @@ class LiteBillingRepository {
       final corrections = await compute(_decodeCorrections,
         auditRows.map((r) => r.data).toList());
       final returnRows = await _db.customSelect(
-        '''SELECT r.id,r.business_date,r.total,r.credit_offset,r.notes,
+        '''SELECT r.id,r.business_date,r.created_at,r.total,r.credit_offset,r.notes,
            coalesce((SELECT sum(f.amount) FROM refunds f
              WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0) AS refunded
            FROM returns r WHERE r.shop_id=?1 AND r.bill_id=?2 AND r.status='confirmed'
@@ -699,7 +757,8 @@ class LiteBillingRepository {
         final date = r.read<String>('business_date');
         return ReceiptReturn(
           reference: 'WAP-${date.replaceAll('-', '')}-${id.replaceAll('-', '').substring(0,6).toUpperCase()}',
-          date: date, reason: r.readNullable<String>('notes') ?? '',
+          date: date, createdAt: r.read<String>('created_at'),
+          reason: r.readNullable<String>('notes') ?? '',
           total: r.read<int>('total'), credit: r.read<int>('credit_offset'),
           refund: r.read<int>('refunded'), items: returnedItems[id] ?? const [],
         );
@@ -987,7 +1046,7 @@ class LiteBillingRepository {
   Future<List<BillLine>> _lines(String shop, String billId) async {
     final rows = await _db
         .customSelect(
-          '''SELECT product_variant_id,product_name,brand_name,size,color,grade,unit_name,
+          '''SELECT id,product_variant_id,product_name,brand_name,size,color,grade,unit_name,
                 quantity_milli,sale_rate FROM bill_items
          WHERE shop_id=? AND bill_id=? ORDER BY sort_order,id''',
           variables: [Variable(shop), Variable(billId)],
@@ -996,6 +1055,7 @@ class LiteBillingRepository {
     return rows
         .map(
           (row) => BillLine(
+            itemId: row.read<String>('id'),
             product: ProductItem(
               id: row.readNullable<String>('product_variant_id') ?? '',
               name: row.read<String>('product_name'),

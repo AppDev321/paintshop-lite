@@ -116,12 +116,14 @@ class BillRecordsController {
   Future<List<BillSummary>> recent({
     String search = '',
     int offset = 0,
+    int limit = 30,
     String startDate = '',
     String endDate = '',
     String status = 'all',
   }) => _repo.recent(
     search: search,
     offset: offset,
+    limit: limit,
     startDate: startDate,
     endDate: endDate,
     status: status,

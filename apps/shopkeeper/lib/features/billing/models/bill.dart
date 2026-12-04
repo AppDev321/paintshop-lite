@@ -1,3 +1,4 @@
+import '../../../core/utils/shop_date_time.dart';
 import '../../products/models/product_item.dart';
 
 class BillLine {
@@ -5,8 +6,10 @@ class BillLine {
     required this.product,
     required this.quantity,
     required this.rate,
+    this.itemId,
   });
 
+  final String? itemId;
   final ProductItem product;
   final int quantity;
   final int rate;
@@ -121,12 +124,7 @@ String receiptQuantity(int milli) {
       : '${milli ~/ 1000}.${fraction.replaceFirst(RegExp(r'0+$'), '')}';
 }
 
-String receiptHistoryTime(String value) {
-  final time = DateTime.tryParse(value);
-  if (time == null) return value;
-  final pkt = time.toUtc().add(const Duration(hours: 5));
-  return pkt.toIso8601String().substring(0, 16).replaceFirst('T', ' ') + ' PKT';
-}
+String receiptHistoryTime(String value) => shopDateTime(value);
 
 class ReceiptCorrectionItem {
   const ReceiptCorrectionItem(this.name, this.unit, this.quantity, this.rate);
@@ -166,7 +164,9 @@ class ReceiptReturn {
     required this.credit,
     required this.refund,
     required this.items,
+    this.createdAt,
   });
+  final String? createdAt;
   final String reference, date, reason;
   final int total, credit, refund;
   final List<ReceiptReturnedItem> items;
@@ -174,7 +174,9 @@ class ReceiptReturn {
 }
 
 class ReceiptPayment {
-  const ReceiptPayment(this.method, this.amount, this.status);
+  const ReceiptPayment(this.method, this.amount, this.status, {this.createdAt});
+
+  final String? createdAt;
 
   final String method;
   final int amount;

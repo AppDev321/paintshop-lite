@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +26,11 @@ class RenewalLifecycle extends ConsumerStatefulWidget {
 class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     with WidgetsBindingObserver {
   Timer? _timer;
+  final _connectivity = Connectivity();
+  StreamSubscription<List<ConnectivityResult>>? _network;
+  bool _connected = false;
+  bool _foreground = true;
+  int _generation = 0;
   bool _checking = false;
   bool _renewing = false;
   bool _syncing = false;
@@ -40,18 +47,57 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
 
   void _start() {
     _timer?.cancel();
+    _foreground = true;
+    _network ??= _connectivity.onConnectivityChanged.listen(
+      (results) {
+        if (!mounted) return;
+        _generation++;
+        _connectionChanged(results);
+      },
+      onError: (Object _) {
+        if (!mounted) return;
+        _generation++;
+        _connectionChanged(const [ConnectivityResult.none]);
+      },
+    );
     unawaited(_check());
-    unawaited(_renew());
-    unawaited(_sync(force: true));
-    _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
+    unawaited(_refreshConnection());
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
       unawaited(_check());
-      unawaited(_renew());
-      unawaited(_sync());
+      if (_connected) {
+        unawaited(_renew());
+        unawaited(_sync());
+      }
     });
   }
 
+  Future<void> _refreshConnection() async {
+    final generation = ++_generation;
+    try {
+      final results = await _connectivity.checkConnectivity();
+      if (mounted && generation == _generation) {
+        _connectionChanged(results, force: true);
+      }
+    } catch (_) {
+      if (mounted && generation == _generation) {
+        _connectionChanged(const [ConnectivityResult.none]);
+      }
+    }
+  }
+
+  void _connectionChanged(List<ConnectivityResult> results, {bool force = false}) {
+    final connected = results.any((result) => result != ConnectivityResult.none);
+    final changed = connected != _connected;
+    _connected = connected;
+    ref.read(syncActivityProvider.notifier).connection(connected);
+    if (_foreground && connected && (changed || force)) {
+      unawaited(_renew());
+      unawaited(_sync(force: true));
+    }
+  }
+
   Future<void> _sync({bool force = false}) async {
-    if (_syncing || !mounted) return;
+    if (_syncing || !mounted || !_foreground || !_connected) return;
     final now = DateTime.now();
     if (!force &&
         _lastSyncAttempt != null &&
@@ -65,12 +111,13 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
       final access = await ref
           .read(subscriptionAccessProvider)
           .check(shopId: details.shopId, deviceId: details.deviceId);
-      if (!mounted ||
+      if (!mounted || !_foreground || !_connected ||
           !access.canWrite ||
           access.license?.connectivityMode != ConnectivityMode.onlineOffline) {
         return;
       }
       _lastSyncAttempt = now;
+      ref.read(syncActivityProvider.notifier).syncing(true);
       await ref.read(billSyncServiceProvider).syncPendingBills();
       if (!mounted) return;
       ref.invalidate(dashboardProvider);
@@ -78,7 +125,10 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     } catch (_) {
     } finally {
       _syncing = false;
-      if (mounted) ref.invalidate(syncStatusProvider);
+      if (mounted) {
+        ref.read(syncActivityProvider.notifier).syncing(false);
+        ref.invalidate(syncStatusProvider);
+      }
     }
   }
 
@@ -114,7 +164,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   }
 
   Future<void> _renew() async {
-    if (_renewing || !mounted) return;
+    if (_renewing || !mounted || !_foreground || !_connected) return;
     _renewing = true;
     try {
       final renewed = await ref
@@ -134,6 +184,8 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     if (state == AppLifecycleState.resumed) {
       _start();
     } else {
+      _foreground = false;
+      _generation++;
       _timer?.cancel();
     }
   }
@@ -141,6 +193,8 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   @override
   void dispose() {
     _timer?.cancel();
+    final network = _network;
+    if (network != null) unawaited(network.cancel());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

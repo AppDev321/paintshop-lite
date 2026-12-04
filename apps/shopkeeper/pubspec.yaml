@@ -38,6 +38,7 @@ dependencies:
   drift: ^2.35.4
   drift_flutter: ^0.3.1
   supabase_flutter: ^2.18.3
+  connectivity_plus: 7.3.2
   uuid: ^4.6.0
   flutter_secure_storage: ^11.2.0
   cryptography: ^2.9.0

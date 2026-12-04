@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../khata/data/customer_due_query.dart';
 import '../../subscription/data/license_write_guard.dart';
@@ -222,26 +223,75 @@ class LiteReturnsRepository {
     });
   }
 
-  Future<List<ReturnRecord>> list({String search='',int offset=0,String startDate='',String endDate=''}) async {
-    final d = await _setup.details();
-    final rows = await _db.customSelect(
-      '''SELECT r.id,r.bill_id,b.bill_number,r.business_date,r.notes,r.total,r.credit_offset,
+  static const _historyRows = '''SELECT r.id,r.bill_id,b.bill_number,r.business_date,r.created_at,r.notes,r.total,r.credit_offset,
          coalesce((SELECT sum(f.amount) FROM refunds f
            WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0) AS refunded
          FROM returns r JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
-         WHERE r.shop_id=? AND r.status='confirmed'
-           AND (instr(lower(b.bill_number),?)>0 OR instr(lower(coalesce(r.notes,'')),?)>0 OR instr(lower(r.id),?)>0)
-           AND (?='' OR r.business_date>=?) AND (?='' OR r.business_date<=?)
-         ORDER BY r.business_date DESC,r.created_at DESC,r.id LIMIT 40 OFFSET ?''',
+         WHERE r.shop_id=?1 AND r.status='confirmed'
+           AND (instr(lower(b.bill_number),?2)>0 OR instr(lower(coalesce(r.notes,'')),?3)>0 OR (instr(lower(r.id),?4)>0 OR instr(lower('WAP-'||replace(r.business_date,'-','')||'-'||substr(replace(r.id,'-',''),1,6)),?4)>0))
+           AND r.business_date>=coalesce(nullif(?5,''),'0000-01-01') AND r.business_date<=coalesce(nullif(?6,''),'9999-12-31')''';
+
+  Future<HistoryDaySummary> historyPeriod({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+  }) async {
+    final d = await _setup.details();
+    final row = await _db.customSelect(
+      '''SELECT count(*) AS entry_count,
+          coalesce(sum(total),0) AS total,
+          coalesce(sum(refunded),0) AS secondary
+        FROM ($_historyRows)
+''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate)],
+    ).getSingle();
+    return HistoryDaySummary(
+      date: '',
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    );
+  }
+
+  Future<List<HistoryDaySummary>> historyDays({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+    String? before,
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''SELECT business_date, count(*) AS entry_count,
+          coalesce(sum(total),0) AS total,
+          coalesce(sum(refunded),0) AS secondary
+        FROM ($_historyRows)
+        WHERE business_date<coalesce(nullif(?7,''),'9999-12-31')
+        GROUP BY business_date ORDER BY business_date DESC LIMIT 31''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(before ?? '')],
+    ).get();
+    return rows.map((row) => HistoryDaySummary(
+      date: row.read<String>('business_date'),
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    )).toList(growable: false);
+  }
+
+  Future<List<ReturnRecord>> list({String search='',int offset=0,int limit=40,String startDate='',String endDate=''}) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''$_historyRows
+         ORDER BY r.business_date DESC,r.created_at DESC,r.id LIMIT ?8 OFFSET ?7''',
       variables:[Variable(d.shopId),Variable(search.trim().toLowerCase()),
         Variable(search.trim().toLowerCase()),Variable(search.trim().toLowerCase()),
-        Variable(startDate),Variable(startDate),Variable(endDate),Variable(endDate),Variable(offset<0?0:offset)],
+        Variable(startDate),Variable(endDate),Variable(offset<0?0:offset),Variable(limit.clamp(1,41).toInt())],
     ).get();
     return rows.map((r)=>ReturnRecord(r.read<String>('id'),r.read<String>('bill_id'),
       r.read<String>('bill_number'),r.read<String>('business_date'),
       r.readNullable<String>('notes')??'',r.read<int>('total'),
       r.read<int>('credit_offset'),r.read<int>('refunded'),
-      r.read<int>('total')-r.read<int>('credit_offset')-r.read<int>('refunded'))).toList();
+      r.read<int>('total')-r.read<int>('credit_offset')-r.read<int>('refunded'),
+      createdAt:r.read<String>('created_at'))).toList();
   }
 
   Future<void> _insert(String table, Map<String,Object?> row) =>

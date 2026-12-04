@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../billing/models/lite_payment.dart';
@@ -18,27 +19,81 @@ class LiteExpensesRepository {
   final LicenseWriteGuard _guard;
   static const _uuid = Uuid();
 
+  static const _historyRows = '''SELECT id,description,business_date,created_at,amount,payment_method,version,status
+         FROM expenses WHERE shop_id=?1
+         AND (instr(lower(description),?2)>0 OR instr(business_date,?2)>0)
+         AND business_date>=coalesce(nullif(?3,''),'0000-01-01') AND business_date<=coalesce(nullif(?4,''),'9999-12-31')''';
+
+  Future<HistoryDaySummary> historyPeriod({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+  }) async {
+    final d = await _setup.details();
+    final row = await _db.customSelect(
+      '''SELECT count(*) AS entry_count,
+          coalesce(sum(CASE WHEN status='confirmed' THEN amount ELSE 0 END),0) AS total,
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary,
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='online' THEN amount ELSE 0 END),0) AS online
+        FROM ($_historyRows)
+''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate)],
+    ).getSingle();
+    return HistoryDaySummary(
+      date: '',
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+      extraAmount: row.read<int>('online'),
+    );
+  }
+
+  Future<List<HistoryDaySummary>> historyDays({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+    String? before,
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''SELECT business_date, count(*) AS entry_count,
+          coalesce(sum(CASE WHEN status='confirmed' THEN amount ELSE 0 END),0) AS total,
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary,
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='online' THEN amount ELSE 0 END),0) AS online
+        FROM ($_historyRows)
+        WHERE business_date<coalesce(nullif(?5,''),'9999-12-31')
+        GROUP BY business_date ORDER BY business_date DESC LIMIT 31''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(before ?? '')],
+    ).get();
+    return rows.map((row) => HistoryDaySummary(
+      date: row.read<String>('business_date'),
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+      extraAmount: row.read<int>('online'),
+    )).toList(growable: false);
+  }
+
   Future<List<LiteExpense>> list({
     String search = '',
     String startDate = '',
     String endDate = '',
     int offset = 0,
+    int limit = 40,
   }) async {
     final d = await _setup.details();
     final term = search.trim().toLowerCase();
     final rows = await _db
         .customSelect(
-          '''SELECT id,description,business_date,amount,payment_method,version,status
-         FROM expenses WHERE shop_id=?1
-         AND (instr(lower(description),?2)>0 OR instr(business_date,?2)>0)
-         AND (?3='' OR business_date>=?3) AND (?4='' OR business_date<=?4)
-         ORDER BY business_date DESC,created_at DESC,id DESC LIMIT 40 OFFSET ?5''',
+          '''$_historyRows
+         ORDER BY business_date DESC,created_at DESC,id DESC LIMIT ?6 OFFSET ?5''',
           variables: [
             Variable(d.shopId),
             Variable(term),
             Variable(startDate),
             Variable(endDate),
             Variable(offset < 0 ? 0 : offset),
+            Variable(limit.clamp(1, 41).toInt()),
           ],
         )
         .get();
@@ -49,6 +104,7 @@ class LiteExpensesRepository {
     id: row.read<String>('id'),
     description: row.read<String>('description'),
     date: row.read<String>('business_date'),
+    createdAt: row.read<String>('created_at'),
     amount: row.read<int>('amount'),
     method: PaymentMethod.values.byName(row.read<String>('payment_method')),
     version: row.read<int>('version'),

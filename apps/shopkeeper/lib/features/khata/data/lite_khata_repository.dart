@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../billing/models/lite_payment.dart';
@@ -142,10 +143,7 @@ class LiteKhataRepository {
     });
   }
 
-  Future<List<KhataEntry>> history(String id,{int offset=0,String startDate='',String endDate=''}) async {
-    final d=await _setup.details();
-    final rows=await _db.customSelect(
-      '''SELECT * FROM (
+  static const _customerHistoryRows = '''SELECT * FROM (
         SELECT 'Bill '||b.bill_number AS label,b.created_at,b.business_date,b.id AS bill_id,
           b.total AS amount,coalesce((SELECT sum(p.amount) FROM bill_payments p
             WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0)
@@ -164,12 +162,17 @@ class LiteKhataRepository {
         FROM returns r JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
         WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
           AND r.status='confirmed' AND r.credit_offset>0
-      ) WHERE (?3='' OR business_date>=?3) AND (?4='' OR business_date<=?4)
-      ORDER BY business_date DESC,created_at DESC,entry_id DESC LIMIT 50 OFFSET ?5''',
-      variables:[Variable(d.shopId),Variable(id),Variable(startDate),Variable(endDate),Variable(offset<0?0:offset)],
+      ) WHERE business_date>=coalesce(nullif(?3,''),'0000-01-01') AND business_date<=coalesce(nullif(?4,''),'9999-12-31')''';
+
+  Future<List<KhataEntry>> history(String id,{int offset = 0, int limit = 50,String startDate='',String endDate=''}) async {
+    final d=await _setup.details();
+    final rows=await _db.customSelect(
+      '''$_customerHistoryRows
+         ORDER BY business_date DESC,created_at DESC,entry_id DESC LIMIT ?6 OFFSET ?5''',
+      variables:[Variable(d.shopId),Variable(id),Variable(startDate),Variable(endDate),Variable(offset<0?0:offset),Variable(limit.clamp(1,51).toInt())],
     ).get();
     return rows.map((r)=>KhataEntry(r.read<String>('label'),r.read<String>('created_at'),
-      r.read<int>('amount'),r.readNullable<String>('bill_id'),billPaid:r.readNullable<int>('paid'))).toList();
+      r.read<int>('amount'),r.readNullable<String>('bill_id'),billPaid:r.readNullable<int>('paid'),businessDate:r.read<String>('business_date'))).toList();
   }
 
   Future<List<PainterBalance>> painters(String search, {int offset = 0}) async {
@@ -285,12 +288,7 @@ class LiteKhataRepository {
     });
   }
 
-  Future<List<KhataEntry>> painterHistory(String id,{
-    int offset = 0,String startDate = '',String endDate = '',
-  }) async {
-    final d = await _setup.details();
-    final rows = await _db.customSelect(
-      '''SELECT * FROM (
+  static const _painterHistoryRows = '''SELECT * FROM (
            SELECT 'Commission - '||b.bill_number AS label,c.created_at,c.business_date,
              c.bill_id,c.amount,c.id AS entry_id
            FROM painter_commissions c JOIN bills b ON b.shop_id=c.shop_id AND b.id=c.bill_id
@@ -299,13 +297,68 @@ class LiteKhataRepository {
            SELECT 'Payment - '||CASE payment_method WHEN 'cash' THEN 'Cash' ELSE 'Online' END,
              created_at,business_date,NULL,-amount,id
            FROM painter_payments WHERE shop_id=?1 AND painter_id=?2 AND status='confirmed'
-         ) WHERE (?3='' OR business_date>=?3) AND (?4='' OR business_date<=?4)
-         ORDER BY business_date DESC,created_at DESC,entry_id DESC LIMIT 50 OFFSET ?5''',
+         ) WHERE business_date>=coalesce(nullif(?3,''),'0000-01-01') AND business_date<=coalesce(nullif(?4,''),'9999-12-31')''';
+
+  Future<List<KhataEntry>> painterHistory(String id,{
+    int offset = 0, int limit = 50,String startDate = '',String endDate = '',
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''$_painterHistoryRows
+         ORDER BY business_date DESC,created_at DESC,entry_id DESC LIMIT ?6 OFFSET ?5''',
       variables:[Variable(d.shopId),Variable(id),Variable(startDate),Variable(endDate),
-        Variable(offset<0?0:offset)],
+        Variable(offset<0?0:offset),Variable(limit.clamp(1,51).toInt())],
     ).get();
     return rows.map((r)=>KhataEntry(r.read<String>('label'),r.read<String>('created_at'),
-      r.read<int>('amount'),r.readNullable<String>('bill_id'))).toList();
+      r.read<int>('amount'),r.readNullable<String>('bill_id'),businessDate:r.read<String>('business_date'))).toList();
+  }
+
+  Future<List<HistoryDaySummary>> historyDays(
+    bool painter, String id, {
+    String startDate = '', String endDate = '', String? before,
+  }) => _historySummaries(painter, id, startDate, endDate, before: before);
+
+  Future<HistoryDaySummary> historyPeriod(
+    bool painter, String id, {
+    String startDate = '', String endDate = '',
+  }) async => (await _historySummaries(
+    painter, id, startDate, endDate, period: true,
+  )).single;
+
+  Future<List<HistoryDaySummary>> _historySummaries(
+    bool painter, String id, String start, String end, {
+    String? before, bool period = false,
+  }) async {
+    final d = await _setup.details();
+    final source = painter ? _painterHistoryRows : _customerHistoryRows;
+    final total = painter
+        ? "sum(CASE WHEN amount>0 THEN amount ELSE 0 END)"
+        : "sum(CASE WHEN paid IS NOT NULL THEN amount-paid ELSE 0 END)";
+    final secondary = painter
+        ? "sum(CASE WHEN amount<0 THEN -amount ELSE 0 END)"
+        : "sum(CASE WHEN label LIKE 'Wasooli - %' THEN -amount ELSE 0 END)";
+    final saleColumns = painter ? '' :
+        ",coalesce(sum(CASE WHEN paid IS NOT NULL THEN amount ELSE 0 END),0) AS sales,"
+        "count(CASE WHEN paid IS NOT NULL THEN 1 END) AS bill_count";
+    final rows = await _db.customSelect(
+      '''SELECT ${period ? "''" : "business_date"} AS day,
+        count(*) AS entry_count, coalesce($total,0) AS total,
+        coalesce($secondary,0) AS secondary $saleColumns
+        FROM ($source)
+        ${period ? '' : "WHERE business_date<coalesce(nullif(?5,''),'9999-12-31') GROUP BY business_date ORDER BY business_date DESC LIMIT 31"}''',
+      variables: [
+        Variable(d.shopId), Variable(id), Variable(start), Variable(end),
+        if (!period) Variable(before ?? ''),
+      ],
+    ).get();
+    return rows.map((row) => HistoryDaySummary(
+      date: row.read<String>('day'),
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+      sales: painter ? null : row.read<int>('sales'),
+      billCount: painter ? null : row.read<int>('bill_count'),
+    )).toList(growable: false);
   }
 
   Future<bool> _online(ActivationDetails d) async {

@@ -3,184 +3,176 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_spacing.dart';
-import '../widgets/app_feedback.dart';
+import '../utils/shop_date_time.dart';
+import '../widgets/app_widgets.dart';
 import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
 import 'sync_issues_screen.dart';
 
-class SyncStatusCard extends ConsumerStatefulWidget {
+class SyncStatusCard extends ConsumerWidget {
   const SyncStatusCard({super.key, this.onSynced});
   final VoidCallback? onSynced;
 
   @override
-  ConsumerState<SyncStatusCard> createState() => _SyncStatusCardState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activity = ref.watch(syncActivityProvider);
+    if (!activity.connected) return const SizedBox.shrink();
+
+    final status = ref.watch(syncStatusProvider);
+    final value = status.asData?.value;
+    final remaining = (value?.pending ?? 0) + (value?.attention ?? 0);
+    final conflict = (value?.conflicts ?? 0) > 0;
+    final label = activity.running
+        ? 'Sync ho rahi hai'
+        : status.hasError
+        ? 'Sync status check karein'
+        : conflict
+        ? 'Sync record check karein'
+        : remaining > 0
+        ? '$remaining records sync hona baqi hain'
+        : value?.lastSyncedAt == null
+        ? 'Cloud sync'
+        : 'Sab local records sync hain';
+    final theme = Theme.of(context);
+    final color = conflict || status.hasError
+        ? theme.colorScheme.error
+        : theme.colorScheme.primary;
+
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: Material(
+          color: color.withValues(alpha: .08),
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => showAppBottomSheet<void>(
+              context,
+              title: 'Cloud sync',
+              builder: (_) => _SyncDetails(onSynced: onSynced),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (activity.running)
+                    SizedBox(width: 14, height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: color))
+                  else
+                    Icon(conflict ? LucideIcons.triangleAlert : LucideIcons.cloud,
+                      size: 16, color: color),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(child: Text(label,
+                    style: theme.textTheme.bodySmall?.copyWith(color: color))),
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(LucideIcons.chevronRight, size: 16, color: color),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
-  bool _syncing = false;
+class _SyncDetails extends ConsumerStatefulWidget {
+  const _SyncDetails({this.onSynced});
+  final VoidCallback? onSynced;
+
+  @override
+  ConsumerState<_SyncDetails> createState() => _SyncDetailsState();
+}
+
+class _SyncDetailsState extends ConsumerState<_SyncDetails> {
+  bool _busy = false;
 
   Future<void> _syncNow() async {
-    if (_syncing) {
-      return;
-    }
-    setState(() => _syncing = true);
+    final activity = ref.read(syncActivityProvider);
+    if (_busy || activity.running || !activity.connected) return;
+    setState(() => _busy = true);
     try {
       await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
-      if (!mounted) return;
-      ref.invalidate(syncStatusProvider);
-      widget.onSynced?.call();
+      if (mounted) widget.onSynced?.call();
+    } catch (_) {
       if (mounted) {
-        showAppMessage(context, 'Sync check mukammal. Baqi records ka status neeche dekhein.');
-      }
-    } catch (error) {
-      if (mounted) {
-        showAppMessage(
-          context,
-          'Sync abhi nahi ho saka. Internet aur activation check karein.',
-          isError: true,
-        );
+        showAppMessage(context, 'Sync nahi ho saki. Internet check karein.', isError: true);
       }
     } finally {
       if (mounted) {
         ref.invalidate(syncStatusProvider);
-        setState(() => _syncing = false);
+        setState(() => _busy = false);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final activity = ref.watch(syncActivityProvider);
     final status = ref.watch(syncStatusProvider);
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: status.when(
-          loading: () => const Row(
+    return status.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => AppErrorState(
+        message: 'Sync status load nahi hua.',
+        onRetry: () => ref.invalidate(syncStatusProvider),
+      ),
+      data: (value) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(activity.connected
+              ? 'Records internet par khud sync hote hain.'
+              : 'Network nahi hai. Local records mehfooz hain.'),
+          const SizedBox(height: AppSpacing.md),
+          Table(
+            columnWidths: const {0: FlexColumnWidth(), 1: IntrinsicColumnWidth()},
             children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              SizedBox(width: AppSpacing.sm),
-              Text('Sync status load ho raha hai...'),
+              for (final entry in [
+                ('Sync ho chuke', value.synced),
+                ('Baqi', value.pending),
+                ('Dobara koshish', value.failed),
+                ('Record check karein', value.conflicts),
+              ])
+                TableRow(children: [
+                  Padding(padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    child: Text(entry.$1)),
+                  Padding(padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    child: Text('${entry.$2}', textAlign: TextAlign.end)),
+                ]),
             ],
           ),
-          error: (_, _) => Row(
-            children: [
-              const Icon(LucideIcons.cloudOff),
-              const SizedBox(width: AppSpacing.sm),
-              const Expanded(child: Text('Sync status available nahi.')),
-              TextButton(
-                onPressed: () => ref.invalidate(syncStatusProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-          data: (value) {
-            final hasAttention = value.attention > 0;
-            final title = hasAttention
-                ? 'Sync par attention zaroori hai'
-                : value.pending > 0
-                ? 'Records sync ka intezar kar rahe hain'
-                : 'Sync status';
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      hasAttention
-                          ? LucideIcons.triangleAlert
-                          : LucideIcons.cloud,
-                      color: hasAttention ? colors.error : colors.primary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: _syncing ? null : _syncNow,
-                      icon: _syncing
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(LucideIcons.refreshCw, size: 16),
-                      label: const Text('Ab sync karein'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.lg,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    _Count(label: 'Baqi', count: value.pending),
-                    _Count(label: 'Synced', count: value.synced),
-                    _Count(label: 'Retry', count: value.failed),
-                    _Count(label: 'Conflicts', count: value.conflicts),
-                  ],
-                ),
-                if (value.lastSyncedAt != null) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Last sync: ${_formatDate(value.lastSyncedAt!)}',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                ],
-                if (hasAttention) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Failed ya conflict records ko check karein. Local data delete nahi kiya gaya.',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.error),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      await Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const SyncIssuesScreen(),
-                      ));
-                      if (mounted) {
-                        ref.invalidate(syncStatusProvider);
-                        widget.onSynced?.call();
-                      }
-                    },
-                    child: const Text('Sync masail dekhein'),
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
+          if (value.lastSyncedAt != null)
+            Text('Aakhri sync: ${shopDateTime(value.lastSyncedAt)}',
+              style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: AppSpacing.md),
+          if (value.attention > 0)
+            AppButton(
+              label: 'Sync masail dekhein',
+              style: AppButtonStyle.secondary,
+              fullWidth: true,
+              onPressed: () async {
+                await Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute<void>(builder: (_) => const SyncIssuesScreen()),
+                );
+                if (mounted) {
+                  ref.invalidate(syncStatusProvider);
+                  widget.onSynced?.call();
+                }
+              },
+            ),
+          if (activity.connected) ...[
+            const SizedBox(height: AppSpacing.sm),
+            AppButton(
+              label: _busy || activity.running ? 'Sync ho rahi hai...' : 'Ab sync karein',
+              fullWidth: true,
+              onPressed: _busy || activity.running ? null : _syncNow,
+            ),
+          ],
+        ],
       ),
     );
   }
-
-  String _formatDate(String value) {
-    final date = DateTime.tryParse(value)?.toLocal();
-    if (date == null) return value;
-    return '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-class _Count extends StatelessWidget {
-  const _Count({required this.label, required this.count});
-  final String label;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('$count', style: Theme.of(context).textTheme.titleMedium),
-      Text(label, style: Theme.of(context).textTheme.bodySmall),
-    ],
-  );
 }

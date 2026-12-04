@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/lite_repository_providers.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/history_day_summary.dart';
+import '../../../core/widgets/history_period_card.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/models/lite_payment.dart';
@@ -11,7 +14,12 @@ import '../models/lite_report.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../data/report_export.dart';
 import 'widgets/lite_report_summary.dart';
+import 'widgets/report_period_history.dart';
+import 'report_range_details_screen.dart';
 import 'widgets/lite_transaction_history.dart';
+import 'widgets/transaction_filters.dart';
+import 'widgets/transaction_days.dart';
+import 'transaction_day_screen.dart';
 
 class DailyReportScreen extends ConsumerStatefulWidget {
   const DailyReportScreen({super.key,this.history=false});
@@ -27,8 +35,12 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   bool _exporting=false;
   LiteTransactionType? _type;
   PaymentMethod? _method;
-  late Future<LiteReport> _report=_load();
-  late Future<List<LiteTransaction>> _history=_loadHistory();
+  Future<LiteReport>? _report;
+  Future<List<LiteTransaction>>? _history;
+  Future<List<LiteTransactionDay>>? _days;
+  Future<HistoryDaySummary>? _period;
+  int _reportGeneration = 0;
+  bool get _showSales => _method == null && (_type == null || _type == LiteTransactionType.sale);
 
   String get _start=>_dates.start.isEmpty?'2000-01-01':_dates.start;
   String get _end=>_dates.end.isEmpty?HistoryDates.date(HistoryDates.today()):_dates.end;
@@ -37,17 +49,87 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
   Future<List<LiteTransaction>> _loadHistory({int offset=0})=>
       ref.read(liteReportsRepositoryProvider).history(_start,_end,
-        type:_type,method:_method,offset:offset);
+        type:_type,method:_method,offset:offset,limit:51);
 
-  void _reload()=>setState((){
-    _report=_load();
-    _history=_loadHistory();
+  Future<List<LiteTransactionDay>> _loadDays({String? before}) =>
+      ref.read(liteReportsRepositoryProvider).historyDays(
+        _start, _end, type: _type, method: _method, before: before,
+      );
+
+  void _reload() => setState(() {
+    _report = null;
+    _reportGeneration++;
+    _history = null;
+    _days = null;
+    _period = null;
   });
+
+  void _resetHistory() {
+    _history = null;
+    _days = null;
+    _period = null;
+  }
+
+  Future<void> _openDay(String day) async {
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TransactionDayScreen(
+          day: day,
+          type: _type,
+          method: _method,
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _openReport(String start, String end) async {
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ReportRangeDetailsScreen(start: start, end: end),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Widget _reportBody(LiteReport report) {
+    final start = _start, end = _end;
+    if (start == end) {
+      return ListView(children: [LiteReportSummary(report: report)]);
+    }
+    return ReportPeriodHistory(
+      key: ValueKey(_reportGeneration),
+      report: report,
+      heading: '${_dates.label} ka kul hisaab',
+      load: (before) => ref.read(liteReportsRepositoryProvider)
+          .historyDays(start, end, before: before),
+      onOpenDay: (day) => _openReport(day, day),
+      onOpenPeriod: () => _openReport(start, end),
+    );
+  }
+
+  Widget _periodCard() => HistoryPeriodCard(
+    future: _period ??= ref.read(liteReportsRepositoryProvider)
+        .historyPeriod(_start, _end, type: _type, method: _method)
+        .then((value) => HistoryDaySummary(
+          date: value.date, count: value.count, total: value.total,
+          secondary: value.secondary,
+          sales: _showSales ? value.sales : null,
+          billCount: _showSales ? value.billCount : null,
+        )),
+    title: '${_dates.label} ka kul hisaab (selected filters)',
+    countLabel: 'Kul entries',
+    totalLabel: 'Raqam aayi',
+    secondaryLabel: 'Raqam gayi',
+    totalColor: AppColors.successText,
+    secondaryColor: AppColors.errorText,
+    onRetry: _reload,
+  );
 
   Future<void> _export(String action) async {
     if (_exporting) return;
     final start=_start, end=_end;
-    final reportFuture=_report;
+    final reportFuture = _report ??= _load();
     final setup=ref.read(shopSetupProvider);
     setState(()=>_exporting=true);
     try {
@@ -68,7 +150,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
   @override
   Widget build(BuildContext context)=>Padding(
-    padding:const EdgeInsets.all(AppSpacing.lg),
+    padding:const EdgeInsets.all(AppSpacing.md),
     child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[
         Expanded(child:Text('Karobar ka hisaab',style:Theme.of(context).textTheme.titleLarge)),
@@ -110,43 +192,70 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         const SizedBox(height:AppSpacing.sm),
       ],
       if(_showHistory) ...[
-        Wrap(spacing:AppSpacing.sm,runSpacing:AppSpacing.sm,children:[
-          DropdownButton<LiteTransactionType>(
-            value:_type,hint:const Text('Sab qisam'),
-            items:[
-              const DropdownMenuItem<LiteTransactionType>(value:null,child:Text('Sab qisam')),
-              for(final type in LiteTransactionType.values)
-                DropdownMenuItem(value:type,child:Text(liteTransactionLabel(type))),
-            ],
-            onChanged:(value)=>setState((){
-              _type=value;
-              _history=_loadHistory();
-            }),
-          ),
-          DropdownButton<PaymentMethod>(
-            value:_method,hint:const Text('Sab payments'),
-            items:const[
-              DropdownMenuItem<PaymentMethod>(value:null,child:Text('Sab payments')),
-              DropdownMenuItem(value:PaymentMethod.cash,child:Text('Cash')),
-              DropdownMenuItem(value:PaymentMethod.online,child:Text('Online')),
-            ],
-            onChanged:(value)=>setState((){
-              _method=value;
-              _history=_loadHistory();
-            }),
-          ),
-        ]),
-        Expanded(child:FutureBuilder<List<LiteTransaction>>(future:_history,builder:(context,snapshot){
-          if(snapshot.hasError)return AppErrorState(message:'Len den load nahi hua.',onRetry:_reload);
-          if(snapshot.connectionState!=ConnectionState.done)return const AppLoading();
-          return LiteTransactionHistory(key:ObjectKey(snapshot.data),
-            initial:snapshot.data??[],load:(offset)=>_loadHistory(offset:offset));
-        })),
+        TransactionFilters(
+          type: _type,
+          method: _method,
+          onReset: () => setState(() {
+            _type = null;
+            _method = null;
+            _resetHistory();
+          }),
+          onTypeChanged: (value) => setState(() {
+            _type = value;
+            _resetHistory();
+          }),
+          onMethodChanged: (value) => setState(() {
+            _method = value;
+            _resetHistory();
+          }),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Expanded(
+          child: _start == _end
+              ? FutureBuilder<List<LiteTransaction>>(
+                  future: _history ??= _loadHistory(),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return AppErrorState(message: 'Len den load nahi hua.', onRetry: _reload);
+                    }
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const AppLoading();
+                    }
+                    return LiteTransactionHistory(
+                      key: ObjectKey(snapshot.data),
+                      initial: snapshot.data ?? [],
+                      header: _periodCard(),
+                      load: (offset) => _loadHistory(offset: offset),
+                    );
+                  },
+                )
+              : FutureBuilder<List<LiteTransactionDay>>(
+                  future: _days ??= _loadDays(),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return AppErrorState(message: 'Len den load nahi hua.', onRetry: _reload);
+                    }
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const AppLoading();
+                    }
+                    return TransactionDays(
+                      key: ObjectKey(snapshot.data),
+                      initial: snapshot.data ?? [],
+                      load: (before) => _loadDays(before: before),
+                      onOpen: _openDay,
+                      showSales: _showSales,
+                      header: _periodCard(),
+                    );
+                  },
+                ),
+        ),
       ]else
-        Expanded(child:FutureBuilder<LiteReport>(future:_report,builder:(context,snapshot){
+        Expanded(child:FutureBuilder<LiteReport>(future:_report ??= _load(),builder:(context,snapshot){
           if(snapshot.hasError)return AppErrorState(message:'Report load nahi hui.',onRetry:_reload);
-          if(!snapshot.hasData)return const AppLoading();
-          return ListView(children:[LiteReportSummary(report:snapshot.data!)]);
+          if(snapshot.connectionState != ConnectionState.done || !snapshot.hasData) {
+            return const AppLoading();
+          }
+          return _reportBody(snapshot.data!);
         })),
     ]),
   );
