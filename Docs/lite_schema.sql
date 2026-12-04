@@ -171,6 +171,7 @@ CREATE TABLE bills (
     discount INTEGER NOT NULL DEFAULT 0 CHECK(discount >= 0),
     total INTEGER NOT NULL DEFAULT 0 CHECK(total = subtotal - discount AND total >= 0),
     worker_name TEXT NOT NULL,
+    previous_due INTEGER NOT NULL DEFAULT 0 CHECK(previous_due >= 0),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
