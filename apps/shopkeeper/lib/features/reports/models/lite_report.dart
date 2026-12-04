@@ -57,3 +57,15 @@ class LiteTransaction {
   final PaymentMethod? method;
   final String? billId;
 }
+
+class LiteTransactionDay {
+  const LiteTransactionDay({
+    required this.date,
+    required this.count,
+    required this.received,
+    required this.paid,
+  });
+
+  final String date;
+  final int count, received, paid;
+}

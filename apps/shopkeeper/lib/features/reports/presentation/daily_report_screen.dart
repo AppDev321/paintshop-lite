@@ -13,6 +13,8 @@ import '../data/report_export.dart';
 import 'widgets/lite_report_summary.dart';
 import 'widgets/lite_transaction_history.dart';
 import 'widgets/transaction_filters.dart';
+import 'widgets/transaction_days.dart';
+import 'transaction_day_screen.dart';
 
 class DailyReportScreen extends ConsumerStatefulWidget {
   const DailyReportScreen({super.key,this.history=false});
@@ -30,6 +32,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   PaymentMethod? _method;
   Future<LiteReport>? _report;
   Future<List<LiteTransaction>>? _history;
+  Future<List<LiteTransactionDay>>? _days;
 
   String get _start=>_dates.start.isEmpty?'2000-01-01':_dates.start;
   String get _end=>_dates.end.isEmpty?HistoryDates.date(HistoryDates.today()):_dates.end;
@@ -40,10 +43,34 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
       ref.read(liteReportsRepositoryProvider).history(_start,_end,
         type:_type,method:_method,offset:offset);
 
-  void _reload()=>setState((){
+  Future<List<LiteTransactionDay>> _loadDays({String? before}) =>
+      ref.read(liteReportsRepositoryProvider).historyDays(
+        _start, _end, type: _type, method: _method, before: before,
+      );
+
+  void _reload() => setState(() {
     _report = null;
     _history = null;
+    _days = null;
   });
+
+  void _resetHistory() {
+    _history = null;
+    _days = null;
+  }
+
+  Future<void> _openDay(LiteTransactionDay day) async {
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TransactionDayScreen(
+          day: day.date,
+          type: _type,
+          method: _method,
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
 
   Future<void> _export(String action) async {
     if (_exporting) return;
@@ -117,24 +144,54 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
           onReset: () => setState(() {
             _type = null;
             _method = null;
-            _history = _loadHistory();
+            _resetHistory();
           }),
           onTypeChanged: (value) => setState(() {
             _type = value;
-            _history = _loadHistory();
+            _resetHistory();
           }),
           onMethodChanged: (value) => setState(() {
             _method = value;
-            _history = _loadHistory();
+            _resetHistory();
           }),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Expanded(child:FutureBuilder<List<LiteTransaction>>(future:_history ??= _loadHistory(),builder:(context,snapshot){
-          if(snapshot.hasError)return AppErrorState(message:'Len den load nahi hua.',onRetry:_reload);
-          if(snapshot.connectionState!=ConnectionState.done)return const AppLoading();
-          return LiteTransactionHistory(key:ObjectKey(snapshot.data),
-            initial:snapshot.data??[],load:(offset)=>_loadHistory(offset:offset));
-        })),
+        Expanded(
+          child: _start == _end
+              ? FutureBuilder<List<LiteTransaction>>(
+                  future: _history ??= _loadHistory(),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return AppErrorState(message: 'Len den load nahi hua.', onRetry: _reload);
+                    }
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const AppLoading();
+                    }
+                    return LiteTransactionHistory(
+                      key: ObjectKey(snapshot.data),
+                      initial: snapshot.data ?? [],
+                      load: (offset) => _loadHistory(offset: offset),
+                    );
+                  },
+                )
+              : FutureBuilder<List<LiteTransactionDay>>(
+                  future: _days ??= _loadDays(),
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return AppErrorState(message: 'Len den load nahi hua.', onRetry: _reload);
+                    }
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const AppLoading();
+                    }
+                    return TransactionDays(
+                      key: ObjectKey(snapshot.data),
+                      initial: snapshot.data ?? [],
+                      load: (before) => _loadDays(before: before),
+                      onOpen: _openDay,
+                    );
+                  },
+                ),
+        ),
       ]else
         Expanded(child:FutureBuilder<LiteReport>(future:_report ??= _load(),builder:(context,snapshot){
           if(snapshot.hasError)return AppErrorState(message:'Report load nahi hui.',onRetry:_reload);
