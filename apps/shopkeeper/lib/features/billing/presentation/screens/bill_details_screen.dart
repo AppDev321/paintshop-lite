@@ -72,6 +72,8 @@ class BillDetailsScreen extends ConsumerWidget {
                             bill.version,
                             input.discount,
                             lines:input.lines,
+                            additional:input.additional,
+                            refund:input.refund,
                             reason: input.reason,
                           );
                       return true;

@@ -148,7 +148,8 @@ class LiteKhataRepository {
       '''SELECT * FROM (
         SELECT 'Bill '||b.bill_number AS label,b.created_at,b.business_date,b.id AS bill_id,
           b.total AS amount,coalesce((SELECT sum(p.amount) FROM bill_payments p
-            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid,
+            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0)
+          -coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'),0) AS paid,
           b.id AS entry_id
         FROM bills b WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
         UNION ALL

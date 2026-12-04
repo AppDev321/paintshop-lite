@@ -503,7 +503,8 @@ class LiteBillingRepository {
         SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.total,
           b.status,b.confirmed_at,b.previous_due,
           coalesce((SELECT sum(p.amount) FROM bill_payments p
-            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid,
+            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0)
+          -coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'),0) AS paid,
           coalesce((SELECT sum(p.amount) FROM customer_payments p
             WHERE p.shop_id=b.shop_id AND p.source_bill_id=b.id AND p.status='confirmed'),0) AS recovery
         FROM bills b WHERE b.shop_id=?1 AND b.status IN ('confirmed','cancelled')
@@ -563,6 +564,9 @@ class LiteBillingRepository {
            UNION ALL
            SELECT payment_method,amount,status,1 AS recovery,created_at,id
            FROM customer_payments WHERE shop_id=?1 AND source_bill_id=?2
+           UNION ALL
+           SELECT payment_method,-amount,status,2 AS recovery,created_at,id
+           FROM refunds WHERE shop_id=?1 AND bill_id=?2 AND return_id IS NULL
            ORDER BY recovery,created_at,id''',
         variables: args,
       ).get();
@@ -585,7 +589,7 @@ class LiteBillingRepository {
             : 'Online';
         payments.add(
           ReceiptPayment(
-            recovery ? '$method - Purana udhar' : method,
+            recovery ? '$method - Purana udhar' : amount<0?'$method - Correction refund':method,
             amount,
             status,
           ),
@@ -651,8 +655,10 @@ class LiteBillingRepository {
     required int version,
     required int discount,
     List<BillLine>? lines,
+    LitePayment? additional,
+    LitePayment? refund,
     String? reason,
-  }) => _changeBill(id, version: version, discount: discount, lines: lines, reason: reason);
+  }) => _changeBill(id, version: version, discount: discount, lines: lines, additional:additional, refund:refund, reason: reason);
 
   Future<void> cancelBill(
     String id, {
@@ -665,11 +671,20 @@ class LiteBillingRepository {
     required int version,
     int? discount,
     List<BillLine>? lines,
+    LitePayment? additional,
+    LitePayment? refund,
     String? reason,
   }) async {
     final d = await _setup.details();
     await _guard.requireWrite(shopId: d.shopId);
     final cancel = discount == null;
+    final extra = additional?.amount ?? 0;
+    final refundAmount = refund?.amount ?? 0;
+    if ((additional!=null && (extra<=0 || extra>99999999999)) ||
+        (refund!=null && (refundAmount<=0 || refundAmount>99999999999)) ||
+        (extra>0 && refundAmount>0) || (cancel && (extra>0 || refundAmount>0))) {
+      throw const FormatException('Payment adjustment check karein.');
+    }
     final note = reason?.trim();
     if ((note?.length ?? 0) > 300) {
       throw const FormatException('Wajah 300 haroof se zyada nahi ho sakti.');
@@ -688,7 +703,9 @@ class LiteBillingRepository {
     if (cancel && (note == null || note.isEmpty)) {
       throw const FormatException('Bill cancel karne ki wajah likhein.');
     }
-    final now = DateTime.now().toUtc().toIso8601String();
+    final clock = DateTime.now().toUtc();
+    final now = clock.toIso8601String();
+    final adjustmentDate=clock.add(const Duration(hours:5)).toIso8601String().substring(0,10);
     await _db.transaction(() async {
       final shop = await _db
           .customSelect(
@@ -719,7 +736,8 @@ class LiteBillingRepository {
           coalesce((SELECT sum(amount) FROM bill_payments
             WHERE shop_id=?1 AND bill_id=?2 AND status='confirmed'),0) AS paid,
           (SELECT count(*) FROM returns WHERE shop_id=?1 AND bill_id=?2) AS returned,
-          (SELECT count(*) FROM refunds WHERE shop_id=?1 AND bill_id=?2) AS refunded,
+          (SELECT count(*) FROM refunds WHERE shop_id=?1 AND bill_id=?2 AND return_id IS NOT NULL) AS refunded,
+          coalesce((SELECT sum(amount) FROM refunds WHERE shop_id=?1 AND bill_id=?2 AND return_id IS NULL AND status='confirmed'),0) AS correction_refunds,
           (SELECT count(*) FROM painter_commissions WHERE shop_id=?1
             AND bill_id=?2 AND status='confirmed' AND amount>0) AS commissions''',
         variables: args,
@@ -731,32 +749,46 @@ class LiteBillingRepository {
       if (cancel && linked.read<int>('commissions') != 0) {
         throw StateError('Commission wala bill cancel nahi ho sakta.');
       }
-      final paid = linked.read<int>('paid');
+      final grossPaid = linked.read<int>('paid');
+      final paid = grossPaid-linked.read<int>('correction_refunds');
+      if(cancel && grossPaid>0)throw StateError('Payment history wala bill cancel nahi ho sakta.');
       final oldTotal = bill.read<int>('total');
       final subtotal = updatedSubtotal ?? bill.read<int>('subtotal');
       if (discount != null && (discount < 0 || discount > subtotal)) {
         throw const FormatException('Discount sahi likhein.');
       }
       final newTotal = cancel ? 0 : subtotal - discount;
-      if (newTotal < paid) {
-        throw StateError('Pehle actual refund darj karna zaroori hai.');
+      if (paid<0 || refundAmount!=(paid>newTotal?paid-newTotal:0) ||
+          extra>(newTotal>paid?newTotal-paid:0)) {
+        throw StateError('Payment adjustment dobara check karein.');
       }
+      final adjustedPaid=paid+extra-refundAmount;
       final customer = bill.readNullable<String>('customer_id');
-      if (!cancel && customer == null && newTotal != paid) {
-        throw StateError('Udhar ke liye customer zaroori hai.');
+      if (!cancel && customer == null && newTotal != adjustedPaid) {
+        throw StateError('Cash customer ka bill poora ada karein.');
       }
-      if (customer != null && newTotal < oldTotal) {
-        final due = await _db
-            .customSelect(
-              "SELECT ${customerDueSql('?1', '?2')} AS due",
-              variables: [Variable(d.shopId), Variable(customer)],
-            )
-            .getSingle();
-        if (due.read<int>('due') < oldTotal - newTotal) {
+      if (customer != null) {
+        final due = await _db.customSelect(
+          "SELECT ${customerDueSql('?1', '?2')} AS due",
+          variables: [Variable(d.shopId), Variable(customer)],
+        ).getSingle();
+        if (due.read<int>('due')+newTotal-oldTotal-extra+refundAmount<0) {
           throw StateError('Customer ki wasooli pehle check karein.');
         }
       }
-      if (!cancel && snapshots == null && discount == bill.read<int>('discount')) return;
+      if (!cancel && snapshots == null && discount == bill.read<int>('discount') && extra==0 && refundAmount==0) return;
+      final adjustment=<String,Object?>{
+        if(extra>0 || refundAmount>0) ...{
+          'id':_uuid.v4(),'shop_id':d.shopId,'device_id':d.deviceId,
+          'bill_id':id,'amount':extra>0?extra:refundAmount,
+          'payment_method':(additional??refund)!.method.name,
+          'business_date':adjustmentDate,'created_at':now,'updated_at':now,
+          'notes':'Sale correction',
+        },
+      };
+      if(adjustment.isNotEmpty && adjustmentDate.compareTo(bill.read<String>('business_date'))<0) {
+        throw StateError('Payment ki tareekh check karein.');
+      }
       final replacement = <Map<String,Object?>>[];
       final previousItems = snapshots == null ? null : (await _db.customSelect(
         'SELECT * FROM bill_items WHERE shop_id=? AND bill_id=? ORDER BY sort_order,id',
@@ -801,6 +833,8 @@ class LiteBillingRepository {
           await _insert('bill_items',row);
         }
       }
+      if (extra>0) await _insert('bill_payments',adjustment);
+      if (refundAmount>0) await _insert('refunds',adjustment);
       final before = <String, Object?>{
         'status': 'confirmed',
         'subtotal': bill.read<int>('subtotal'),
@@ -822,6 +856,8 @@ class LiteBillingRepository {
         'after_data': await compute(_encodeBillPayload, <String,Object?>{
           ...changes,
           if (snapshots != null) 'items':replacement,
+          if (extra>0) 'additional_payment':adjustment,
+          if (refundAmount>0) 'correction_refund':adjustment,
         }),
         'reason': note,
         'created_at': now,
@@ -833,6 +869,8 @@ class LiteBillingRepository {
           'expected_version': version,
           'changes': changes,
           if (snapshots != null) 'items':replacement,
+          if (extra>0) 'additional_payment':adjustment,
+          if (refundAmount>0) 'correction_refund':adjustment,
           'reason': note,
           'audit_id': auditId,
         });

@@ -6,11 +6,12 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/app_amount_row.dart';
 import '../../models/bill.dart';
+import '../../models/lite_payment.dart';
 import '../../../products/models/product_item.dart';
 import 'bill_line_form.dart';
 import 'bill_product_picker.dart';
 
-typedef BillDiscountCorrection = ({int discount, String reason, List<BillLine>? lines});
+typedef BillDiscountCorrection = ({int discount, String reason, List<BillLine>? lines, LitePayment? additional, LitePayment? refund});
 
 class BillCorrectionForm extends StatefulWidget {
   const BillCorrectionForm({super.key, required this.bill,required this.search,required this.create});
@@ -26,6 +27,8 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     text: Money.format(widget.bill.discount),
   );
   final _reason = TextEditingController();
+  final _additional = TextEditingController(text: '0');
+  PaymentMethod _method = PaymentMethod.cash;
   late final _lines=List<BillLine>.of(widget.bill.lines);
   bool _changed=false;
 
@@ -51,6 +54,7 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
   void dispose() {
     _discount.dispose();
     _reason.dispose();
+    _additional.dispose();
     super.dispose();
   }
 
@@ -69,9 +73,25 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     final subtotal=linesValid?_lines.fold<int>(0,(sum,line)=>sum+line.total):0;
     final total = discount == null || !linesValid || subtotal>99999999999 ||
         discount>subtotal ? null : subtotal-discount;
-    final valid = total != null && total >= b.summary.paid &&
-        (b.customerCurrentDue!=null || total==b.summary.paid) &&
-        (b.customerCurrentDue==null || b.summary.total-total<=b.customerCurrentDue!) &&
+    final refund = total == null ? 0 : (b.summary.paid-total).clamp(0,b.summary.paid).toInt();
+    final gap = total == null ? 0 : (total-b.summary.paid).clamp(0,99999999999).toInt();
+    int? additional = 0;
+    if (gap > 0) {
+      if (b.customerCurrentDue == null) {
+        additional = gap;
+      } else {
+        try {
+          additional = Money.parse(_additional.text.trim().isEmpty ? '0' : _additional.text);
+        } on FormatException {
+          additional = null;
+        }
+      }
+    }
+    final adjustedPaid = b.summary.paid - refund + (additional ?? 0);
+    final remainingDue = total == null ? 0 : total-adjustedPaid;
+    final valid = total != null && additional != null && additional <= gap &&
+        (b.customerCurrentDue==null ? remainingDue==0 :
+          b.customerCurrentDue!+remainingDue-b.summary.due>=0) &&
         (_changed || discount != b.discount);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -106,17 +126,30 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
         ),
         if (total != null)
           AppAmountRow(label: 'Naya total', amount: total, strong: true),
-        if (total != null && total < b.summary.paid)
-          const Text(
-            'Pehle se wasool raqam se kam total ke liye refund zaroori hai.',
-          ),
-        if(total!=null && b.customerCurrentDue==null && total>b.summary.paid)
-          const Text('Cash customer ke bill mein naya udhar add nahi ho sakta.'),
-        if(total!=null && b.customerCurrentDue!=null &&
-            b.summary.total-total>b.customerCurrentDue!)
-          const Text('Customer ki pehle se ki gayi wasooli check karein.'),
-        if(total!=null && total>=b.summary.paid && b.customerCurrentDue!=null)
-          AppAmountRow(label:'Naya bill udhar',amount:total-b.summary.paid),
+        if(refund>0)
+          AppAmountRow(label:'Refund dena hai',amount:refund,strong:true),
+        if(gap>0 && b.customerCurrentDue!=null)
+          AppTextField(label:'Mazeed wasool (Rs.)',controller:_additional,
+            keyboardType:const TextInputType.numberWithOptions(decimal:true),
+            onChanged:(_)=>setState((){})),
+        if(gap>0 && b.customerCurrentDue==null)
+          AppAmountRow(label:'Mazeed wasool karna hai',amount:gap,strong:true),
+        if(refund>0 || (additional??0)>0) ...[
+          const SizedBox(height:AppSpacing.sm),
+          Text(refund>0?'Refund ka tareeqa':'Payment ka tareeqa'),
+          Wrap(spacing:AppSpacing.sm,children:[
+            for(final method in PaymentMethod.values)
+              ChoiceChip(label:Text(method==PaymentMethod.cash?'Cash':'Online'),
+                selected:_method==method,onSelected:(_)=>setState(()=>_method=method)),
+          ]),
+        ],
+        if(total!=null && b.customerCurrentDue!=null)
+          AppAmountRow(label:'Bill ka baqi udhar',amount:remainingDue),
+        if(total!=null && !valid && b.customerCurrentDue!=null &&
+          b.customerCurrentDue!+remainingDue-b.summary.due<0)
+          const Text('Pehle ki wasooli ki wajah se customer ka balance negative ho jayega.'),
+        if(additional==null || additional>gap)
+          const Text('Mazeed payment baqi bill se zyada nahi ho sakti.'),
         if(b.commissions.isNotEmpty)
           const Text('Painter commission aur uski payment unchanged rahegi.'),
         const SizedBox(height: AppSpacing.md),
@@ -127,11 +160,28 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           icon: LucideIcons.check,
           fullWidth: true,
           onPressed: valid
-              ? () => Navigator.pop<BillDiscountCorrection>(context, (
-                  discount: discount!,
-                  reason: _reason.text.trim(),
-                  lines: _changed ? List<BillLine>.of(_lines) : null,
-                ))
+              ? () async {
+                  final amount = additional ?? 0;
+                  if (refund > 0 || amount > 0) {
+                    final confirmed = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+                      title:const Text('Payment confirm karein'),
+                      content:Text(refund>0
+                        ? 'Customer ko Rs. ${Money.format(refund)} refund de diya hai?'
+                        : 'Customer se Rs. ${Money.format(amount)} wasool kar liye hain?'),
+                      actions:[
+                        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Wapas')),
+                        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Confirm')),
+                      ],
+                    ));
+                    if(confirmed!=true || !mounted)return;
+                  }
+                  Navigator.pop<BillDiscountCorrection>(context, (
+                    discount:discount!,reason:_reason.text.trim(),
+                    lines:_changed?List<BillLine>.of(_lines):null,
+                    additional:amount>0?LitePayment(_method,amount):null,
+                    refund:refund>0?LitePayment(_method,refund):null,
+                  ));
+                }
               : null,
         ),
       ],

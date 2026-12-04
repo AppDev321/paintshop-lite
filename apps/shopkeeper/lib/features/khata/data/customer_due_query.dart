@@ -7,6 +7,10 @@ coalesce((SELECT sum(amount) FROM customer_previous_dues
                JOIN bills b ON b.shop_id=p.shop_id AND b.id=p.bill_id
                WHERE b.shop_id=$shop AND b.customer_id=$customer AND b.status='confirmed'
                  AND p.status='confirmed'),0)
+             + coalesce((SELECT sum(f.amount) FROM refunds f
+               JOIN bills b ON b.shop_id=f.shop_id AND b.id=f.bill_id
+               WHERE b.shop_id=$shop AND b.customer_id=$customer AND b.status='confirmed'
+                 AND f.status='confirmed' AND f.return_id IS NULL),0)
              - coalesce((SELECT sum(amount) FROM customer_payments
                WHERE shop_id=$shop AND customer_id=$customer AND status='confirmed'),0)
              - coalesce((SELECT sum(r.credit_offset) FROM returns r
