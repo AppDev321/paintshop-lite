@@ -100,6 +100,10 @@ class _HistoryDayListState extends State<HistoryDayList> {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           ReportMetrics(items: [
+                            if (day.billCount != null)
+                              ReportMetric('Kul bills', day.billCount!, isCount: true),
+                            if (day.sales != null)
+                              ReportMetric('Kul sale', day.sales!),
                             ReportMetric(widget.totalLabel, day.total, color: widget.totalColor),
                             if (day.secondary != null)
                               ReportMetric(widget.secondaryLabel, day.secondary!,

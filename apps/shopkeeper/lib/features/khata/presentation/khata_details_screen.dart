@@ -2,7 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/database/lite_repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/history_day_summary.dart';
+import '../../../core/widgets/history_day_list.dart';
+import '../../../core/widgets/history_period_card.dart';
+import '../../../core/widgets/history_selected_day.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/models/lite_payment.dart';
@@ -30,16 +36,20 @@ class KhataDetailsScreen extends ConsumerStatefulWidget {
 class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
   late KhataPerson _person = widget.person;
   HistoryDates _dates = HistoryDates.period('Aaj');
-  late Future<List<KhataEntry>> _history = _load();
+  String? _day;
+  int _generation = 0;
+  Future<HistoryDaySummary>? _period;
+  bool get _grouped => _day == null && (_dates.start.isEmpty || _dates.start != _dates.end);
   bool _busy = false;
   KhataController get _repo => ref.read(khataControllerProvider);
 
-  Future<List<KhataEntry>> _load({int offset = 0}) => _repo.history(
+  Future<List<KhataEntry>> _load(int offset) => _repo.history(
     widget.painter,
     _person.id,
     offset: offset,
-    startDate: _dates.start,
-    endDate: _dates.end,
+    limit: 51,
+    startDate: _day ?? _dates.start,
+    endDate: _day ?? _dates.end,
   );
 
   Future<void> _refresh() async {
@@ -47,7 +57,8 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
     if (mounted) {
       setState(() {
         _person = person;
-        _history = _load();
+        _generation++;
+        _period = null;
       });
     }
   }
@@ -118,62 +129,83 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
       ],
     ),
     body: SafeArea(
-      child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  KhataPersonHeader(
-                    person: _person,
-                    painter: widget.painter,
-                    busy: _busy,
-                    onPayment: () => _move(),
-                    onPreviousDue: () => _move(previousDue: true),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text('Hisaab ki history', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppHistoryDates(
-                    value: _dates,
-                    onChanged: (value) => setState(() {
-                      _dates = value;
-                      _history = _load();
-                    }),
-                  ),
-                ],
-              ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppHistoryDates(
+              value: _dates,
+              onChanged: (value) => setState(() {
+                _dates = value;
+                _day = null;
+                _generation++;
+                _period = null;
+              }),
             ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            sliver: FutureBuilder<List<KhataEntry>>(
-              future: _history,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const SliverToBoxAdapter(child: AppLoading());
-                }
-                if (snapshot.hasError) {
-                  return SliverToBoxAdapter(
-                    child: AppErrorState(
-                      message: 'History load nahi hui.',
-                      onRetry: () => setState(() => _history = _load()),
+            if (_day != null)
+              HistorySelectedDay(date: _day!, onBack: () => _selectDay(null)),
+            const SizedBox(height: AppSpacing.sm),
+            Expanded(
+              child: _grouped
+                  ? HistoryDayList(
+                      key: ValueKey(_generation),
+                      load: (before) => ref.read(liteKhataRepositoryProvider)
+                          .historyDays(widget.painter, _person.id,
+                            startDate: _dates.start, endDate: _dates.end, before: before),
+                      onOpen: _selectDay,
+                      header: _header(),
+                      totalLabel: widget.painter ? 'Commission bani' : 'Bills ka udhar',
+                      secondaryLabel: widget.painter ? 'Ada kiya' : 'Udhar ki wasooli',
+                      countLabel: 'entries',
+                      secondaryColor: widget.painter ? AppColors.errorText : AppColors.successText,
+                    )
+                  : KhataHistory(
+                      key: ValueKey(_generation),
+                      header: _header(),
+                      onBillReturn: _refresh,
+                      load: _load,
                     ),
-                  );
-                }
-                return KhataHistory(
-                  key: ObjectKey(snapshot.data),
-                  initial: snapshot.data ?? [],
-                  onBillReturn: _refresh,
-                  load: (offset) => _load(offset: offset),
-                );
-              },
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
+  );
+
+  void _selectDay(String? day) => setState(() {
+    _day = day;
+    _generation++;
+    _period = null;
+  });
+
+  Widget _header() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      KhataPersonHeader(
+        person: _person,
+        painter: widget.painter,
+        busy: _busy,
+        onPayment: () => _move(),
+        onPreviousDue: () => _move(previousDue: true),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      HistoryPeriodCard(
+        future: _period ??= ref.read(liteKhataRepositoryProvider).historyPeriod(
+          widget.painter, _person.id,
+          startDate: _day ?? _dates.start,
+          endDate: _day ?? _dates.end,
+        ),
+        title: _day == null ? '${_dates.label} ka kul hisaab' : 'Din ka kul hisaab',
+        countLabel: 'Kul entries',
+        totalLabel: widget.painter ? 'Commission bani' : 'Bills ka udhar',
+        secondaryLabel: widget.painter ? 'Ada kiya' : 'Udhar ki wasooli',
+        secondaryColor: widget.painter ? AppColors.errorText : AppColors.successText,
+        onRetry: () => setState(() {
+          _period = null;
+          _generation++;
+        }),
+      ),
+    ],
   );
 }

@@ -24,10 +24,10 @@ class KhataController {
       painter ? _person(await _repo.painterBalance(id)) : _repo.customer(id);
 
   Future<List<KhataEntry>> history(bool painter,String id,{
-    int offset=0,String startDate='',String endDate='',
+    int offset=0,int limit=50,String startDate='',String endDate='',
   }) => painter
-      ? _repo.painterHistory(id,offset:offset,startDate:startDate,endDate:endDate)
-      : _repo.history(id,offset:offset,startDate:startDate,endDate:endDate);
+      ? _repo.painterHistory(id,offset:offset,limit:limit,startDate:startDate,endDate:endDate)
+      : _repo.history(id,offset:offset,limit:limit,startDate:startDate,endDate:endDate);
 
   Future<void> savePerson(bool painter,String name,String phone,{String? id}) async {
     if(painter) {

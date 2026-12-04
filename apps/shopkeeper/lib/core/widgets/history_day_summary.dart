@@ -4,9 +4,11 @@ class HistoryDaySummary {
     required this.count,
     required this.total,
     this.secondary,
+    this.sales,
+    this.billCount,
   });
 
   final String date;
   final int count, total;
-  final int? secondary;
+  final int? secondary, sales, billCount;
 }

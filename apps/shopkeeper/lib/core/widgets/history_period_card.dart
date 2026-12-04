@@ -45,6 +45,10 @@ class HistoryPeriodCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               ReportMetrics(items: [
                 ReportMetric(countLabel, value.count, isCount: true),
+                if (value.billCount != null)
+                  ReportMetric('Kul bills', value.billCount!, isCount: true),
+                if (value.sales != null)
+                  ReportMetric('Kul sale', value.sales!),
                 ReportMetric(totalLabel, value.total, color: totalColor),
                 if (value.secondary != null)
                   ReportMetric(secondaryLabel, value.secondary!, color: secondaryColor),
