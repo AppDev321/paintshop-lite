@@ -12,12 +12,6 @@ class DashboardActions extends StatelessWidget {
     ('Kharchay', 'Rozana kharchay', LucideIcons.wallet, '/expenses'),
     ('Maal Wapsi', 'Maal wapsi aur refund', LucideIcons.undo2, '/returns'),
     ('Maal Aur Rate', 'Maal talash karein', LucideIcons.package, '/products'),
-    (
-      'Aaj Ka Hisaab',
-      'Sales aur len den',
-      LucideIcons.calendarDays,
-      '/daily',
-    ),
   ];
 
   @override
@@ -52,17 +46,11 @@ class DashboardActions extends StatelessWidget {
                         onTap: () => onNavigate(action.$4),
                         child: Padding(
                           padding: const EdgeInsets.all(AppSpacing.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Row(
                             children: [
                               Icon(action.$3, color: theme.colorScheme.primary),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                action.$1,
-                                style: theme.textTheme.titleSmall,
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(action.$2, style: theme.textTheme.bodySmall),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(child: Text(action.$1, style: theme.textTheme.titleSmall)),
                             ],
                           ),
                         ),

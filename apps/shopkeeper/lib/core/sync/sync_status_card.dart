@@ -80,68 +80,55 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
           ),
           data: (value) {
             final hasAttention = value.attention > 0;
-            final title = hasAttention
-                ? 'Sync par attention zaroori hai'
-                : value.pending > 0
-                ? 'Records sync ka intezar kar rahe hain'
-                : 'Sync status';
+            final outstanding = value.pending + value.attention;
+            final title = _syncing
+                ? 'Sync ho rahi hai...'
+                : hasAttention
+                ? 'Sync mein masla hai'
+                : outstanding > 0
+                ? '$outstanding records baqi hain'
+                : value.lastSyncedAt == null
+                ? 'Abhi sync nahi hui'
+                : 'Sab records sync hain';
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
                     Icon(
-                      hasAttention
-                          ? LucideIcons.triangleAlert
-                          : LucideIcons.cloud,
+                      hasAttention ? LucideIcons.triangleAlert : LucideIcons.cloud,
                       color: hasAttention ? colors.error : colors.primary,
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
+                      child: Text(title, style: Theme.of(context).textTheme.titleSmall),
                     ),
-                    TextButton.icon(
+                    IconButton(
+                      tooltip: 'Ab sync karein',
                       onPressed: _syncing ? null : _syncNow,
                       icon: _syncing
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(LucideIcons.refreshCw, size: 16),
-                      label: const Text('Ab sync karein'),
+                          ? const SizedBox(width: 18, height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(LucideIcons.refreshCw),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.lg,
-                  runSpacing: AppSpacing.sm,
-                  children: [
-                    _Count(label: 'Baqi', count: value.pending),
-                    _Count(label: 'Synced', count: value.synced),
-                    _Count(label: 'Retry', count: value.failed),
-                    _Count(label: 'Conflicts', count: value.conflicts),
-                  ],
-                ),
-                if (value.lastSyncedAt != null) ...[
+                if (outstanding > 0)
+                  LinearProgressIndicator(
+                    value: value.synced / (value.synced + outstanding),
+                  ),
+                if (value.lastSyncedAt != null)
+                  Text(
+                    'Aakhri sync: ${_formatDate(value.lastSyncedAt!)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                if (outstanding > 0) ...[
                   const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Last sync: ${_formatDate(value.lastSyncedAt!)}',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.onSurfaceVariant),
-                  ),
+                  Text('Baqi: ${value.pending} · Sync: ${value.synced} · Retry: ${value.failed} · Conflict: ${value.conflicts}',
+                    style: Theme.of(context).textTheme.bodySmall),
+                  const Text('Local records mehfooz hain.'),
                 ],
-                if (hasAttention) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Failed ya conflict records ko check karein. Local data delete nahi kiya gaya.',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.error),
-                  ),
+                if (hasAttention)
                   TextButton(
                     onPressed: () async {
                       await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -152,9 +139,8 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
                         widget.onSynced?.call();
                       }
                     },
-                    child: const Text('Sync masail dekhein'),
+                    child: const Text('Masla dekhein / retry karein'),
                   ),
-                ],
               ],
             );
           },
@@ -168,19 +154,4 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
     if (date == null) return value;
     return '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
-}
-
-class _Count extends StatelessWidget {
-  const _Count({required this.label, required this.count});
-  final String label;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('$count', style: Theme.of(context).textTheme.titleMedium),
-      Text(label, style: Theme.of(context).textTheme.bodySmall),
-    ],
-  );
 }
