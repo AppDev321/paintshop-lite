@@ -73,3 +73,6 @@ Replaced existing ExpensesScreen, ExpenseForm and ExpensesController with Lite i
 
 ## Implementation checkpoint — khata UI integration
 Existing khata screen/list/details/controller now use Lite customer/painter repository, direct earned/paid/remaining display, previous customer dues and Cash/Online payment form. Removed active advance and opening-account dialogs from this path. Existing history widget still links legacy bill details until billing UI cutover; old unused files/models remain pending dependency cleanup. Active database not switched; build and visual verification pending. No new documentation/tests/comments.
+
+## Implementation checkpoint — reports screen integration
+Replaced active DailyReportScreen with Lite report and transaction history views using shared date filters, Cash/Online/type filters, direct metrics and bounded lazy list pagination. Removed opening/closing, owner payment, account and worker settlement actions from this screen. Old report controller and PDF/detail widgets still referenced by dashboard and other legacy screens; retain temporarily until those callers are migrated. Report printing/sharing and dashboard integration pending, as are schema cutover and build/manual checks. No new docs/tests/comments.
