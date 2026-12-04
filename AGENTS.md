@@ -31,3 +31,6 @@ Worker repository, model, card, confirmation copy and shop initialization no lon
 
 ## Implementation checkpoint — staged database contract
 Docs/lite_schema.sql and Docs/lite_database_contract.md hold the proposed local schema and integration requirements. Active Drift schema is not switched yet. Next align billing repository/models/UI and cloud DDL, validate SQLite and regenerate Drift; do not run normal business operations until complete.
+
+## Implementation checkpoint — payment allocation
+Staged account-independent billing model and allocatePayment use case support Cash/Online receipts, partial/zero payments for registered customers, and previous udhar recovery; reject invalid/excess receipts. Test source added. Not yet wired to active billing repository or UI. Staged SQLite count confirmed as 28 actual named table declarations; previous count of 28 was inconsistent. Next implement atomic persistence and replace old callers; run tests locally before release.
