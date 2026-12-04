@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:isolate';
+import 'package:flutter/foundation.dart' show compute;
 
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -12,6 +12,19 @@ import '../../subscription/data/license_write_guard.dart';
 import '../models/bill.dart';
 import '../models/lite_payment.dart';
 import '../use_cases/allocate_payment.dart';
+
+int _billSubtotal(List<BillLine> lines) {
+  var total = 0;
+  for (final line in lines) {
+    total += line.total;
+    if (total > 99999999999) {
+      throw const FormatException('Bill ki raqam zyada hai.');
+    }
+  }
+  return total;
+}
+
+String _encodeBillPayload(Map<String, Object?> payload) => jsonEncode(payload);
 
 class LiteBillingRepository {
   LiteBillingRepository(this._db, this._setup, this._guard);
@@ -61,16 +74,7 @@ class LiteBillingRepository {
         )) {
       throw const FormatException('Bill ki tafseel sahi likhein.');
     }
-    final subtotal = await Isolate.run(() {
-      var total = 0;
-      for (final line in snapshots) {
-        total += line.total;
-        if (total > 99999999999) {
-          throw const FormatException('Bill ki raqam zyada hai.');
-        }
-      }
-      return total;
-    });
+    final subtotal = await compute(_billSubtotal, snapshots);
     if (discount > subtotal) {
       throw const FormatException('Discount bill se zyada nahi ho sakta.');
     }
@@ -272,15 +276,13 @@ class LiteBillingRepository {
         [sequence + 1, device],
       );
       if (actor.read<String>('connectivity_mode') == 'online_offline') {
-        final payload = await Isolate.run(
-          () => jsonEncode({
-            'bill': bill,
-            'items': items,
-            'payments': sale,
-            'recoveries': recovery,
-            'commissions': earned,
-          }),
-        );
+        final payload = await compute(_encodeBillPayload, <String, Object?>{
+          'bill': bill,
+          'items': items,
+          'payments': sale,
+          'recoveries': recovery,
+          'commissions': earned,
+        });
         await _insert('sync_outbox', {
           'id': _uuid.v4(),
           'shop_id': shop,
@@ -321,16 +323,7 @@ class LiteBillingRepository {
         )) {
       throw const FormatException('Bill ki tafseel sahi likhein.');
     }
-    final subtotal = await Isolate.run(() {
-      var total = 0;
-      for (final line in snapshots) {
-        total += line.total;
-        if (total > 99999999999) {
-          throw const FormatException('Bill ki raqam zyada hai.');
-        }
-      }
-      return total;
-    });
+    final subtotal = await compute(_billSubtotal, snapshots);
     final now = DateTime.now().toUtc();
     final timestamp = now.toIso8601String();
     final date = now

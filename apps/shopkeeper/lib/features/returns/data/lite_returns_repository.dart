@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:isolate';
+import 'package:flutter/foundation.dart' show compute;
 
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +10,8 @@ import '../../khata/data/customer_due_query.dart';
 import '../../subscription/data/license_write_guard.dart';
 import '../../billing/models/lite_payment.dart';
 import '../models/return_record.dart';
+
+String _encodeReturnPayload(Map<String, Object?> payload) => jsonEncode(payload);
 
 class LiteReturnsRepository {
   LiteReturnsRepository(this._db, this._setup, this._guard);
@@ -212,10 +214,10 @@ class LiteReturnsRepository {
         [timestamp,d.shopId,billId,version],
       );
       if (shop.read<String>('connectivity_mode')=='online_offline') {
-        final payload = await Isolate.run(()=>jsonEncode({
+        final payload = await compute(_encodeReturnPayload, <String, Object?>{
           'return':returned,'items':rows,'refunds':money,
           'expected_bill_version':version,
-        }));
+        });
         await _insert('sync_outbox',{
           'id':_uuid.v4(),'shop_id':d.shopId,'operation_type':'create_return',
           'entity_id':returnId,'payload':payload,'created_at':timestamp,

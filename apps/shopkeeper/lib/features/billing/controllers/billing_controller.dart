@@ -96,7 +96,7 @@ class BillingController extends Notifier<List<BillLine>> {
     LicenseWriteDenied e => e.message,
     FormatException e => e.message,
     StateError e => e.message.toString(),
-    _ => 'Record save nahi ho saka.',
+    _ => 'Record save nahi ho saka (${error.runtimeType}).',
   };
 }
 
