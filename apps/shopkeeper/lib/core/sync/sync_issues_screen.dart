@@ -68,7 +68,7 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
         [details.shopId,row['id']],
       );
       if (!mounted) return;
-      await ref.read(billSyncServiceProvider).syncPendingBills();
+      await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
       if (mounted) ref.invalidate(syncStatusProvider);
     } catch (_) {
       if (mounted) showAppMessage(context, 'Sync nahi ho saka.', isError: true);
@@ -85,7 +85,53 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     if (error.contains('VERSION_CONFLICT')) return 'Record doosri device par badal chuka hai.';
     if (error.contains('BALANCE_CONFLICT')) return 'Baqaya raqam cloud se match nahi karti.';
     if (error.contains('DUPLICATE')) return 'Is jaisa record pehle se mojood hai.';
-    if (row['status'] == 'failed') return 'Connection ya server request fail hui.';
+    if (row['status'] == 'failed') {
+      final diagnostic = RegExp(r'^(SERVER|PAYLOAD|REQUEST|RESPONSE)_[A-Za-z0-9_]{1,30}
+    return 'Record ko admin se check karwayein.';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Sync masail')),
+    body: SafeArea(
+      child: ListView.builder(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        itemCount: _rows.length + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return const Padding(
+              padding: EdgeInsets.only(bottom: AppSpacing.md),
+              child: Text('Local data mehfooz hai. Conflict record ko delete ya overwrite na karein. Admin se rabta karein.'),
+            );
+          }
+          if (index == _rows.length + 1) {
+            if (_loading) return const Center(child: CircularProgressIndicator());
+            if (_error) return TextButton(onPressed: () => _load(reset: true), child: const Text('Dobara koshish karein'));
+            if (_rows.isEmpty) return const Center(child: Text('Koi sync masla nahi.'));
+            return _more
+              ? TextButton(onPressed: _load, child: const Text('Mazeed dekhein'))
+              : TextButton(onPressed: () => _load(reset: true), child: const Text('Dobara load karein'));
+          }
+          final row = _rows[index - 1];
+          return Card(
+            child: ListTile(
+              title: Text(row['operation_type'].toString().replaceAll('_', ' ')),
+              subtitle: Text("${_reason(row)}\n${row['created_at']}\nRef: ${row['entity_id']}"),
+              isThreeLine: true,
+              trailing: row['status'] == 'failed'
+                ? TextButton(onPressed: _loading ? null : () => _retry(row), child: const Text('Retry'))
+                : null,
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+)
+          .hasMatch(error) ? ' ($error)' : '';
+      return 'Sync request fail hui.$diagnostic';
+    }
     return 'Record ko admin se check karwayein.';
   }
 

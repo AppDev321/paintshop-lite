@@ -25,7 +25,7 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
     }
     setState(() => _syncing = true);
     try {
-      await ref.read(billSyncServiceProvider).syncPendingBills();
+      await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
       if (!mounted) return;
       ref.invalidate(syncStatusProvider);
       widget.onSynced?.call();
