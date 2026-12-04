@@ -25,12 +25,14 @@ class KhataEntry {
     this.amount,
     this.billId, {
     this.billPaid,
+    this.businessDate,
   });
   final String label;
   final String date;
   final int amount;
   final String? billId;
   final int? billPaid;
+  final String? businessDate;
 }
 
 class PainterBalance {

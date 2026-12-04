@@ -13,6 +13,7 @@ class HistoryPeriodCard extends StatelessWidget {
     required this.countLabel,
     required this.totalLabel,
     required this.secondaryLabel,
+    this.extraLabel,
     this.totalColor,
     this.secondaryColor,
     required this.onRetry,
@@ -21,6 +22,7 @@ class HistoryPeriodCard extends StatelessWidget {
   final Future<HistoryDaySummary> future;
   final String title, countLabel, totalLabel, secondaryLabel;
   final Color? totalColor, secondaryColor;
+  final String? extraLabel;
   final VoidCallback onRetry;
 
   @override
@@ -52,6 +54,8 @@ class HistoryPeriodCard extends StatelessWidget {
                 ReportMetric(totalLabel, value.total, color: totalColor),
                 if (value.secondary != null)
                   ReportMetric(secondaryLabel, value.secondary!, color: secondaryColor),
+                if (extraLabel != null && value.extraAmount != null)
+                  ReportMetric(extraLabel!, value.extraAmount!),
               ]),
             ],
           ),

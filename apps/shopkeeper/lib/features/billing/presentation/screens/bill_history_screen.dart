@@ -70,8 +70,8 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
     future: _consolidated ??= ref.read(liteBillingRepositoryProvider)
         .historyPeriod(search: _query, startDate: _day ?? _dates.start, endDate: _day ?? _dates.end, status: _status),
     title: _day != null ? 'Din ka kul hisaab' : '${_dates.label} ka kul hisaab',
-    countLabel: 'Kul bills',
-    totalLabel: 'Bill ki raqam',
+    countLabel: 'Kul records',
+    totalLabel: 'Updated bill total',
     secondaryLabel: 'Bill ki wasooli',
     secondaryColor: AppColors.successText,
     onRetry: _reload,
@@ -159,9 +159,9 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                           .historyDays(search: _query, startDate: _dates.start,
                             endDate: _dates.end, status: _status, before: before),
                       onOpen: _selectDay,
-                      totalLabel: 'Bill ki raqam',
+                      totalLabel: 'Updated bill total',
                       secondaryLabel: 'Bill ki wasooli',
-                      countLabel: 'bills',
+                      countLabel: 'records',
                       header: _periodHeader(),
                       secondaryColor: AppColors.successText,
                     )

@@ -16,6 +16,7 @@ class HistoryDayList extends StatefulWidget {
     required this.secondaryLabel,
     required this.countLabel,
     this.header,
+    this.extraLabel,
     this.totalColor,
     this.secondaryColor,
   });
@@ -24,6 +25,7 @@ class HistoryDayList extends StatefulWidget {
   final ValueChanged<String> onOpen;
   final String totalLabel, secondaryLabel, countLabel;
   final Color? totalColor, secondaryColor;
+  final String? extraLabel;
   final Widget? header;
 
   @override
@@ -108,6 +110,8 @@ class _HistoryDayListState extends State<HistoryDayList> {
                             if (day.secondary != null)
                               ReportMetric(widget.secondaryLabel, day.secondary!,
                                 color: widget.secondaryColor),
+                            if (widget.extraLabel != null && day.extraAmount != null)
+                              ReportMetric(widget.extraLabel!, day.extraAmount!),
                           ]),
                         ],
                       ),

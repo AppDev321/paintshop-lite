@@ -33,7 +33,8 @@ class LiteExpensesRepository {
     final row = await _db.customSelect(
       '''SELECT count(*) AS entry_count,
           coalesce(sum(CASE WHEN status='confirmed' THEN amount ELSE 0 END),0) AS total,
-          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary,
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='online' THEN amount ELSE 0 END),0) AS online
         FROM ($_historyRows)
 ''',
       variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate)],
@@ -43,6 +44,7 @@ class LiteExpensesRepository {
       count: row.read<int>('entry_count'),
       total: row.read<int>('total'),
       secondary: row.read<int>('secondary'),
+      extraAmount: row.read<int>('online'),
     );
   }
 
@@ -56,7 +58,8 @@ class LiteExpensesRepository {
     final rows = await _db.customSelect(
       '''SELECT business_date, count(*) AS entry_count,
           coalesce(sum(CASE WHEN status='confirmed' THEN amount ELSE 0 END),0) AS total,
-          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary,
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='online' THEN amount ELSE 0 END),0) AS online
         FROM ($_historyRows)
         WHERE business_date<coalesce(nullif(?5,''),'9999-12-31')
         GROUP BY business_date ORDER BY business_date DESC LIMIT 31''',
@@ -67,6 +70,7 @@ class LiteExpensesRepository {
       count: row.read<int>('entry_count'),
       total: row.read<int>('total'),
       secondary: row.read<int>('secondary'),
+      extraAmount: row.read<int>('online'),
     )).toList(growable: false);
   }
 

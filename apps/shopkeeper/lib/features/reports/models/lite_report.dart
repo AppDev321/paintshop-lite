@@ -64,8 +64,8 @@ class LiteTransactionDay {
     required this.count,
     required this.received,
     required this.paid,
-    required this.sales,
-    required this.billCount,
+    this.sales = 0,
+    this.billCount = 0,
   });
 
   final String date;

@@ -172,7 +172,7 @@ class LiteKhataRepository {
       variables:[Variable(d.shopId),Variable(id),Variable(startDate),Variable(endDate),Variable(offset<0?0:offset),Variable(limit.clamp(1,51).toInt())],
     ).get();
     return rows.map((r)=>KhataEntry(r.read<String>('label'),r.read<String>('created_at'),
-      r.read<int>('amount'),r.readNullable<String>('bill_id'),billPaid:r.readNullable<int>('paid'))).toList();
+      r.read<int>('amount'),r.readNullable<String>('bill_id'),billPaid:r.readNullable<int>('paid'),businessDate:r.read<String>('business_date'))).toList();
   }
 
   Future<List<PainterBalance>> painters(String search, {int offset = 0}) async {
@@ -310,7 +310,7 @@ class LiteKhataRepository {
         Variable(offset<0?0:offset),Variable(limit.clamp(1,51).toInt())],
     ).get();
     return rows.map((r)=>KhataEntry(r.read<String>('label'),r.read<String>('created_at'),
-      r.read<int>('amount'),r.readNullable<String>('bill_id'))).toList();
+      r.read<int>('amount'),r.readNullable<String>('bill_id'),businessDate:r.read<String>('business_date'))).toList();
   }
 
   Future<List<HistoryDaySummary>> historyDays(

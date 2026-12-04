@@ -25,8 +25,8 @@ class KhataHistory extends StatelessWidget {
     header: header,
     emptyMessage: 'Abhi koi transaction nahi.',
     itemBuilder: (context, entry, previous) => AppDateGroup(
-      date: entry.date,
-      previous: previous?.date,
+      date: entry.businessDate ?? entry.date,
+      previous: previous?.businessDate ?? previous?.date,
       child: KhataHistoryCard(
         entry: entry,
         onOpenBill: entry.billId == null ? null : () async {

@@ -123,6 +123,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     countLabel: 'Kul kharchay',
     totalLabel: 'Kul kharcha',
     secondaryLabel: 'Cash kharcha',
+                  extraLabel: 'Online kharcha',
     totalColor: AppColors.errorText,
     onRetry: _reload,
   );
@@ -171,6 +172,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   onOpen: _selectDay,
                   totalLabel: 'Kul kharcha',
                   secondaryLabel: 'Cash kharcha',
+                  extraLabel: 'Online kharcha',
                   countLabel: 'kharchay',
                   totalColor: AppColors.errorText,
                   header: _periodHeader(),

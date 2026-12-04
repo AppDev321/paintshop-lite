@@ -562,6 +562,7 @@ class LiteBillingRepository {
     final d = await _setup.details();
     final row = await _db.customSelect(
       '''SELECT count(*) AS entry_count,
+          count(CASE WHEN status='confirmed' THEN 1 END) AS bill_count,
           coalesce(sum(CASE WHEN status='confirmed' THEN total ELSE 0 END),0) AS total,
           coalesce(sum(CASE WHEN status='confirmed' THEN paid ELSE 0 END),0) AS secondary
         FROM ($_historyRows)
@@ -571,6 +572,7 @@ class LiteBillingRepository {
     return HistoryDaySummary(
       date: '',
       count: row.read<int>('entry_count'),
+      billCount: row.read<int>('bill_count'),
       total: row.read<int>('total'),
       secondary: row.read<int>('secondary'),
     );
@@ -586,6 +588,7 @@ class LiteBillingRepository {
     final d = await _setup.details();
     final rows = await _db.customSelect(
       '''SELECT business_date, count(*) AS entry_count,
+          count(CASE WHEN status='confirmed' THEN 1 END) AS bill_count,
           coalesce(sum(CASE WHEN status='confirmed' THEN total ELSE 0 END),0) AS total,
           coalesce(sum(CASE WHEN status='confirmed' THEN paid ELSE 0 END),0) AS secondary
         FROM ($_historyRows)
@@ -596,6 +599,7 @@ class LiteBillingRepository {
     return rows.map((row) => HistoryDaySummary(
       date: row.read<String>('business_date'),
       count: row.read<int>('entry_count'),
+      billCount: row.read<int>('bill_count'),
       total: row.read<int>('total'),
       secondary: row.read<int>('secondary'),
     )).toList(growable: false);

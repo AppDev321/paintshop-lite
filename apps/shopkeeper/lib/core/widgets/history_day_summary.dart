@@ -6,9 +6,10 @@ class HistoryDaySummary {
     this.secondary,
     this.sales,
     this.billCount,
+    this.extraAmount,
   });
 
   final String date;
   final int count, total;
-  final int? secondary, sales, billCount;
+  final int? secondary, sales, billCount, extraAmount;
 }

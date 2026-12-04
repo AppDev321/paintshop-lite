@@ -85,7 +85,7 @@ class KhataHistoryCard extends StatelessWidget {
                       children: [
                         Text(title, style: theme.textTheme.titleSmall),
                         const SizedBox(height: AppSpacing.xs),
-                        Text(shopDateTime(entry.date), style: theme.textTheme.bodySmall),
+                        Text(shopDateTime(entry.date, businessDate: entry.businessDate), style: theme.textTheme.bodySmall),
                       ],
                     ),
                   ),
