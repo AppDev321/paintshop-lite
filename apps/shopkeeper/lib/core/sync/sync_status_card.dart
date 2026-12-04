@@ -6,6 +6,7 @@ import '../theme/app_spacing.dart';
 import '../widgets/app_feedback.dart';
 import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
+import 'sync_issues_screen.dart';
 
 class SyncStatusCard extends ConsumerStatefulWidget {
   const SyncStatusCard({super.key, this.onSynced});
@@ -140,6 +141,18 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
                     'Failed ya conflict records ko check karein. Local data delete nahi kiya gaya.',
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: colors.error),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const SyncIssuesScreen(),
+                      ));
+                      if (mounted) {
+                        ref.invalidate(syncStatusProvider);
+                        widget.onSynced?.call();
+                      }
+                    },
+                    child: const Text('Sync masail dekhein'),
                   ),
                 ],
               ],
