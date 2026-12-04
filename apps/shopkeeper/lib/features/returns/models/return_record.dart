@@ -1,3 +1,5 @@
+import '../../billing/models/lite_payment.dart';
+
 class ReturnableItem {
   const ReturnableItem(
     this.id,
@@ -9,6 +11,11 @@ class ReturnableItem {
   );
   final String id, name, unit;
   final int quantity, rate, remainingAmount;
+
+  int amountFor(int value) {
+    if(value<=0 || value>quantity)throw const FormatException('Wapsi ki tadaad check karein.');
+    return (BigInt.from(remainingAmount)*BigInt.from(value)~/BigInt.from(quantity)).toInt();
+  }
 }
 
 class ReturnLine {
@@ -67,4 +74,12 @@ class ReturnCommission {
   const ReturnCommission(this.id, this.name, this.available);
   final String id, name;
   final int available;
+}
+
+class LiteReturnInput {
+  const LiteReturnInput(this.billId,this.quantities,this.creditOffset,this.refunds,this.reason);
+  final String billId,reason;
+  final Map<String,int> quantities;
+  final int creditOffset;
+  final List<LitePayment> refunds;
 }

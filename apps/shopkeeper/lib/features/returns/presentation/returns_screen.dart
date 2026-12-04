@@ -17,7 +17,6 @@ import '../controllers/returns_controller.dart';
 import '../models/return_record.dart';
 import 'widgets/return_bill_picker.dart';
 import 'widgets/return_form.dart';
-import 'widgets/refund_form.dart';
 
 class ReturnsScreen extends ConsumerStatefulWidget {
   const ReturnsScreen({super.key, this.initialDates});
@@ -96,90 +95,26 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     }
   }
 
-  Future<void> _create(bool manual) async {
-    if (_busy) {
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final controller = ref.read(returnsControllerProvider);
-      BillSummary? bill;
-      if (!manual) {
-        bill = await showAppBottomSheet<BillSummary>(
-          context,
-          heightFactor: .90,
-          title: 'Original Sale Select Karein',
-          builder: (_) => ReturnBillPicker(search: controller.searchBills),
-        );
-        if (bill == null || !mounted) {
-          return;
-        }
-      }
-      final (:items, :commissions, :accounts) = await controller.formData(bill);
-      if (!mounted) {
-        return;
-      }
-      final input = await showAppBottomSheet<ReturnInput>(
-        context,
-        heightFactor: .90,
-        title: 'Maal Wapsi',
-        builder: (_) => ReturnForm(
-          bill: bill,
-          items: items,
-          accounts: accounts,
-          commissions: commissions,
-        ),
-      );
-      if (input == null || !mounted) {
-        return;
-      }
+  Future<void> _create() async {
+    if(_busy)return;
+    setState(()=>_busy=true);
+    try{
+      final controller=ref.read(returnsControllerProvider);
+      final bill=await showAppBottomSheet<BillSummary>(context,heightFactor:.90,
+        title:'Original Sale Select Karein',builder:(_)=>ReturnBillPicker(search:controller.searchBills));
+      if(bill==null||!mounted)return;
+      final data=await controller.formData(bill.id);
+      if(!mounted)return;
+      final input=await showAppBottomSheet<LiteReturnInput>(context,heightFactor:.90,
+        title:'Maal Wapsi',builder:(_)=>ReturnForm(bill:bill,items:data.items,
+          maximumCredit:data.maximumCredit,maximumRefund:data.maximumRefund));
+      if(input==null||!mounted)return;
       await controller.save(input);
-      if (mounted) {
-        _reload();
-      }
-    } catch (e) {
-      if (mounted) {
-        showAppMessage(context, _message(e), isError: true);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
-
-  Future<void> _refund(ReturnRecord record) async {
-    if (_busy) {
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final accounts = await ref.read(returnsControllerProvider).accounts();
-      if (!mounted) {
-        return;
-      }
-      final input = await showAppBottomSheet<BillPaymentPart>(
-        context,
-        title: 'Pending Refund',
-        builder: (_) => RefundForm(accounts: accounts, maximum: record.pending),
-      );
-      if (input == null || !mounted) {
-        return;
-      }
-      await ref
-          .read(returnsControllerProvider)
-          .refund(record.id, input.accountId, input.amount);
-      if (mounted) {
-        _reload();
-      }
-    } catch (e) {
-      if (mounted) {
-        showAppMessage(context, _message(e), isError: true);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
+      if(mounted)_reload();
+    }catch(e){
+      if(mounted)showAppMessage(context,_message(e),isError:true);
+    }finally{
+      if(mounted)setState(()=>_busy=false);
     }
   }
 
@@ -189,64 +124,6 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     } catch (e) {
       if (mounted) {
         showAppMessage(context, 'Receipt print nahi hui.', isError: true);
-      }
-    }
-  }
-
-  Future<void> _exchange(ReturnRecord record) async {
-    if (_busy) {
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final controller = ref.read(returnsControllerProvider);
-      final bill = await showAppBottomSheet<BillSummary>(
-        context,
-        heightFactor: .90,
-        title: 'Exchange Bill Select Karein',
-        builder: (_) => ReturnBillPicker(
-          search: (v) => controller.exchangeBills(v, record),
-        ),
-      );
-      if (bill == null || !mounted) {
-        return;
-      }
-      final amount = controller.exchangeAmount(bill, record);
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Exchange adjust karein?'),
-          content: Text(
-            '${bill.number} par Rs. ${Money.format(amount)} adjust honge.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Nahi'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Adjust'),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) {
-        return;
-      }
-      await ref
-          .read(returnsControllerProvider)
-          .exchange(record.id, bill.id, amount);
-      if (mounted) {
-        _reload();
-      }
-    } catch (e) {
-      if (mounted) {
-        showAppMessage(context, _message(e), isError: true);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
       }
     }
   }
@@ -262,13 +139,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
           AppButton(
             label: 'Sale se Maal Wapsi',
             icon: LucideIcons.undo2,
-            onPressed: _busy ? null : () => _create(false),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'Bina Sale Wapsi',
-            style: AppButtonStyle.secondary,
-            onPressed: _busy ? null : () => _create(true),
+            onPressed: _busy ? null : _create,
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
@@ -343,9 +214,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                   const SizedBox(width: AppSpacing.sm),
                                   Expanded(
                                     child: Text(
-                                      r.number.isEmpty
-                                          ? 'Bina sale wapsi'
-                                          : r.number,
+                                      r.number,
                                       style: theme.textTheme.titleMedium,
                                     ),
                                   ),
@@ -453,11 +322,6 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                     r.refund,
                                     color: colors.error,
                                   ),
-                                  ReportMetric(
-                                    'Baqi refund',
-                                    r.pending,
-                                    color: colors.error,
-                                  ),
                                   if (r.offset > 0)
                                     ReportMetric('Udhaar adjust', r.offset),
                                 ],
@@ -495,19 +359,6 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                   ),
                                 ],
                               ),
-                              if (r.pending > 0) ...[
-                                AppButton(
-                                  label: 'Refund Payment',
-                                  icon: LucideIcons.wallet,
-                                  onPressed: _busy ? null : () => _refund(r),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                AppButton(
-                                  label: 'Exchange Adjust',
-                                  style: AppButtonStyle.secondary,
-                                  onPressed: _busy ? null : () => _exchange(r),
-                                ),
-                              ],
                             ],
                           ),
                         ),

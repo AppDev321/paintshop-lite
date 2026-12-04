@@ -62,6 +62,50 @@ class LiteReturnsRepository {
     return items;
   }
 
+  Future<({List<ReturnableItem> items,int maximumCredit,int maximumRefund})> formData(String billId) async {
+    final d=await _setup.details();
+    return _db.transaction(() async {
+      final row=await _db.customSelect(
+        '''SELECT b.customer_id,b.total,
+          coalesce((SELECT sum(p.amount) FROM bill_payments p WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid,
+          coalesce((SELECT sum(r.credit_offset) FROM returns r WHERE r.shop_id=b.shop_id AND r.bill_id=b.id AND r.status='confirmed'),0) AS credited,
+          coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.status='confirmed'),0) AS refunded,
+          (SELECT count(*) FROM painter_commissions c WHERE c.shop_id=b.shop_id AND c.bill_id=b.id AND c.status='confirmed' AND c.amount>0) AS commissions
+          FROM bills b WHERE b.shop_id=? AND b.id=? AND b.status='confirmed' ''',
+        variables:[Variable(d.shopId),Variable(billId)],
+      ).getSingleOrNull();
+      if(row==null)throw StateError('Bill nahi mila.');
+      if(row.read<int>('commissions')>0)throw StateError('Commission wale bill ki return abhi available nahi.');
+      final customer=row.readNullable<String>('customer_id');
+      final due=row.read<int>('total')-row.read<int>('paid')-row.read<int>('credited');
+      var credit=0;
+      if(customer!=null && due>0){
+        final balance=await _db.customSelect(
+          "SELECT ${customerDueSql('?1','?2')} AS due",
+          variables:[Variable(d.shopId),Variable(customer)],
+        ).getSingle();
+        credit=balance.read<int>('due').clamp(0,due).toInt();
+      }
+      final refund=row.read<int>('paid')-row.read<int>('refunded');
+      return (items:await _items(d.shopId,billId),maximumCredit:credit,
+        maximumRefund:refund<0?0:refund);
+    });
+  }
+
+  Future<List<ReturnLine>> receiptItems(String id) async {
+    final d=await _setup.details();
+    final rows=await _db.customSelect(
+      '''SELECT ri.bill_item_id,i.product_name,i.unit_name,ri.quantity_milli,ri.amount
+         FROM return_items ri JOIN bill_items i ON i.shop_id=ri.shop_id AND i.id=ri.bill_item_id
+         JOIN returns r ON r.shop_id=ri.shop_id AND r.id=ri.return_id
+         WHERE ri.shop_id=? AND ri.return_id=? AND r.status='confirmed'
+         ORDER BY i.sort_order,ri.id''',
+      variables:[Variable(d.shopId),Variable(id)],
+    ).get();
+    return rows.map((r)=>ReturnLine(r.read<String>('bill_item_id'),r.read<String>('product_name'),
+      r.read<String>('unit_name'),r.read<int>('quantity_milli'),r.read<int>('amount'))).toList();
+  }
+
   Future<String> save({
     required String billId,
     required Map<String,int> quantities,
@@ -116,8 +160,7 @@ class LiteReturnsRepository {
         if (item == null || entry.value > item.quantity) {
           throw StateError('Return quantity dobara check karein.');
         }
-        final amount = (BigInt.from(item.remainingAmount) * BigInt.from(entry.value)
-            ~/ BigInt.from(item.quantity)).toInt();
+        final amount = item.amountFor(entry.value);
         total += amount;
         rows.add({
           'id':_uuid.v4(),'shop_id':d.shopId,'bill_id':billId,
@@ -182,7 +225,7 @@ class LiteReturnsRepository {
     });
   }
 
-  Future<List<ReturnRecord>> list({String search='',int offset=0}) async {
+  Future<List<ReturnRecord>> list({String search='',int offset=0,String startDate='',String endDate=''}) async {
     final d = await _setup.details();
     final rows = await _db.customSelect(
       '''SELECT r.id,r.bill_id,b.bill_number,r.business_date,r.notes,r.total,r.credit_offset,
@@ -190,10 +233,12 @@ class LiteReturnsRepository {
            WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0) AS refunded
          FROM returns r JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
          WHERE r.shop_id=? AND r.status='confirmed'
-           AND (instr(lower(b.bill_number),?)>0 OR instr(lower(coalesce(r.notes,'')),?)>0)
+           AND (instr(lower(b.bill_number),?)>0 OR instr(lower(coalesce(r.notes,'')),?)>0 OR instr(lower(r.id),?)>0)
+           AND (?='' OR r.business_date>=?) AND (?='' OR r.business_date<=?)
          ORDER BY r.business_date DESC,r.created_at DESC,r.id LIMIT 40 OFFSET ?''',
       variables:[Variable(d.shopId),Variable(search.trim().toLowerCase()),
-        Variable(search.trim().toLowerCase()),Variable(offset<0?0:offset)],
+        Variable(search.trim().toLowerCase()),Variable(search.trim().toLowerCase()),
+        Variable(startDate),Variable(startDate),Variable(endDate),Variable(endDate),Variable(offset<0?0:offset)],
     ).get();
     return rows.map((r)=>ReturnRecord(r.read<String>('id'),r.read<String>('bill_id'),
       r.read<String>('bill_number'),r.read<String>('business_date'),
