@@ -397,6 +397,143 @@ class LiteBillingRepository {
     });
   }
 
+  Future<void> correctBill(
+    String id, {
+    required int version,
+    required int discount,
+    String? reason,
+  }) => _changeBill(id, version: version, discount: discount, reason: reason);
+
+  Future<void> cancelBill(
+    String id, {
+    required int version,
+    required String reason,
+  }) => _changeBill(id, version: version, reason: reason);
+
+  Future<void> _changeBill(
+    String id, {
+    required int version,
+    int? discount,
+    String? reason,
+  }) async {
+    final d = await _setup.details();
+    await _guard.requireWrite(shopId: d.shopId);
+    final cancel = discount == null;
+    final note = reason?.trim();
+    if (cancel && (note == null || note.isEmpty)) {
+      throw const FormatException('Bill cancel karne ki wajah likhein.');
+    }
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _db.transaction(() async {
+      final shop = await _db.customSelect(
+        '''SELECT s.connectivity_mode FROM shops s
+           JOIN shop_devices d ON d.shop_id=s.id
+           WHERE s.id=? AND d.id=? AND d.auth_user_id=?
+             AND s.status='active' AND d.status='active' ''',
+        variables: [Variable(d.shopId), Variable(d.deviceId), Variable(d.authUserId)],
+      ).getSingleOrNull();
+      if (shop == null) throw StateError('Shop ya device verify nahi hui.');
+      final args = [Variable(d.shopId), Variable(id)];
+      final bill = await _db.customSelect(
+        "SELECT * FROM bills WHERE shop_id=? AND id=? AND status='confirmed'",
+        variables: args,
+      ).getSingleOrNull();
+      if (bill == null || bill.read<int>('version') != version) {
+        throw StateError('Bill dobara load karein.');
+      }
+      final linked = await _db.customSelect(
+        '''SELECT
+          coalesce((SELECT sum(amount) FROM bill_payments
+            WHERE shop_id=?1 AND bill_id=?2 AND status='confirmed'),0) AS paid,
+          (SELECT count(*) FROM returns WHERE shop_id=?1 AND bill_id=?2
+            AND status='confirmed') AS returned,
+          (SELECT count(*) FROM refunds WHERE shop_id=?1 AND bill_id=?2
+            AND status='confirmed') AS refunded,
+          (SELECT count(*) FROM painter_commissions WHERE shop_id=?1
+            AND bill_id=?2 AND status='confirmed' AND amount>0) AS commissions''',
+        variables: args,
+      ).getSingle();
+      if (linked.read<int>('returned') != 0 ||
+          linked.read<int>('refunded') != 0 ||
+          linked.read<int>('commissions') != 0) {
+        throw StateError('Return ya commission wale bill ki correction abhi available nahi.');
+      }
+      final paid = linked.read<int>('paid');
+      final oldTotal = bill.read<int>('total');
+      final subtotal = bill.read<int>('subtotal');
+      if (discount != null && (discount < 0 || discount > subtotal)) {
+        throw const FormatException('Discount sahi likhein.');
+      }
+      final newTotal = cancel ? 0 : subtotal - discount!;
+      if (newTotal < paid) {
+        throw StateError('Pehle actual refund darj karna zaroori hai.');
+      }
+      final customer = bill.readNullable<String>('customer_id');
+      if (!cancel && customer == null && newTotal != paid) {
+        throw StateError('Udhar ke liye customer zaroori hai.');
+      }
+      if (customer != null && newTotal < oldTotal) {
+        final due = await _db.customSelect(
+          '''SELECT
+             coalesce((SELECT sum(amount) FROM customer_previous_dues
+               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
+             + coalesce((SELECT sum(total) FROM bills
+               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
+             - coalesce((SELECT sum(p.amount) FROM bill_payments p
+               JOIN bills b ON b.shop_id=p.shop_id AND b.id=p.bill_id
+               WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
+                 AND p.status='confirmed'),0)
+             - coalesce((SELECT sum(amount) FROM customer_payments
+               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
+             - coalesce((SELECT sum(r.credit_offset) FROM returns r
+               JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
+               WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
+                 AND r.status='confirmed'),0) AS due''',
+          variables: [Variable(d.shopId), Variable(customer)],
+        ).getSingle();
+        if (due.read<int>('due') < oldTotal - newTotal) {
+          throw StateError('Customer ki wasooli pehle check karein.');
+        }
+      }
+      if (!cancel && discount == bill.read<int>('discount')) return;
+      final changes = <String, Object?>{
+        if (cancel) ...{
+          'status': 'cancelled', 'cancelled_at': now,
+          'cancellation_reason': note,
+        } else ...{
+          'discount': discount, 'total': newTotal,
+        },
+        'updated_at': now, 'version': version + 1,
+      };
+      await _db.customStatement(
+        "UPDATE bills SET ${changes.keys.map((key) => '$key=?').join(',')} WHERE shop_id=? AND id=? AND version=? AND status='confirmed'",
+        [...changes.values, d.shopId, id, version],
+      );
+      final before = <String, Object?>{
+        'status': 'confirmed', 'discount': bill.read<int>('discount'),
+        'total': oldTotal, 'version': version,
+      };
+      final action = cancel ? 'cancel_bill' : 'correct_bill';
+      final auditId = _uuid.v4();
+      await _insert('audit_history', {
+        'id': auditId, 'shop_id': d.shopId, 'device_id': d.deviceId,
+        'entity_type': 'bill', 'entity_id': id, 'action': action,
+        'before_data': jsonEncode(before), 'after_data': jsonEncode(changes),
+        'reason': note, 'created_at': now, 'updated_at': now,
+      });
+      if (shop.read<String>('connectivity_mode') == 'online_offline') {
+        await _insert('sync_outbox', {
+          'id': _uuid.v4(), 'shop_id': d.shopId, 'operation_type': action,
+          'entity_id': id, 'created_at': now,
+          'payload': jsonEncode({
+            'bill_id': id, 'expected_version': version,
+            'changes': changes, 'reason': note, 'audit_id': auditId,
+          }),
+        });
+      }
+    });
+  }
+
   Future<List<BillLine>> _lines(String shop, String billId) async {
     final rows = await _db.customSelect(
       '''SELECT product_variant_id,product_name,brand_name,size,color,grade,unit_name,

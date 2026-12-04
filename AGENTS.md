@@ -43,3 +43,6 @@ Added LiteBillingRepository for new confirmed bills, selected existing customers
 
 ## Implementation checkpoint — held bills and receipts
 Staged LiteBillingRepository supports local device held bill save/update/list/load/delete and atomic conversion to confirmed bill; no bill number/payment/commission/outbox until confirmation. Receipt reads stored product and worker snapshots, payment methods, previous recovery and commission. Added previous_due snapshot to existing staged schema. Confirmation uses the currently selected worker as bill creator. Active schema/provider/UI still legacy; correction/cancellation, cloud alignment and build/manual verification pending. No new docs, tests or source comments.
+
+## Implementation checkpoint — guarded bill changes
+Staged billing supports version-checked discount corrections with unchanged actual receipts, and unpaid cancellation with reason. Atomic audit and outbox; no deletion of receipts or confirmed bill items. Reject changes involving confirmed returns/refunds, positive commission, required refunds or customer over-credit until associated flows are implemented. Product-line edits, paid cancellation/refund, commission corrections, receipt cancelled-status display, active schema/UI and cloud sync remain pending. No new comments, docs or tests. Build/manual checks pending.
