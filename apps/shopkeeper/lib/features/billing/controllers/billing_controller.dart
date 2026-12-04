@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../products/data/products_repository.dart';
-import '../../khata/data/khata_repository.dart';
+import '../../../core/database/lite_repository_providers.dart';
+import '../models/lite_payment.dart';
 import '../../khata/models/khata.dart';
 import '../../products/models/product_item.dart';
 import '../../subscription/data/license_write_guard.dart';
@@ -24,7 +25,7 @@ class BillingController extends Notifier<List<BillLine>> {
   List<BillLine> build() => [];
 
   Future<void> hold() async {
-    await ref.read(billingRepositoryProvider).hold(state, heldId: heldId);
+    await ref.read(liteBillingRepositoryProvider).hold(state, heldId: heldId);
     if (ref.mounted) {
       heldId = null;
       state = [];
@@ -32,7 +33,7 @@ class BillingController extends Notifier<List<BillLine>> {
   }
 
   Future<void> resume(String id) async {
-    final bill = await ref.read(billingRepositoryProvider).loadHeld(id);
+    final bill = await ref.read(liteBillingRepositoryProvider).loadHeld(id);
     if (ref.mounted) {
       heldId = id;
       state = bill.lines;
@@ -40,10 +41,10 @@ class BillingController extends Notifier<List<BillLine>> {
   }
 
   Future<List<HeldBillSummary>> heldBills() =>
-      ref.read(billingRepositoryProvider).heldBills();
+      ref.read(liteBillingRepositoryProvider).heldBills();
 
   Future<void> deleteHeld(String id) =>
-      ref.read(billingRepositoryProvider).deleteHeld(id);
+      ref.read(liteBillingRepositoryProvider).deleteHeld(id);
 
   void add(BillLine line) => state = [...state, line];
 
@@ -58,28 +59,31 @@ class BillingController extends Notifier<List<BillLine>> {
   Future<List<ProductItem>> search(String query) =>
       ref.read(productsRepositoryProvider).search(query, activeOnly: true);
 
-  Future<List<BillPainter>> painters(String query) =>
-      ref.read(billingRepositoryProvider).painters(query);
+  Future<List<BillPainter>> painters(String query) async =>
+      (await ref.read(liteKhataRepositoryProvider).painters(query))
+        .map((p)=>BillPainter(p.id,p.name,p.phone)).toList();
 
-  Future<BillPaymentOptions> options() =>
-      ref.read(billingRepositoryProvider).options();
+  Future<String> createPainter(String name,String phone) =>
+      ref.read(liteKhataRepositoryProvider).savePainter(name,phone);
 
-  Future<void> openDay(Map<String, int> amounts, {String reason = ''}) =>
-      ref.read(billingRepositoryProvider).openDay(amounts, reason: reason);
+  Future<KhataPerson> createCustomer(String name,String phone) async {
+    final repo=ref.read(liteKhataRepositoryProvider);
+    return repo.customer(await repo.saveCustomer(name,phone));
+  }
 
   Future<void> createProduct(ProductInput input) =>
       ref.read(productsRepositoryProvider).save(input);
 
   Future<List<KhataPerson>> customers(String query) =>
-      ref.read(khataRepositoryProvider).people(false, query);
+      ref.read(liteKhataRepositoryProvider).customers(query);
 
   int subtotal(List<BillLine> lines) =>
       lines.fold<int>(0, (sum, line) => sum + line.total);
 
-  Future<BillSummary> save(BillPaymentInput input) async {
-    final result = await ref
-        .read(billingRepositoryProvider)
-        .save(state, input, heldId: heldId);
+  Future<BillSummary> save(LiteBillPaymentInput input) async {
+    final result=await ref.read(liteBillingRepositoryProvider).save(
+      lines:state,receipts:input.receipts,discount:input.discount,
+      customerId:input.customerId,heldId:heldId,commissions:input.commissions);
     if (ref.mounted) {
       heldId = null;
       state = [];

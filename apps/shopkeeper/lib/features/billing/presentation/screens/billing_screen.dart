@@ -8,11 +8,12 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../../products/models/product_item.dart';
 import '../../controllers/billing_controller.dart';
 import '../../models/bill.dart';
+import '../../models/lite_payment.dart';
 import '../widgets/bill_line_form.dart';
 import 'bill_details_screen.dart';
 import 'bill_history_screen.dart';
 import '../widgets/bill_status_chip.dart';
-import '../widgets/bill_payment_form.dart';
+import '../widgets/lite_bill_payment_form.dart';
 import '../widgets/bill_product_picker.dart';
 import '../widgets/held_bills_list.dart';
 import '../widgets/sale_cart_widgets.dart';
@@ -28,7 +29,6 @@ class BillingScreen extends ConsumerStatefulWidget {
 
 class _BillingScreenState extends ConsumerState<BillingScreen> {
   bool _busy = false;
-  BillPaymentInput? _lastPayment;
   BillingController get _controller =>
       ref.read(billingControllerProvider.notifier);
 
@@ -53,7 +53,6 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       builder: (_) => BillLineForm(product: product),
     );
     if (line != null && mounted) {
-      _lastPayment = null;
       _controller.add(line);
     }
   }
@@ -65,7 +64,6 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
       builder: (_) => BillLineForm(line: old),
     );
     if (line != null && mounted) {
-      _lastPayment = null;
       _controller.edit(index, line);
     }
   }
@@ -76,57 +74,25 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
     }
     setState(() => _busy = true);
     try {
-      var options = await _controller.options();
-      if (!mounted) {
-        return;
-      }
-      if (options.missingOpenings.isNotEmpty) {
-        final opening = await showAppBottomSheet<DailyOpeningInput>(
-          context,
-          heightFactor: .90,
-          title: 'Aaj Ka Opening Balance',
-          builder: (_) => DailyOpeningForm(
-            accounts: options.missingOpenings,
-            onSave: (input) async {
-              await _controller.openDay(input.amounts, reason: input.reason);
-              final refreshed = await _controller.options();
-              if (refreshed.missingOpenings.isNotEmpty) {
-                throw StateError(
-                  'Tamam accounts ki opening save nahi hui. Dobara koshish karein.',
-                );
-              }
-            },
-          ),
-        );
-        if (opening == null || !mounted) {
-          return;
-        }
-        options = await _controller.options();
-      }
-      if (!mounted) {
-        return;
-      }
-      final payment = await showAppBottomSheet<BillPaymentInput>(
+      final payment = await showAppBottomSheet<LiteBillPaymentInput>(
         context,
         title: 'Payment',
-        builder: (_) => BillPaymentForm(
+        builder: (_) => LiteBillPaymentForm(
           subtotal: subtotal,
-          accounts: options.accounts,
-          initial: _lastPayment,
           searchPainters: _controller.painters,
           searchCustomers: _controller.customers,
+          createCustomer: _controller.createCustomer,
+          createPainter: _controller.createPainter,
         ),
       );
       if (payment == null || !mounted) {
         return;
       }
-      _lastPayment = payment;
       final bill = await runAppProgress<BillSummary>(
         context,
         message: 'Sale save ho rahi hai...',
         action: () => _controller.save(payment),
       );
-      _lastPayment = null;
       if (mounted) {
         await showAppBottomSheet<void>(
           context,
@@ -179,7 +145,6 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           return true;
         },
       );
-      _lastPayment = null;
       if (mounted) {
         showAppMessage(context, 'Sale hold ho gayi.');
       }
@@ -220,7 +185,6 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
     setState(() => _busy = true);
     try {
       await _controller.resume(id);
-      _lastPayment = null;
     } catch (error) {
       if (mounted) {
         showAppMessage(
@@ -315,7 +279,6 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
                         onRemove: _busy || blocked
                             ? null
                             : () {
-                                _lastPayment = null;
                                 _controller.remove(index);
                               },
                       );
@@ -436,8 +399,6 @@ class _BillSummaryView extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (bill.advanceApplied > 0)
-                  _amount(context, 'Advance adjust', bill.advanceApplied),
                 if (bill.previousDue != null) ...[
                   _amount(
                     context,

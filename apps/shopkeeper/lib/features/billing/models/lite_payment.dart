@@ -25,3 +25,17 @@ class LitePaymentAllocation {
   int get totalReceived => salePaid + recovered;
   int get customerDue => newDue + remainingPreviousDue;
 }
+
+class LiteBillPaymentInput {
+  const LiteBillPaymentInput({
+    required this.receipts,
+    required this.discount,
+    this.customerId,
+    this.commissions=const {},
+  });
+
+  final List<LitePayment> receipts;
+  final int discount;
+  final String? customerId;
+  final Map<String,int> commissions;
+}

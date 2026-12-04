@@ -130,14 +130,16 @@ class LiteBillingRepository {
       for (var i = 0; i < snapshots.length; i++) {
         final line = snapshots[i];
         final product = line.product;
-        final variant = await _db.customSelect(
-          'SELECT id FROM product_variants WHERE shop_id=? AND id=? AND is_active=1',
-          variables: [Variable(shop), Variable(product.id)],
-        ).getSingleOrNull();
-        if (variant == null) throw StateError('Product dobara select karein.');
+        if (product.id.isNotEmpty) {
+          final variant = await _db.customSelect(
+            'SELECT id FROM product_variants WHERE shop_id=? AND id=? AND is_active=1',
+            variables: [Variable(shop), Variable(product.id)],
+          ).getSingleOrNull();
+          if (variant == null) throw StateError('Product dobara select karein.');
+        }
         items.add({
           'id': _uuid.v4(), 'shop_id': shop, 'bill_id': billId,
-          'product_variant_id': product.id, 'product_name': product.name,
+          'product_variant_id': product.id.isEmpty ? null : product.id, 'product_name': product.name,
           'brand_name': product.brand, 'size': product.size,
           'color': product.color, 'grade': product.grade,
           'unit_name': product.unit, 'quantity_milli': line.quantity,
@@ -262,14 +264,16 @@ class LiteBillingRepository {
       for (var i=0; i<snapshots.length; i++) {
         final line = snapshots[i];
         final product = line.product;
-        final variant = await _db.customSelect(
-          'SELECT id FROM product_variants WHERE shop_id=? AND id=? AND is_active=1',
-          variables: [Variable(d.shopId), Variable(product.id)],
-        ).getSingleOrNull();
-        if (variant == null) throw StateError('Product dobara select karein.');
+        if (product.id.isNotEmpty) {
+          final variant = await _db.customSelect(
+            'SELECT id FROM product_variants WHERE shop_id=? AND id=? AND is_active=1',
+            variables: [Variable(d.shopId), Variable(product.id)],
+          ).getSingleOrNull();
+          if (variant == null) throw StateError('Product dobara select karein.');
+        }
         await _insert('bill_items', {
           'id': _uuid.v4(), 'shop_id': d.shopId, 'bill_id': id,
-          'product_variant_id': product.id, 'product_name': product.name,
+          'product_variant_id': product.id.isEmpty ? null : product.id, 'product_name': product.name,
           'brand_name': product.brand, 'size': product.size, 'color': product.color,
           'grade': product.grade, 'unit_name': product.unit,
           'quantity_milli': line.quantity, 'sale_rate': line.rate,
