@@ -55,3 +55,6 @@ Added LiteKhataRepository for customer search/create/edit, previous dues, Cash/O
 
 ## Implementation checkpoint — staged painter commission
 Extended LiteKhataRepository with painter create/edit/search, earned/paid/remaining commission derived from confirmed bills and actual payments, atomic Cash/Online payout with balance validation, and paginated history. Reuses existing outbox and license guard. No worker requirement, advances, ledger or extra tables. Commission-bearing return and cancellation adjustments remain restricted until implemented. Active UI/schema and build/manual verification pending. No new comments, tests or documentation files.
+
+## Implementation checkpoint — staged simple expenses
+Added LiteExpensesRepository and LiteExpense models for fully paid Cash/Online expenses, default Cash, validated business dates and amounts, description search, paginated history, period totals and version-checked description correction with audit/outbox. No categories, partial expense payments, worker selection or accounting tables. Money/date/method correction and cancellation are not yet implemented; do not silently erase actual cash outflows. Active schema/provider/UI and build/manual checks pending. No new docs, tests or source comments.
