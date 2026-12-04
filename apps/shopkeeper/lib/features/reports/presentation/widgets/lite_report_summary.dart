@@ -47,10 +47,24 @@ class LiteReportSummary extends StatelessWidget {
         ),
         if (showBreakdown) ...[
         _section('Sales ki tafseel', [
-          AppAmountRow(label: 'Original sales', amount: r.originalSales),
+          if (r.correctionAdjustment != 0) ...[
+            AppAmountRow(
+              label: 'Naye bills ki sale',
+              amount: r.originalSales,
+            ),
+            AppAmountRow(
+              label: r.correctionAdjustment > 0
+                  ? 'Bills mein izafa'
+                  : 'Bills mein kami',
+              amount: r.correctionAdjustment,
+            ),
+          ],
+          AppAmountRow(label: 'Kul sale', amount: r.sales, strong: true),
           if (r.correctionAdjustment != 0)
-            AppAmountRow(label: 'Sale correction (+/-)', amount: r.correctionAdjustment),
-          AppAmountRow(label: 'Kul sale', amount: r.sales),
+            Text(
+              'Bill ki tabdeeli ka farq kul sale mein shamil hai.',
+              style: theme.textTheme.bodySmall,
+            ),
           AppAmountRow(label: 'Maal wapsi', amount: r.returns),
           if (r.returnDeduction > 0)
             AppAmountRow(label: 'Refund mein katoti', amount: r.returnDeduction),

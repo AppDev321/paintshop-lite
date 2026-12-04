@@ -78,7 +78,12 @@ class DashboardSummary extends StatelessWidget {
               title: const Text('Sale aur len den ki tafseel'),
               children: [
                 if (r.correctionAdjustment != 0)
-                  AppAmountRow(label: 'Sale correction (+/-)', amount: r.correctionAdjustment),
+                  AppAmountRow(
+                    label: r.correctionAdjustment > 0
+                        ? 'Bills mein izafa (sale mein shamil)'
+                        : 'Bills mein kami (sale mein shamil)',
+                    amount: r.correctionAdjustment,
+                  ),
                 AppAmountRow(label: 'Maal wapsi', amount: r.returns),
                 if (r.returnDeduction != 0)
                   AppAmountRow(label: 'Refund mein katoti', amount: r.returnDeduction),
