@@ -5,15 +5,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/utils/money.dart';
-import '../../../core/utils/shop_date_time.dart';
+import '../../../core/widgets/app_date_group.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
-import '../../../core/widgets/app_amount_row.dart';
 import '../controllers/expenses_controller.dart';
 import '../models/lite_expense.dart';
-import '../../billing/models/lite_payment.dart';
 import 'widgets/expense_form.dart';
+import 'widgets/expense_card.dart';
+import 'widgets/expense_summary.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({super.key, this.initialDates});
@@ -99,11 +98,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
+      final recent = existing == null ? _controller.recentDescriptions() : null;
       final value = await showAppBottomSheet<ExpenseFormValue>(
         context,
         heightFactor: .85,
         title: existing == null ? 'Naya Kharcha' : 'Tafseel Edit Karein',
-        builder: (_) => ExpenseForm(expense: existing),
+        builder: (_) => ExpenseForm(expense: existing, recent: recent),
       );
       if (value == null || !mounted) return;
       await _controller.submit(
@@ -123,7 +123,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpacing.lg),
+    padding: const EdgeInsets.all(AppSpacing.md),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -184,11 +184,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       child: const Text('Aur dekhein'),
                     );
                   }
-                  return _ExpenseCard(
-                    expense: rows[index - 1],
-                    onEdit: _busy || rows[index - 1].cancelled
-                        ? null
-                        : () => _form(rows[index - 1]),
+                  final expense = rows[index - 1];
+                  return AppDateGroup(
+                    date: expense.date,
+                    previous: index > 1 ? rows[index - 2].date : null,
+                    child: ExpenseCard(
+                      expense: expense,
+                      onEdit: _busy || expense.cancelled
+                          ? null : () => _form(expense),
+                    ),
                   );
                 },
               );
@@ -209,75 +213,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         );
       }
       if (!snapshot.hasData) return const AppLoading();
-      final period = snapshot.data!;
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            children: [
-              AppAmountRow(
-                label: 'Kul kharcha',
-                amount: period.total,
-                strong: true,
-              ),
-              AppAmountRow(label: 'Cash', amount: period.cash),
-              AppAmountRow(label: 'Online', amount: period.online),
-            ],
-          ),
-        ),
-      );
+      return ExpenseSummary(period: snapshot.data!);
     },
   );
-}
-
-class _ExpenseCard extends StatelessWidget {
-  const _ExpenseCard({required this.expense, this.onEdit});
-  final LiteExpense expense;
-  final VoidCallback? onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    expense.description,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                if (onEdit != null)
-                  IconButton(
-                    tooltip: 'Tafseel edit karein',
-                    onPressed: onEdit,
-                    icon: const Icon(LucideIcons.pencil),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Wrap(
-              spacing: AppSpacing.md,
-              runSpacing: AppSpacing.xs,
-              children: [
-                Text(shopDateTime(expense.createdAt, businessDate: expense.date), style: theme.textTheme.bodySmall),
-                Text(expense.method == PaymentMethod.cash ? 'Cash' : 'Online'),
-                if (expense.cancelled) const Text('Cancel'),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Rs. ${Money.format(expense.amount)}',
-              style: theme.textTheme.titleLarge,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
