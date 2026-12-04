@@ -121,3 +121,6 @@ Receipt labels distinguish retained bill receipts from refunds and outstanding d
 
 ## Implementation checkpoint — readable sync issues
 Sync issue list now resolves shop-scoped local bill numbers, names, amounts, discounts and confirmed receipts, plus local return, expense, customer, painter, worker and product context when available. Roman Urdu labels replace raw operation names for supported records. Existing conflicts are preserved; no cloud overwrite, retry of conflicts, or financial resolution added. Cloud comparison requires a separate authorized read contract because conflict replies only contain status and reason. Analyzer/build and device verification pending.
+
+## Implementation checkpoint — isolate blocked financial uploads
+Sync upload selection can bypass unresolved conflicts and retry cooldowns for known independent bill, return, expense, customer due/recovery and painter payment records. Preserve FIFO for shared bill/entity/customer/painter dependencies and unknown or catalogue scopes; server idempotency and version checks remain unchanged. Transport errors stop the current batch; eligible independent uploads may resume on later runs. Cloud pull still waits for a clean outbox to avoid overwriting unresolved local data. No new schema, comments or test files. Analyzer/build and two-device verification pending.

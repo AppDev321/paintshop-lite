@@ -429,23 +429,11 @@ class BillSyncService {
       throw StateError('Shop mismatch');
     }
     var uploaded = 0;
+    var after = 0;
     for (var i = 0; i < limit; i++) {
-      final row = await _db
-          .customSelect(
-            "SELECT id,status,next_retry_at,payload,operation_type,entity_id,attempt_count FROM sync_outbox WHERE shop_id=? AND status<>'synced' ORDER BY rowid LIMIT 1",
-            variables: [Variable(d.shopId)],
-          )
-          .getSingleOrNull();
+      final row = await _nextUpload(d.shopId, after, manual: manual);
       if (row == null) break;
-      if (row.read<String>('status') == 'conflict') return uploaded;
-      final retry = DateTime.tryParse(
-        row.readNullable<String>('next_retry_at') ?? '',
-      );
-      if (retry != null &&
-          retry.isAfter(DateTime.now().toUtc()) &&
-          !(manual && row.read<String>('status') == 'failed')) {
-        return uploaded;
-      }
+      after = row.read<int>('queue_order');
       final id = row.read<String>('id');
       final raw = row.read<String>('payload');
       final type = row.read<String>('operation_type');
@@ -497,7 +485,7 @@ class BillSyncService {
             now,
             result,
           );
-          return uploaded;
+          continue;
         }
         if (result['status'] != 'synced' ||
             result['operation_id'] != id ||
@@ -534,7 +522,7 @@ class BillSyncService {
         if (stage == 'PAYLOAD' &&
             (error is FormatException || error is TypeError)) {
           await _recordConflict(d.shopId, id, attempts, raw, reason, now);
-          return uploaded;
+          continue;
         }
         final delay = (1 << attempts.clamp(1, 4).toInt());
         await _db.customStatement(
@@ -694,6 +682,76 @@ class BillSyncService {
     }
     return uploaded;
   }
+
+  Future<QueryRow?> _nextUpload(
+    String shopId,
+    int after, {
+    required bool manual,
+  }) => _db.customSelect(
+    '''WITH pending AS (
+      SELECT o.rowid AS queue_order,o.id,o.status,o.next_retry_at,
+        o.operation_type,o.entity_id,o.attempt_count,
+        b.id AS bill_id,coalesce(b.customer_id,cp.customer_id,cd.customer_id) AS customer_id,
+        py.painter_id,
+        CASE
+          WHEN o.operation_type IN ('confirm_bill','correct_bill','cancel_bill','create_return')
+            AND b.id IS NOT NULL THEN 1
+          WHEN o.operation_type IN ('create_expense','edit_expense') AND e.id IS NOT NULL THEN 1
+          WHEN o.operation_type='recover_customer' AND cp.id IS NOT NULL THEN 1
+          WHEN o.operation_type='add_previous_due' AND cd.id IS NOT NULL THEN 1
+          WHEN o.operation_type='pay_painter' AND py.id IS NOT NULL THEN 1
+          ELSE 0
+        END AS known_scope
+      FROM sync_outbox o
+      LEFT JOIN returns r ON r.shop_id=o.shop_id AND r.id=o.entity_id
+        AND o.operation_type='create_return'
+      LEFT JOIN customer_payments cp ON cp.shop_id=o.shop_id AND cp.id=o.entity_id
+        AND o.operation_type='recover_customer'
+      LEFT JOIN bills b ON b.shop_id=o.shop_id AND b.id=CASE
+        WHEN o.operation_type IN ('confirm_bill','correct_bill','cancel_bill') THEN o.entity_id
+        WHEN o.operation_type='create_return' THEN r.bill_id
+        ELSE cp.source_bill_id END
+      LEFT JOIN customer_previous_dues cd ON cd.shop_id=o.shop_id
+        AND cd.id=o.entity_id AND o.operation_type='add_previous_due'
+      LEFT JOIN painter_payments py ON py.shop_id=o.shop_id
+        AND py.id=o.entity_id AND o.operation_type='pay_painter'
+      LEFT JOIN expenses e ON e.shop_id=o.shop_id
+        AND e.id=o.entity_id AND o.operation_type IN ('create_expense','edit_expense')
+      WHERE o.shop_id=?1 AND o.status<>'synced'
+    ), painter_scope AS (
+      SELECT queue_order,painter_id FROM pending WHERE painter_id IS NOT NULL
+      UNION
+      SELECT p.queue_order,pc.painter_id FROM pending p
+      JOIN painter_commissions pc ON pc.shop_id=?1 AND pc.bill_id=p.bill_id
+    )
+    SELECT p.queue_order,p.id,p.status,p.next_retry_at,p.operation_type,p.entity_id,
+      p.attempt_count,o.payload
+    FROM pending p JOIN sync_outbox o ON o.rowid=p.queue_order
+    WHERE p.queue_order>?2 AND p.status<>'conflict'
+      AND (p.next_retry_at IS NULL OR julianday(p.next_retry_at) IS NULL
+        OR julianday(p.next_retry_at)<=julianday(?3)
+        OR (?4=1 AND p.status='failed'))
+      AND NOT EXISTS (
+        SELECT 1 FROM pending earlier WHERE earlier.queue_order<p.queue_order
+          AND (
+            earlier.known_scope=0 OR p.known_scope=0
+            OR earlier.entity_id=p.entity_id
+            OR earlier.bill_id=p.bill_id
+            OR earlier.customer_id=p.customer_id
+            OR EXISTS (
+              SELECT 1 FROM painter_scope a JOIN painter_scope b ON a.painter_id=b.painter_id
+              WHERE a.queue_order=earlier.queue_order AND b.queue_order=p.queue_order
+            )
+          )
+      )
+    ORDER BY p.queue_order LIMIT 1''',
+    variables: [
+      Variable(shopId),
+      Variable(after),
+      Variable(DateTime.now().toUtc().toIso8601String()),
+      Variable(manual ? 1 : 0),
+    ],
+  ).getSingleOrNull();
 
   Future<void> _recordConflict(
     String shopId,
