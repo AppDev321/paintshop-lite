@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_provider.dart';
 import 'sync_status_provider.dart';
+import 'sync_pull_protection.dart';
 import '../database/app_database.dart';
 import '../database/database_provider.dart';
 import '../device/device_identity_provider.dart';
@@ -20,6 +21,9 @@ import '../../features/subscription/domain/shop_license.dart';
 
 Map<String, dynamic> _decodeSyncPayload(String raw) =>
     jsonDecode(raw) as Map<String, dynamic>;
+
+List<Map<String, dynamic>> _decodeDeferredGroup(String raw) =>
+    (jsonDecode(raw) as List).map((row) => Map<String, dynamic>.from(row as Map)).toList();
 
 final syncDataRevisionProvider = NotifierProvider<SyncDataRevision, int>(
   SyncDataRevision.new,
@@ -545,7 +549,6 @@ class BillSyncService {
     var dataChanged = false;
     try {
       for (var page = 0; page < 10; page++) {
-        if (await _hasPending(d.shopId)) break;
         final state = await _db
             .customSelect(
               'SELECT last_cursor FROM sync_state WHERE shop_id=?',
@@ -586,7 +589,6 @@ class BillSyncService {
           throw StateError('Active device missing from sync page');
         }
         final applied = await _db.transaction(() async {
-          if (await _hasPending(d.shopId)) return false;
           final current = await _db
               .customSelect(
                 'SELECT last_cursor FROM sync_state WHERE shop_id=?',
@@ -607,36 +609,9 @@ class BillSyncService {
             }
             await _apply('shop_devices', device, d);
           }
-          for (final rawChange in response['changes'] as List) {
-            final change = Map<String, dynamic>.from(rawChange as Map);
-            if (change['action'] == 'delete' &&
-                change['entity_type'] == 'bill_items') {
-              final id = change['entity_id'];
-              final version = change['version'];
-              if (id is! String ||
-                  id.length != 36 ||
-                  version is! int ||
-                  version < 1 ||
-                  change['row'] != null) {
-                throw StateError('Invalid bill item deletion');
-              }
-              await _db.customStatement(
-                'DELETE FROM bill_items WHERE shop_id=? AND id=? AND version<=?',
-                [d.shopId, id, version],
-              );
-              continue;
-            }
-            if (change['action'] != 'upsert') {
-              throw StateError(
-                'Unsupported cloud deletion; manual review required',
-              );
-            }
-            await _apply(
-              change['entity_type'] as String,
-              Map<String, dynamic>.from(change['row'] as Map),
-              d,
-            );
-          }
+          final groups = _transactionGroups(response['changes'] as List, cursor, next);
+          final appliedGroups = await _applyDownloadGroups(groups, d);
+          if (appliedGroups) dataChanged = true;
           await _db.customStatement(
             'INSERT INTO sync_state(shop_id,last_cursor,last_synced_at) VALUES (?,?,?) ON CONFLICT(shop_id) DO UPDATE SET last_cursor=excluded.last_cursor,last_synced_at=excluded.last_synced_at',
             [
@@ -825,14 +800,112 @@ class BillSyncService {
     );
   });
 
-  Future<bool> _hasPending(String shop) async =>
-      await _db
-          .customSelect(
-            "SELECT id FROM sync_outbox WHERE shop_id=? AND status<>'synced' LIMIT 1",
-            variables: [Variable(shop)],
-          )
-          .getSingleOrNull() !=
-      null;
+  List<List<Map<String, dynamic>>> _transactionGroups(
+    List raw, int cursor, int next,
+  ) {
+    final result = <List<Map<String, dynamic>>>[];
+    final seen = <String>{};
+    String? active;
+    var sequence = cursor;
+    for (final entry in raw) {
+      final change = Map<String, dynamic>.from(entry as Map);
+      final number = change['sequence'];
+      final group = change['transaction_group'];
+      if (number is! int || number <= sequence || number > next ||
+          group is! String || group.isEmpty) {
+        throw StateError('Invalid cloud transaction group');
+      }
+      if (group != active) {
+        if (!seen.add(group)) throw StateError('Split cloud transaction group');
+        result.add([]);
+        active = group;
+      }
+      result.last.add(change);
+      sequence = number;
+    }
+    if (sequence != next) throw StateError('Incomplete cloud page');
+    return result;
+  }
+
+  Future<bool> _applyDownloadGroups(
+    List<List<Map<String, dynamic>>> groups, ActivationDetails d,
+  ) async {
+    final protection = SyncPullProtection(_db, d.shopId);
+    final pending = await protection.pending();
+    final blocked = PullScope();
+    final saved = await _db.customSelect(
+      'SELECT first_sequence,changes FROM sync_deferred_groups WHERE shop_id=? ORDER BY first_sequence LIMIT 501',
+      variables: [Variable(d.shopId)],
+    ).get();
+    if (saved.length > 500) throw StateError('Deferred sync review required');
+    var changed = false;
+    for (final entry in saved) {
+      final raw = entry.read<String>('changes');
+      final group = raw.length <= 2048
+          ? _decodeDeferredGroup(raw)
+          : await compute(_decodeDeferredGroup, raw);
+      final scope = await protection.group(group);
+      if (scope.overlaps(pending) || scope.overlaps(blocked) ||
+          !await _tryApplyGroup(group, d)) {
+        blocked.merge(scope);
+        continue;
+      }
+      await _db.customStatement(
+        'DELETE FROM sync_deferred_groups WHERE shop_id=? AND first_sequence=?',
+        [d.shopId, entry.read<int>('first_sequence')],
+      );
+      changed = true;
+    }
+    for (final group in groups) {
+      final scope = await protection.group(group);
+      if (scope.overlaps(pending) || scope.overlaps(blocked) ||
+          !await _tryApplyGroup(group, d)) {
+        await _db.customStatement(
+          'INSERT INTO sync_deferred_groups(shop_id,first_sequence,last_sequence,changes) VALUES (?,?,?,?)',
+          [d.shopId, group.first['sequence'], group.last['sequence'], jsonEncode(group)],
+        );
+        blocked.merge(scope);
+      } else {
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  Future<bool> _tryApplyGroup(
+    List<Map<String, dynamic>> group, ActivationDetails d,
+  ) async {
+    try {
+      await _db.transaction(() async {
+        for (final change in group) {
+          if (change['action'] == 'delete' && change['entity_type'] == 'bill_items') {
+            final id = change['entity_id'];
+            final version = change['version'];
+            if (id is! String || id.length != 36 || version is! int ||
+                version < 1 || change['row'] != null) {
+              throw StateError('Invalid bill item deletion');
+            }
+            await _db.customStatement(
+              'DELETE FROM bill_items WHERE shop_id=? AND id=? AND version<=?',
+              [d.shopId, id, version],
+            );
+            continue;
+          }
+          if (change['action'] != 'upsert') {
+            throw StateError('Unsupported cloud deletion; manual review required');
+          }
+          final table = change['entity_type'] as String;
+          final row = Map<String, dynamic>.from(change['row'] as Map);
+          final identity = table == 'shop_settings' ? row['shop_id'] : row['id'];
+          if (identity != change['entity_id']) throw StateError('Invalid cloud identity');
+          await _apply(table, row, d);
+        }
+      }, requireNew: true);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<void> _apply(
     String table,

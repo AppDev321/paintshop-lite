@@ -24,7 +24,12 @@ final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
         variables: [Variable<String>(details.shopId)],
       )
       .getSingleOrNull();
+  final held = await db.customSelect(
+    'SELECT count(*) AS total FROM sync_deferred_groups WHERE shop_id=?',
+    variables: [Variable<String>(details.shopId)],
+  ).getSingle();
   return SyncStatus(
+    deferred: held.read<int>('total'),
     pending: row.read<int>('pending'),
     failed: row.read<int>('failed'),
     conflicts: row.read<int>('conflicts'),
@@ -78,11 +83,13 @@ class SyncStatus {
     required this.conflicts,
     required this.synced,
     required this.lastSyncedAt,
+    this.deferred = 0,
   });
   final int pending;
   final int failed;
   final int conflicts;
   final int synced;
+  final int deferred;
   final String? lastSyncedAt;
   int get attention => failed + conflicts;
 }
