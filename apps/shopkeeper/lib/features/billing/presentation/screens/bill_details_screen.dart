@@ -40,7 +40,8 @@ class BillDetailsScreen extends ConsumerWidget {
         title: const Text('Sale Details'),
         actions: [
           if (receipt.asData != null &&
-              !receipt.asData!.value.summary.cancelled)
+              !receipt.asData!.value.summary.cancelled &&
+              receipt.asData!.value.returns.isEmpty)
             IconButton(
               tooltip: 'Sale correction',
               icon: const Icon(LucideIcons.pencil),
@@ -101,6 +102,7 @@ class BillDetailsScreen extends ConsumerWidget {
             ),
           if (receipt.asData != null &&
               !receipt.asData!.value.summary.cancelled &&
+              receipt.asData!.value.returns.isEmpty &&
               receipt.asData!.value.summary.paid == 0 &&
               receipt.asData!.value.commissions.isEmpty)
             IconButton(
@@ -242,6 +244,31 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     ),
   );
 
+  Widget _correctionItem(ReceiptCorrectionItem item) => Align(
+    alignment:Alignment.centerLeft,
+    child:Text('${item.name}: ${receiptQuantity(item.quantity)} ${item.unit} x Rs. ${Money.format(item.rate)}'),
+  );
+
+  List<Widget> _returnedQuantities() {
+    final quantities = <String,int>{};
+    final items = <String,ReceiptReturnedItem>{};
+    for (final returned in bill.returns) {
+      for (final item in returned.items) {
+        items[item.id] = item;
+        quantities.update(item.id,(n)=>n+item.quantity,ifAbsent:()=>item.quantity);
+      }
+    }
+    return [
+      for (final item in items.values)
+        Padding(
+          padding:const EdgeInsets.only(bottom:AppSpacing.sm),
+          child:Text('${item.name}: ${receiptQuantity(item.sold)} ${item.unit} sale, '
+            '${receiptQuantity(quantities[item.id]!)} wapis, '
+            '${receiptQuantity(item.sold-quantities[item.id]!)} baqi'),
+        ),
+    ];
+  }
+
   Future<void> _copy(BuildContext context) async {
     try {
       await BillExport.copy(bill);
@@ -278,6 +305,8 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           ),
           if (s.customerPhone.isNotEmpty) Text(s.customerPhone),
           Text('Worker: ${bill.worker}', style: theme.textTheme.bodySmall),
+          if (bill.returns.isNotEmpty)
+            Text('Maal wapsi darj hai', style: TextStyle(color:theme.colorScheme.primary,fontWeight:FontWeight.w600)),
         ]),
         const SizedBox(height: AppSpacing.md),
         _card([
@@ -332,7 +361,96 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           if (bill.discount > 0)
             _highlight(context, 'Discount', bill.discount, warning: true),
           _amount(context, 'Kul raqam', s.total, strong: true),
+          if (bill.returns.isNotEmpty) const Text('Yeh maal wapsi se pehle ki sale hai.'),
         ]),
+        if (bill.corrections.isNotEmpty || bill.returns.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          _card([
+            Text('Sale ka updated hisaab', style:theme.textTheme.titleMedium),
+            if (bill.corrections.isNotEmpty) ...[
+              if (bill.originalTotal != null)
+                _amount(context,'Original bill',bill.originalTotal!),
+              if (bill.originalTotal == null)
+                const Text('Original raqam history mein available nahi.'),
+              _amount(context,'Correction ke baad bill',s.total),
+            ] else
+              _amount(context,'Original bill',s.total),
+            if (bill.returns.isNotEmpty) ...[
+              _amount(context,'Maal wapsi',-bill.returnedValue),
+              if (bill.returnDeduction != 0)
+                _amount(context,'Refund mein katoti',bill.returnDeduction),
+              _amount(context,'Maal wapsi ka refund',bill.returnRefund),
+              if (bill.returnCredit > 0)
+                _amount(context,'Udhar mein adjust',bill.returnCredit),
+            ],
+            _amount(context,'Final sale',bill.finalSale,strong:true),
+            if (bill.returns.isNotEmpty) ...[
+              _amount(context,'Refund ke baad bill ki wasooli',bill.netBillReceived),
+              _amount(context,'Wapsi ke baad bill ka udhar',bill.billDueAfterReturn),
+              if (bill.customerCurrentDue != null)
+                const Text('Alag se ki gayi wasooli ka current balance customer khata mein dekhein.'),
+              const SizedBox(height:AppSpacing.sm),
+              ..._returnedQuantities(),
+              const Text('Maal wapsi ke baad sale correction available nahi.'),
+            ],
+          ]),
+        ],
+        if (bill.corrections.isNotEmpty) ...[
+          const SizedBox(height:AppSpacing.md),
+          _card([
+            ExpansionTile(
+              tilePadding:EdgeInsets.zero,
+              title:Text('Sale Correction History (${bill.corrections.length})'),
+              children:[
+                for (final correction in bill.corrections) ...[
+                  const Divider(),
+                  Align(alignment:Alignment.centerLeft,child:Text(correction.date)),
+                  if(correction.beforeTotal!=null)
+                    _amount(context,'Pehle',correction.beforeTotal!),
+                  if(correction.afterTotal!=null)
+                    _amount(context,'Baad mein',correction.afterTotal!),
+                  if(correction.beforeItems.isNotEmpty) ...[
+                    const Align(alignment:Alignment.centerLeft,child:Text('Pehle ka maal')),
+                    for(final item in correction.beforeItems) _correctionItem(item),
+                  ],
+                  if(correction.afterItems.isNotEmpty) ...[
+                    const Align(alignment:Alignment.centerLeft,child:Text('Updated maal')),
+                    for(final item in correction.afterItems) _correctionItem(item),
+                  ],
+                  if(correction.additional>0) _amount(context,'Mazeed wasool',correction.additional),
+                  if(correction.refund>0) _amount(context,'Correction refund',correction.refund),
+                  if(correction.reason.isNotEmpty) Text(correction.reason),
+                ],
+              ],
+            ),
+          ]),
+        ],
+        if (bill.returns.isNotEmpty) ...[
+          const SizedBox(height:AppSpacing.md),
+          _card([
+            ExpansionTile(
+              tilePadding:EdgeInsets.zero,
+              title:Text('Maal Wapsi History (${bill.returns.length})'),
+              initiallyExpanded:true,
+              children:[
+                for(final returned in bill.returns) ...[
+                  const Divider(),
+                  Align(alignment:Alignment.centerLeft,child:Text(returned.reference,style:theme.textTheme.titleSmall)),
+                  Align(alignment:Alignment.centerLeft,child:Text(returned.date)),
+                  for(final item in returned.items)
+                    ListTile(contentPadding:EdgeInsets.zero,title:Text(item.name),
+                      subtitle:Text('${receiptQuantity(item.quantity)} ${item.unit} wapis'),
+                      trailing:Text('Rs. ${Money.format(item.amount)}')),
+                  _amount(context,'Kul wapsi',returned.total),
+                  _amount(context,'Refund diya',returned.refund),
+                  if(returned.credit>0) _amount(context,'Udhar adjust',returned.credit),
+                  if(returned.deduction!=0) _amount(context,'Refund mein katoti',returned.deduction),
+                  if(returned.reason.isNotEmpty) Text(returned.reason),
+                ],
+              ],
+            ),
+          ]),
+        ],
         const SizedBox(height: AppSpacing.md),
         _card([
           Row(
@@ -363,9 +481,9 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           const SizedBox(height: AppSpacing.md),
           ReportMetrics(
             items: [
-              ReportMetric('Wasool', s.paid, color: theme.colorScheme.primary),
+              ReportMetric(bill.returns.isEmpty?'Wasool':'Wapsi se pehle wasool', s.paid, color: theme.colorScheme.primary),
               ReportMetric(
-                'Baqi udhaar',
+                bill.returns.isEmpty?'Baqi udhaar':'Wapsi se pehle udhar',
                 s.due,
                 color: theme.colorScheme.error,
               ),

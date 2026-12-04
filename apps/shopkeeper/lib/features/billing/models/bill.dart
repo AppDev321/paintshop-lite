@@ -84,6 +84,8 @@ class BillReceipt {
     this.commissions = const [],
     this.customerCurrentDue,
     this.version = 1,
+    this.corrections = const [],
+    this.returns = const [],
   });
 
   final int version;
@@ -97,6 +99,78 @@ class BillReceipt {
   final List<ReceiptCommission> commissions;
   final int subtotal;
   final int discount;
+  final List<ReceiptCorrection> corrections;
+  final List<ReceiptReturn> returns;
+
+  int? get originalTotal => corrections.isEmpty
+      ? summary.total : corrections.first.beforeTotal;
+  int get returnedValue => returns.fold(0, (sum, r) => sum + r.total);
+  int get returnRefund => returns.fold(0, (sum, r) => sum + r.refund);
+  int get returnCredit => returns.fold(0, (sum, r) => sum + r.credit);
+  int get returnDeduction => returnedValue - returnRefund - returnCredit;
+  int get finalSale => summary.total - returnedValue + returnDeduction;
+  int get netBillReceived => summary.paid - returnRefund;
+  int get billDueAfterReturn =>
+      (summary.due - returnCredit).clamp(0, 99999999999).toInt();
+}
+
+String receiptQuantity(int milli) {
+  final fraction = (milli % 1000).toString().padLeft(3, '0');
+  return milli % 1000 == 0
+      ? '${milli ~/ 1000}'
+      : '${milli ~/ 1000}.${fraction.replaceFirst(RegExp(r'0+$'), '')}';
+}
+
+String receiptHistoryTime(String value) {
+  final time = DateTime.tryParse(value);
+  if (time == null) return value;
+  final pkt = time.toUtc().add(const Duration(hours: 5));
+  return pkt.toIso8601String().substring(0, 16).replaceFirst('T', ' ') + ' PKT';
+}
+
+class ReceiptCorrectionItem {
+  const ReceiptCorrectionItem(this.name, this.unit, this.quantity, this.rate);
+  final String name, unit;
+  final int quantity, rate;
+}
+
+class ReceiptCorrection {
+  const ReceiptCorrection({
+    required this.date,
+    required this.reason,
+    this.beforeTotal,
+    this.afterTotal,
+    this.beforeItems = const [],
+    this.afterItems = const [],
+    this.additional = 0,
+    this.refund = 0,
+  });
+  final String date, reason;
+  final int? beforeTotal, afterTotal;
+  final List<ReceiptCorrectionItem> beforeItems, afterItems;
+  final int additional, refund;
+}
+
+class ReceiptReturnedItem {
+  const ReceiptReturnedItem(this.id, this.name, this.unit, this.sold, this.quantity, this.amount);
+  final String id, name, unit;
+  final int sold, quantity, amount;
+}
+
+class ReceiptReturn {
+  const ReceiptReturn({
+    required this.reference,
+    required this.date,
+    required this.reason,
+    required this.total,
+    required this.credit,
+    required this.refund,
+    required this.items,
+  });
+  final String reference, date, reason;
+  final int total, credit, refund;
+  final List<ReceiptReturnedItem> items;
+  int get deduction => total - credit - refund;
 }
 
 class ReceiptPayment {

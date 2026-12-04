@@ -26,6 +26,54 @@ int _billSubtotal(List<BillLine> lines) {
 
 String _encodeBillPayload(Map<String, Object?> payload) => jsonEncode(payload);
 
+Map<String, dynamic> _historyObject(Object? value) {
+  if (value is! String) return const {};
+  try {
+    final decoded = jsonDecode(value);
+    return decoded is Map<String, dynamic> ? decoded : const {};
+  } on FormatException {
+    return const {};
+  }
+}
+
+int? _historyInt(Object? value) => value is num ? value.toInt() : null;
+
+List<ReceiptCorrectionItem> _historyItems(Object? value) {
+  if (value is! List) return const [];
+  return [
+    for (final item in value)
+      if (item is Map && item['product_name'] is String &&
+          (item['quantity_milli'] is num || item['quantity'] is num) &&
+          (item['sale_rate'] is num || item['unit_rate'] is num))
+        ReceiptCorrectionItem(
+          item['product_name'] as String,
+          item['unit_name']?.toString() ?? '',
+          _historyInt(item['quantity_milli']) ??
+              ((item['quantity'] as num) * 1000).round(),
+          _historyInt(item['sale_rate']) ?? _historyInt(item['unit_rate'])!,
+        ),
+  ];
+}
+
+List<ReceiptCorrection> _decodeCorrections(List<Map<String, Object?>> rows) {
+  return rows.map((row) {
+    final before = _historyObject(row['before_data']);
+    final after = _historyObject(row['after_data']);
+    final extra = after['additional_payment'];
+    final refund = after['correction_refund'];
+    return ReceiptCorrection(
+      date: receiptHistoryTime(row['created_at']?.toString() ?? ''),
+      reason: row['reason']?.toString() ?? '',
+      beforeTotal: _historyInt(before['total']),
+      afterTotal: _historyInt(after['total']),
+      beforeItems: _historyItems(before['items']),
+      afterItems: _historyItems(after['items']),
+      additional: extra is Map ? _historyInt(extra['amount']) ?? 0 : 0,
+      refund: refund is Map ? _historyInt(refund['amount']) ?? 0 : 0,
+    );
+  }).toList();
+}
+
 class LiteBillingRepository {
   LiteBillingRepository(this._db, this._setup, this._guard);
 
@@ -611,7 +659,54 @@ class LiteBillingRepository {
                     )
                     .getSingle())
                 .read<int>('due');
+      final auditRows = await _db.customSelect(
+        '''SELECT before_data,after_data,reason,created_at FROM audit_history
+           WHERE shop_id=?1 AND entity_id=?2 AND entity_type='bill' AND action='correct_bill'
+           ORDER BY created_at,id''',
+        variables: args,
+      ).get();
+      final corrections = await compute(_decodeCorrections,
+        auditRows.map((r) => r.data).toList());
+      final returnRows = await _db.customSelect(
+        '''SELECT r.id,r.business_date,r.total,r.credit_offset,r.notes,
+           coalesce((SELECT sum(f.amount) FROM refunds f
+             WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0) AS refunded
+           FROM returns r WHERE r.shop_id=?1 AND r.bill_id=?2 AND r.status='confirmed'
+           ORDER BY r.created_at,r.id''',
+        variables: args,
+      ).get();
+      final returnedItems = <String,List<ReceiptReturnedItem>>{};
+      if (returnRows.isNotEmpty) {
+        final itemRows = await _db.customSelect(
+          '''SELECT ri.return_id,i.id,i.product_name,i.unit_name,
+             i.quantity_milli AS sold,ri.quantity_milli,ri.amount
+             FROM return_items ri
+             JOIN returns r ON r.shop_id=ri.shop_id AND r.id=ri.return_id
+             JOIN bill_items i ON i.shop_id=ri.shop_id AND i.id=ri.bill_item_id
+             WHERE r.shop_id=?1 AND r.bill_id=?2 AND r.status='confirmed'
+             ORDER BY i.sort_order,ri.id''', variables: args,
+        ).get();
+        for (final item in itemRows) {
+          returnedItems.putIfAbsent(item.read<String>('return_id'), () => []).add(
+            ReceiptReturnedItem(item.read<String>('id'),item.read<String>('product_name'),
+              item.read<String>('unit_name'),item.read<int>('sold'),
+              item.read<int>('quantity_milli'),item.read<int>('amount')),
+          );
+        }
+      }
+      final returns = returnRows.map((r) {
+        final id = r.read<String>('id');
+        final date = r.read<String>('business_date');
+        return ReceiptReturn(
+          reference: 'WAP-${date.replaceAll('-', '')}-${id.replaceAll('-', '').substring(0,6).toUpperCase()}',
+          date: date, reason: r.readNullable<String>('notes') ?? '',
+          total: r.read<int>('total'), credit: r.read<int>('credit_offset'),
+          refund: r.read<int>('refunded'), items: returnedItems[id] ?? const [],
+        );
+      }).toList();
       return BillReceipt(
+        corrections: corrections,
+        returns: returns,
         customerCurrentDue: currentDue,
         summary: BillSummary(
           id: id,
