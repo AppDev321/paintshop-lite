@@ -2,9 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_dimensions.dart';
-import 'payment_checkout_summary.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../khata/models/khata.dart';
@@ -13,6 +10,8 @@ import '../../models/bill.dart';
 import '../../models/lite_payment.dart';
 import '../../use_cases/allocate_payment.dart';
 import 'customer_picker.dart';
+import 'payment_checkout_sections.dart';
+import 'payment_checkout_summary.dart';
 import 'painter_commission_form.dart';
 
 class LiteBillPaymentForm extends StatefulWidget {
@@ -233,34 +232,16 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(AppDimensions.radius),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Bill ki raqam', style: theme.textTheme.bodyMedium),
-              Text(
-                total == null ? '—' : 'Rs. ${Money.format(total)}',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (total != null && total != widget.subtotal)
-                Text('Kul sale Rs. ${Money.format(widget.subtotal)} · Discount Rs. ${Money.format(widget.subtotal - total)}'),
-            ],
-          ),
-        ),
-        TextButton.icon(
-          onPressed: _busy ? null : () => setState(() => _showDiscount = !_showDiscount),
-          icon: Icon(_showDiscount ? LucideIcons.chevronUp : LucideIcons.chevronDown),
-          label: Text(_showDiscount ? 'Discount band karein' : 'Discount (optional)'),
+        CheckoutBillTotal(
+          subtotal: widget.subtotal,
+          total: total,
+          expanded: _showDiscount,
+          onDiscount: _busy ? null : () {
+            setState(() => _showDiscount = !_showDiscount);
+          },
         ),
         if (_showDiscount) ...[
+          const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
             children: [
@@ -278,9 +259,14 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => _discountChanged(),
           ),
-          const SizedBox(height: AppSpacing.sm),
         ],
-        _customerSection(context),
+        const SizedBox(height: AppSpacing.md),
+        CheckoutCustomerSection(
+          customer: _customer,
+          onSelect: _busy ? null : _selectCustomer,
+          onCreate: _busy ? null : _newCustomer,
+          onClear: _busy ? null : () => setState(() => _customer = null),
+        ),
         const SizedBox(height: AppSpacing.md),
         Text('Payment ka tareeqa', style: theme.textTheme.titleSmall),
         const SizedBox(height: AppSpacing.xs),
@@ -289,12 +275,12 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
           runSpacing: AppSpacing.xs,
           children: [
             ChoiceChip(
-              label: const Text('Pura Cash'),
+              label: const Text('Cash'),
               selected: _fullMethod == PaymentMethod.cash,
               onSelected: _busy ? null : (_) => _fullPayment(PaymentMethod.cash),
             ),
             ChoiceChip(
-              label: const Text('Pura Online'),
+              label: const Text('Online'),
               selected: _fullMethod == PaymentMethod.online,
               onSelected: _busy ? null : (_) => _fullPayment(PaymentMethod.online),
             ),
@@ -305,27 +291,19 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
             ),
           ],
         ),
+        if (_fullMethod == null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _paymentFields(),
+        ],
         const SizedBox(height: AppSpacing.sm),
-        _paymentFields(),
-        const SizedBox(height: AppSpacing.md),
         PaymentCheckoutSummary(allocation: allocation, error: error),
         const SizedBox(height: AppSpacing.sm),
-        if (_commissions.isNotEmpty)
-          for (final entry in _commissions.entries)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(entry.value.name),
-              subtitle: Text('Commission: Rs. ${Money.format(entry.value.amount)}'),
-              trailing: IconButton(
-                tooltip: 'Commission hata dein',
-                icon: const Icon(LucideIcons.x),
-                onPressed: _busy ? null : () => setState(() => _commissions.remove(entry.key)),
-              ),
-            ),
-        OutlinedButton.icon(
-          onPressed: _busy ? null : _addPainter,
-          icon: const Icon(LucideIcons.plus),
-          label: const Text('Painter Commission (optional)'),
+        CheckoutCommissionSection(
+          entries: _commissions,
+          onAdd: _busy ? null : _addPainter,
+          onRemove: _busy ? null : (id) {
+            setState(() => _commissions.remove(id));
+          },
         ),
       ],
     );
@@ -363,55 +341,6 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
           ],
         );
       },
-    );
-  }
-
-  Widget _customerSection(BuildContext context) {
-    final customer = _customer;
-    final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(LucideIcons.userRound, color: AppColors.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(customer?.name ?? 'Cash customer', style: theme.textTheme.titleSmall),
-                      Text(customer == null
-                          ? 'Udhar ke liye customer zaroori hai'
-                          : 'Purana udhar: Rs. ${Money.format(customer.balance)}',
-                        style: theme.textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-                if (customer != null)
-                  IconButton(
-                    tooltip: 'Customer hata dein',
-                    icon: const Icon(LucideIcons.x),
-                    onPressed: _busy ? null : () => setState(() => _customer = null),
-                  ),
-              ],
-            ),
-            Wrap(
-              spacing: AppSpacing.sm,
-              children: [
-                TextButton(onPressed: _busy ? null : _selectCustomer,
-                  child: Text(customer == null ? 'Customer select' : 'Customer badlein')),
-                TextButton(onPressed: _busy ? null : _newCustomer,
-                  child: const Text('Naya customer')),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 
