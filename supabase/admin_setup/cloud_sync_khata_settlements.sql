@@ -74,8 +74,8 @@ BEGIN
  cr_id:=(e->>'id')::uuid; expected_account:=cr_account; expected_person:=cr_person;
  ELSE RAISE EXCEPTION 'SYNC_INVALID_LEDGER'; END IF;
  IF (e->>'account_id')::uuid IS DISTINCT FROM expected_account
- OR (e->>'customer_id')::uuid IS DISTINCT FROM CASE WHEN NOT painter THEN expected_person END
- OR (e->>'painter_id')::uuid IS DISTINCT FROM CASE WHEN painter THEN expected_person END THEN RAISE EXCEPTION 'SYNC_INVALID_LEDGER'; END IF;
+ OR (e->>'customer_id')::uuid IS DISTINCT FROM (CASE WHEN NOT painter THEN expected_person END)
+ OR (e->>'painter_id')::uuid IS DISTINCT FROM (CASE WHEN painter THEN expected_person END) THEN RAISE EXCEPTION 'SYNC_INVALID_LEDGER'; END IF;
  END LOOP;
  IF dr_id IS NULL OR cr_id IS NULL OR dr_id=cr_id OR dr_account=cr_account THEN RAISE EXCEPTION 'SYNC_INVALID_LEDGER'; END IF;
  allocations:=p_payload->'allocations';
