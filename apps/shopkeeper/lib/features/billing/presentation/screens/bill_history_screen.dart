@@ -167,6 +167,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                     ('all', 'Sab sales'),
                     ('paid', 'Paid'),
                     ('due', 'Udhaar'),
+                    ('cancelled', 'Cancel'),
                   ])
                     ChoiceChip(
                       label: Text(item.$2),

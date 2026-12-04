@@ -62,6 +62,7 @@ class BillExport {
     final text = StringBuffer()
       ..writeln(bill.shop)
       ..writeln('Receipt: ${s.number}')
+      ..writeln(s.cancelled?'CANCELLED BILL':'Confirmed')
       ..writeln(billDateTime(s));
     if (s.customer.isNotEmpty) {
       text.writeln('Customer: ${s.customer}');

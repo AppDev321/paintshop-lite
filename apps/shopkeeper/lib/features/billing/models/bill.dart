@@ -120,6 +120,7 @@ class BillSummary {
     this.previousDue,
     this.oldRecovery = 0,
     this.advanceApplied = 0,
+    this.cancelled = false,
   });
 
   final String id;
@@ -134,11 +135,12 @@ class BillSummary {
   final int? previousDue;
   final int oldRecovery;
   final int advanceApplied;
+  final bool cancelled;
   int get totalReceived => paid - advanceApplied + oldRecovery;
   int? get customerDue =>
-      previousDue == null ? null : previousDue! - oldRecovery + due;
+      cancelled || previousDue == null ? null : previousDue! - oldRecovery + due;
 
-  int get due => total - paid;
+  int get due => cancelled ? 0 : total - paid;
 }
 
 class BillReceipt {

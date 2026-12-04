@@ -13,7 +13,9 @@ class BillStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, background, foreground) = bill.due <= 0
+    final (label, background, foreground) = bill.cancelled
+        ? ('Cancel', AppColors.errorSurface, AppColors.errorText)
+        : bill.due <= 0
         ? ('Paid', AppColors.successSurface, AppColors.successText)
         : bill.paid == 0
         ? ('Udhaar', AppColors.errorSurface, AppColors.errorText)

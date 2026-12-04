@@ -6,7 +6,7 @@ import '../models/lite_payment.dart';
 import '../../khata/models/khata.dart';
 import '../../products/models/product_item.dart';
 import '../../subscription/data/license_write_guard.dart';
-import '../data/billing_repository.dart';
+import '../data/lite_billing_repository.dart';
 import '../models/bill.dart';
 
 final billingControllerProvider =
@@ -15,7 +15,7 @@ final billingControllerProvider =
     );
 
 final recentBillsProvider = FutureProvider.autoDispose<List<BillSummary>>(
-  (ref) => ref.watch(billingRepositoryProvider).recent(),
+  (ref) => ref.watch(liteBillingRepositoryProvider).recent(),
 );
 
 class BillingController extends Notifier<List<BillLine>> {
@@ -106,12 +106,12 @@ final billSubtotalProvider = Provider.autoDispose<int>((ref) {
 });
 
 final billRecordsControllerProvider = Provider<BillRecordsController>(
-  (ref) => BillRecordsController(ref.watch(billingRepositoryProvider)),
+  (ref) => BillRecordsController(ref.watch(liteBillingRepositoryProvider)),
 );
 
 class BillRecordsController {
   BillRecordsController(this._repo);
-  final BillingRepository _repo;
+  final LiteBillingRepository _repo;
 
   Future<List<BillSummary>> recent({
     String search = '',
@@ -128,18 +128,9 @@ class BillRecordsController {
   );
 
   Future<BillReceipt> receipt(String id) => _repo.receipt(id);
-  Future<void> correctBill(String id, BillCorrection input) =>
-      _repo.correctBill(id, input);
+  Future<void> correctBill(String id,int version,int discount,{String? reason}) =>
+      _repo.correctBill(id,version:version,discount:discount,reason:reason);
 
-  Future<({List<BillAccount> accounts, int workerBalance})>
-  missingOpening() async {
-    final accounts = await _repo.openingAccounts();
-    final workerBalance = accounts.isEmpty
-        ? 0
-        : await _repo.workerOpeningBalance();
-    return (accounts: accounts, workerBalance: workerBalance);
-  }
-
-  Future<void> openDay(Map<String, int> amounts, {String reason = ''}) =>
-      _repo.openDay(amounts, reason: reason);
+  Future<void> cancelBill(String id,int version,String reason) =>
+      _repo.cancelBill(id,version:version,reason:reason);
 }

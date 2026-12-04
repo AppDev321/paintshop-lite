@@ -202,7 +202,7 @@ class LiteBillingRepository {
       return BillSummary(id: billId, number: number, date: date,
         customer: customerName ?? '', total: total, paid: allocation.salePaid,
         confirmedAt: now, customerPhone: customerPhone ?? '',
-        previousDue: previousDue, oldRecovery: allocation.recovered);
+        previousDue: customerId==null?null:previousDue, oldRecovery: allocation.recovered);
     });
   }
 
@@ -330,6 +330,38 @@ class LiteBillingRepository {
     });
   }
 
+  Future<List<BillSummary>> recent({
+    String search='',int offset=0,String startDate='',String endDate='',String status='all',
+  }) async {
+    final d=await _setup.details();
+    final rows=await _db.customSelect(
+      '''SELECT * FROM (
+        SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.total,
+          b.status,b.confirmed_at,b.previous_due,
+          coalesce((SELECT sum(p.amount) FROM bill_payments p
+            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid,
+          coalesce((SELECT sum(p.amount) FROM customer_payments p
+            WHERE p.shop_id=b.shop_id AND p.source_bill_id=b.id AND p.status='confirmed'),0) AS recovery
+        FROM bills b WHERE b.shop_id=?1 AND b.status IN ('confirmed','cancelled')
+          AND (?2='' OR instr(lower(b.bill_number),?2)>0 OR
+            instr(lower(coalesce(b.customer_name,'')),?2)>0 OR instr(coalesce(b.customer_phone,''),?2)>0)
+          AND (?3='' OR b.business_date>=?3) AND (?4='' OR b.business_date<=?4)
+      ) WHERE (?5='all' OR (?5='cancelled' AND status='cancelled') OR
+        (status='confirmed' AND ((?5='paid' AND paid>=total) OR (?5='due' AND paid<total))))
+      ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT 30 OFFSET ?6''',
+      variables:[Variable(d.shopId),Variable(search.trim().toLowerCase()),Variable(startDate),
+        Variable(endDate),Variable(status),Variable(offset<0?0:offset)],
+    ).get();
+    return rows.map((r)=>BillSummary(
+      id:r.read<String>('id'),number:r.read<String>('bill_number'),date:r.read<String>('business_date'),
+      customer:r.readNullable<String>('customer_name')??'',customerPhone:r.readNullable<String>('customer_phone')??'',
+      total:r.read<int>('total'),paid:r.read<int>('paid'),oldRecovery:r.read<int>('recovery'),
+      previousDue:r.readNullable<String>('customer_name')==null?null:r.read<int>('previous_due'),
+      confirmedAt:DateTime.tryParse(r.readNullable<String>('confirmed_at')??''),
+      cancelled:r.read<String>('status')=='cancelled',
+    )).toList();
+  }
+
   Future<BillReceipt> receipt(String id) async {
     final d = await _setup.details();
     return _db.transaction(() async {
@@ -369,14 +401,21 @@ class LiteBillingRepository {
            WHERE c.shop_id=? AND c.bill_id=? AND c.status='confirmed' ORDER BY c.id''',
         variables: args,
       ).get();
+      final customerId=row.readNullable<String>('customer_id');
+      final currentDue=customerId==null?null:(await _db.customSelect(
+        "SELECT ${customerDueSql('?1','?2')} AS due",
+        variables:[Variable(d.shopId),Variable(customerId)],
+      ).getSingle()).read<int>('due');
       return BillReceipt(
+        customerCurrentDue:currentDue,
         summary: BillSummary(
           id: id, number: row.read<String>('bill_number'),
           date: row.read<String>('business_date'),
           customer: row.readNullable<String>('customer_name') ?? '',
           customerPhone: row.readNullable<String>('customer_phone') ?? '',
           total: row.read<int>('total'), paid: paid, oldRecovery: recovered,
-          previousDue: row.read<int>('previous_due'),
+          previousDue: customerId==null?null:row.read<int>('previous_due'),
+          cancelled: row.read<String>('status')=='cancelled',
           confirmedAt: DateTime.tryParse(row.readNullable<String>('confirmed_at') ?? ''),
         ),
         shop: row.read<String>('shop_name'), worker: row.read<String>('worker_name'),

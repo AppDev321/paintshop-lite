@@ -37,13 +37,13 @@ class BillDetailsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Sale Details'),
         actions: [
-          if (receipt.asData != null)
+          if (receipt.asData != null && !receipt.asData!.value.summary.cancelled && receipt.asData!.value.commissions.isEmpty)
             IconButton(
               tooltip: 'Sale correction',
               icon: const Icon(LucideIcons.pencil),
               onPressed: () async {
                 final bill = receipt.asData!.value;
-                final input = await showAppBottomSheet<BillCorrection>(
+                final input = await showAppBottomSheet<BillDiscountCorrection>(
                   context,
                   title: 'Sale Correction',
                   builder: (_) => BillCorrectionForm(bill: bill),
@@ -58,7 +58,7 @@ class BillDetailsScreen extends ConsumerWidget {
                     action: () async {
                       await ref
                           .read(billRecordsControllerProvider)
-                          .correctBill(billId, input);
+                          .correctBill(billId,bill.version,input.discount,reason:input.reason);
                       return true;
                     },
                   );
@@ -80,6 +80,21 @@ class BillDetailsScreen extends ConsumerWidget {
                 }
               },
             ),
+          if (receipt.asData != null && !receipt.asData!.value.summary.cancelled &&
+              receipt.asData!.value.summary.paid==0 && receipt.asData!.value.commissions.isEmpty)
+            IconButton(tooltip:'Sale cancel karein',icon:const Icon(LucideIcons.x),
+              onPressed:()async{
+                final bill=receipt.asData!.value;
+                final reason=await showAppBottomSheet<String>(context,title:'Sale Cancel Karein',
+                  builder:(_)=>const _CancelBillForm());
+                if(reason==null||!context.mounted)return;
+                try{
+                  await ref.read(billRecordsControllerProvider).cancelBill(billId,bill.version,reason);
+                  if(context.mounted)ref.invalidate(billReceiptProvider(billId));
+                }catch(e){
+                  if(context.mounted)showAppMessage(context,BillingController.errorMessage(e),isError:true);
+                }
+              }),
         ],
       ),
       body: SafeArea(
@@ -224,7 +239,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
             s.customer.isEmpty ? 'Cash customer' : s.customer,
             style: theme.textTheme.titleMedium,
           ),
-          if (bill.phone.isNotEmpty) Text(bill.phone),
+          if (s.customerPhone.isNotEmpty) Text(s.customerPhone),
           Text('Worker: ${bill.worker}', style: theme.textTheme.bodySmall),
         ]),
         const SizedBox(height: AppSpacing.md),
@@ -340,8 +355,6 @@ class _ReceiptContentState extends State<_ReceiptContent> {
               _amount(context, 'Sale se pehle udhaar', s.previousDue!),
             if (s.oldRecovery > 0)
               _amount(context, 'Purana udhaar wasooli', s.oldRecovery),
-            if (s.advanceApplied > 0)
-              _amount(context, 'Advance adjustment', s.advanceApplied),
 
             const SizedBox(height: AppSpacing.sm),
             _highlight(
@@ -426,4 +439,26 @@ class _ReceiptContentState extends State<_ReceiptContent> {
       ],
     );
   }
+}
+
+class _CancelBillForm extends StatefulWidget {
+  const _CancelBillForm();
+  @override
+  State<_CancelBillForm> createState()=>_CancelBillFormState();
+}
+
+class _CancelBillFormState extends State<_CancelBillForm>{
+  final _reason=TextEditingController();
+  @override
+  void dispose(){_reason.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context)=>Column(
+    mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Text('Bill cancel ho jayega. Purana record mehfooz rahega.'),
+      const SizedBox(height:AppSpacing.md),
+      AppTextField(label:'Cancel ki wajah',controller:_reason,onChanged:(_)=>setState((){})),
+      const SizedBox(height:AppSpacing.lg),
+      AppButton(label:'Sale Cancel Karein',onPressed:_reason.text.trim().isEmpty?null:
+        ()=>Navigator.pop(context,_reason.text.trim())),
+    ]);
 }

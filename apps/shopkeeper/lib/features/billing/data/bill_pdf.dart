@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:isolate';
 
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -14,7 +15,9 @@ class BillPdf {
   static Future<Uint8List> build(
     BillReceipt bill, {
     PdfPageFormat format = PdfPageFormat.a5,
-  }) async {
+  }) => Isolate.run(() => _build(bill,format));
+
+  static Future<Uint8List> _build(BillReceipt bill,PdfPageFormat format) async {
     final doc = pw.Document();
     final s = bill.summary;
     final time = s.confirmedAt?.toUtc().add(const Duration(hours: 5));
@@ -41,7 +44,7 @@ class BillPdf {
             ),
             pw.Center(
               child: pw.Text(
-                'Sale ka Bill',
+                s.cancelled?'CANCELLED BILL':'Sale ka Bill',
                 style: const pw.TextStyle(fontSize: 10),
               ),
             ),
@@ -49,7 +52,8 @@ class BillPdf {
             pw.Text('Bill No: ${s.number}'),
             pw.Text(date),
             if (s.customer.isNotEmpty) pw.Text('Customer: ${s.customer}'),
-            if (bill.phone.isNotEmpty) pw.Text('Mobile: ${bill.phone}'),
+            if (bill.phone.isNotEmpty) pw.Text('Shop mobile: ${bill.phone}'),
+            pw.Text('Worker: ${bill.worker}'),
             pw.Divider(),
           ],
         ),
@@ -111,10 +115,14 @@ class BillPdf {
             color: s.due > 0 ? PdfStyle.red : null,
             bold: true,
           ),
+          for(final payment in bill.payments)
+            if(payment.status=='confirmed') PdfStyle.amount(payment.account,payment.amount),
+          if(s.previousDue!=null) PdfStyle.amount('Purana udhar',s.previousDue!),
+          if(s.oldRecovery>0) PdfStyle.amount('Purani wasooli',s.oldRecovery),
           pw.SizedBox(height: 8),
           pw.Center(
             child: pw.Text(
-              s.due <= 0
+              s.cancelled ? 'Bill cancel ho gaya' : s.due <= 0
                   ? 'Poora bill ada ho gaya'
                   : s.paid == 0
                   ? 'Udhaar'
