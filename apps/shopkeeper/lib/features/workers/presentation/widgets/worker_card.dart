@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/widgets/finance_metrics.dart';
 import '../../models/worker_summary.dart';
 
 enum WorkerAction { select, edit, toggleStatus }
@@ -123,16 +122,6 @@ class WorkerCard extends StatelessWidget {
                         ],
                       ],
                     ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ReportMetrics(
-                items: [
-                  ReportMetric(
-                    'Cash balance',
-                    worker.balance,
-                    color: worker.balance < 0 ? colors.error : colors.primary,
-                  ),
                 ],
               ),
             ],

@@ -99,8 +99,8 @@ class _WorkersContent extends StatelessWidget {
               ? 'Worker band karein?'
               : 'Worker active karein?',
           message: worker.active
-              ? 'Cash balance zero hona chahiye. Purana hisaab mehfooz rahega.'
-              : 'Purana cash account dobara active ho jayega.',
+              ? 'Worker naye bills ke liye select nahi hoga. Purane bills mehfooz rahenge.'
+              : 'Worker dobara bills ke liye select ho sakega.',
           destructive: worker.active,
         );
         if (confirmed && context.mounted) {

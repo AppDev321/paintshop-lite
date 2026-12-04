@@ -57,14 +57,9 @@ class WorkersRepository {
     final details = await _setup.details();
     final actor = await _actor(details);
     final rows = await _query(
-      '''SELECT w.id, w.name, w.phone, w.role, w.status,
-         COALESCE(SUM(l.debit_amount - l.credit_amount), 0) AS balance
+      '''SELECT w.id, w.name, w.phone, w.role, w.status
          FROM workers w
-         LEFT JOIN accounts a ON a.shop_id = w.shop_id
-           AND a.worker_id = w.id AND a.account_category = 'cash'
-         LEFT JOIN ledger_entries l ON l.shop_id = a.shop_id
-           AND l.account_id = a.id
-         WHERE w.shop_id = ? GROUP BY w.id
+         WHERE w.shop_id = ?
          ORDER BY w.role = 'owner' DESC, w.status = 'active' DESC,
            w.name COLLATE NOCASE''',
       [details.shopId],
@@ -79,7 +74,6 @@ class WorkersRepository {
             isOwner: row.read<String>('role') == 'owner',
             active: row.read<String>('status') == 'active',
             selected: row.read<String>('id') == selected,
-            balance: row.read<int>('balance'),
           ),
         )
         .toList();
@@ -146,7 +140,6 @@ class WorkersRepository {
       _mutate((details, actor, now, operation) async {
         final worker = _validate(input);
         final id = _uuid.v4();
-        final accountId = _uuid.v4();
         await _uniqueName(details, worker.name, id);
         await _db.customStatement(
           '''INSERT INTO workers
@@ -161,13 +154,6 @@ class WorkersRepository {
             now,
           ],
         );
-        await _db.customStatement(
-          '''INSERT INTO accounts
-             (id,shop_id,name,account_type,account_category,worker_id,
-              created_at,updated_at)
-             VALUES (?,?,?,'asset','cash',?,?,?)''',
-          [accountId, details.shopId, '${worker.name} Cash', id, now, now],
-        );
         await _recorder.record(
           details,
           actor,
@@ -181,12 +167,6 @@ class WorkersRepository {
             'phone': worker.phone.isEmpty ? null : worker.phone,
             'role': 'worker',
             'status': 'active',
-            'cash_account': {
-              'id': accountId,
-              'name': '${worker.name} Cash',
-              'worker_id': id,
-              'category': 'cash',
-            },
           },
         );
       });
@@ -210,12 +190,6 @@ class WorkersRepository {
         details.shopId,
         id,
       ],
-    );
-    await _db.customStatement(
-      '''UPDATE accounts SET name = ?, updated_at = ?, version = version + 1
-             WHERE shop_id = ? AND worker_id = ? AND account_category = 'cash'
-               AND name <> ?''',
-      ['${worker.name} Cash', now, details.shopId, id, '${worker.name} Cash'],
     );
     await _recorder.record(
       details,
@@ -248,45 +222,11 @@ class WorkersRepository {
     if (old.read<String>('status') == status) {
       return;
     }
-    final cash = await _query(
-      '''SELECT a.id, COALESCE(SUM(l.debit_amount-l.credit_amount),0)
-             AS balance FROM accounts a LEFT JOIN ledger_entries l
-             ON l.shop_id = a.shop_id AND l.account_id = a.id
-             WHERE a.shop_id = ? AND a.worker_id = ?
-             AND a.account_category = 'cash' GROUP BY a.id''',
-      [details.shopId, id],
-    );
-    if (!active && cash.any((row) => row.read<int>('balance') != 0)) {
-      throw StateError('Pehle worker ke cash account ka balance zero karein.');
-    }
     await _db.customStatement(
       '''UPDATE workers SET status = ?, deactivated_at = ?, updated_at = ?,
              version = version + 1 WHERE shop_id = ? AND id = ?''',
       [status, active ? null : now, now, details.shopId, id],
     );
-    if (active && cash.isEmpty) {
-      await _db.customStatement(
-        '''INSERT INTO accounts
-               (id,shop_id,name,account_type,account_category,worker_id,
-                created_at,updated_at)
-               VALUES (?,?,?,'asset','cash',?,?,?)''',
-        [
-          _uuid.v4(),
-          details.shopId,
-          '${old.read<String>('name')} Cash',
-          id,
-          now,
-          now,
-        ],
-      );
-    } else {
-      await _db.customStatement(
-        '''UPDATE accounts SET is_active = ?, updated_at = ?,
-               version = version + 1 WHERE shop_id = ? AND worker_id = ?
-               AND account_category = 'cash' ''',
-        [active ? 1 : 0, now, details.shopId, id],
-      );
-    }
     if (!active) {
       await _db.customStatement(
         '''UPDATE local_device_state SET last_selected_worker_id = NULL

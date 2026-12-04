@@ -6,7 +6,6 @@ class WorkerSummary {
     required this.isOwner,
     required this.active,
     required this.selected,
-    required this.balance,
   });
 
   final String id;
@@ -15,7 +14,6 @@ class WorkerSummary {
   final bool isOwner;
   final bool active;
   final bool selected;
-  final int balance;
 }
 
 class WorkerDetails {
