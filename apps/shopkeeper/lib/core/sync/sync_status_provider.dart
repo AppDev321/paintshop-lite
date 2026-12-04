@@ -33,6 +33,29 @@ final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
   );
 });
 
+final syncActivityProvider =
+    NotifierProvider<SyncActivity, ({bool connected, bool running})>(
+      SyncActivity.new,
+    );
+
+class SyncActivity extends Notifier<({bool connected, bool running})> {
+  @override
+  ({bool connected, bool running}) build() =>
+      (connected: false, running: false);
+
+  void connection(bool connected) {
+    if (state.connected != connected) {
+      state = (connected: connected, running: state.running);
+    }
+  }
+
+  void syncing(bool running) {
+    if (state.running != running) {
+      state = (connected: state.connected, running: running);
+    }
+  }
+}
+
 class SyncStatus {
   const SyncStatus({
     required this.pending,

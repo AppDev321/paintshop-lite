@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,7 +56,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final state = ref.watch(dashboardProvider);
     final license = ref.watch(licenseLifecycleProvider);
     final blocked = license?.canWrite == false;
-    final theme = Theme.of(context);
     return RefreshIndicator(
       onRefresh: _refresh,
       child: LayoutBuilder(
@@ -81,26 +78,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           );
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Aaj ka kaam',
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Hisaab dobara load karein',
-                    onPressed: state.isLoading
-                        ? null
-                        : () => unawaited(_refresh()),
-                    icon: const Icon(LucideIcons.refreshCw),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
               LayoutBuilder(
                 builder: (context, size) {
                   final buttons = [
@@ -138,7 +117,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               ),
               if (license?.license?.connectivityMode ==
                   ConnectivityMode.onlineOffline) ...[
-                const SizedBox(height: AppSpacing.sm),
                 SyncStatusCard(
                   onSynced: () => ref.invalidate(dashboardProvider),
                 ),
