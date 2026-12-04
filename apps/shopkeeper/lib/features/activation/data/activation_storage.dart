@@ -69,8 +69,8 @@ class ActivationDetails {
 class ActivationStorage {
   ActivationStorage(this._storage);
   final FlutterSecureStorage _storage;
-  static const _key = 'paintshop.activation.v1';
-  static const _userKey = 'paintshop.activation_auth_user.v1';
+  static const _key = 'paintshop_lite.activation.v1';
+  static const _userKey = 'paintshop_lite.activation_auth_user.v1';
 
   Future<ActivationDetails?> read() async {
     final raw = await _storage.read(key: _key);

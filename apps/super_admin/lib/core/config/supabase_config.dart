@@ -1,8 +1,8 @@
 class SupabaseConfig {
   SupabaseConfig._();
 
-  static const url = 'https://rguvynaobjqllkdpdgkj.supabase.co';
+  static const url = 'https://aatelgcsegidyoaexger.supabase.co';
 
   static const publishableKey =
-      'sb_publishable_pJf-fWpAqDMgr_TFk6YZAQ_XOaHRan9';
+      'sb_publishable_QPQXFT3kmaq4N21ASM4GEw_9jedp2Ib';
 }
