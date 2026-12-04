@@ -32,7 +32,7 @@ class _TransactionDayScreenState extends ConsumerState<TransactionDayScreen> {
   Future<List<LiteTransaction>> _load(int offset) =>
       ref.read(liteReportsRepositoryProvider).history(
         widget.day, widget.day,
-        type: widget.type, method: widget.method, offset: offset,
+        type: widget.type, method: widget.method, offset: offset, limit: 51,
       );
 
   @override

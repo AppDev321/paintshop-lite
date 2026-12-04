@@ -64,8 +64,10 @@ class LiteTransactionDay {
     required this.count,
     required this.received,
     required this.paid,
+    required this.sales,
+    required this.billCount,
   });
 
   final String date;
-  final int count, received, paid;
+  final int count, received, paid, sales, billCount;
 }

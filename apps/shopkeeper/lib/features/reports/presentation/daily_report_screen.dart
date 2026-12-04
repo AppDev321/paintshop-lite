@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/lite_repository_providers.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/history_day_summary.dart';
+import '../../../core/widgets/history_period_card.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/models/lite_payment.dart';
@@ -33,6 +36,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   Future<LiteReport>? _report;
   Future<List<LiteTransaction>>? _history;
   Future<List<LiteTransactionDay>>? _days;
+  Future<HistoryDaySummary>? _period;
+  bool get _showSales => _method == null && (_type == null || _type == LiteTransactionType.sale);
 
   String get _start=>_dates.start.isEmpty?'2000-01-01':_dates.start;
   String get _end=>_dates.end.isEmpty?HistoryDates.date(HistoryDates.today()):_dates.end;
@@ -41,7 +46,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
   Future<List<LiteTransaction>> _loadHistory({int offset=0})=>
       ref.read(liteReportsRepositoryProvider).history(_start,_end,
-        type:_type,method:_method,offset:offset);
+        type:_type,method:_method,offset:offset,limit:51);
 
   Future<List<LiteTransactionDay>> _loadDays({String? before}) =>
       ref.read(liteReportsRepositoryProvider).historyDays(
@@ -52,18 +57,20 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     _report = null;
     _history = null;
     _days = null;
+    _period = null;
   });
 
   void _resetHistory() {
     _history = null;
     _days = null;
+    _period = null;
   }
 
-  Future<void> _openDay(LiteTransactionDay day) async {
+  Future<void> _openDay(String day) async {
     await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute(
         builder: (_) => TransactionDayScreen(
-          day: day.date,
+          day: day,
           type: _type,
           method: _method,
         ),
@@ -71,6 +78,24 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     );
     if (mounted) _reload();
   }
+
+  Widget _periodCard() => HistoryPeriodCard(
+    future: _period ??= ref.read(liteReportsRepositoryProvider)
+        .historyPeriod(_start, _end, type: _type, method: _method)
+        .then((value) => HistoryDaySummary(
+          date: value.date, count: value.count, total: value.total,
+          secondary: value.secondary,
+          sales: _showSales ? value.sales : null,
+          billCount: _showSales ? value.billCount : null,
+        )),
+    title: '${_dates.label} ka kul hisaab (selected filters)',
+    countLabel: 'Kul entries',
+    totalLabel: 'Raqam aayi',
+    secondaryLabel: 'Raqam gayi',
+    totalColor: AppColors.successText,
+    secondaryColor: AppColors.errorText,
+    onRetry: _reload,
+  );
 
   Future<void> _export(String action) async {
     if (_exporting) return;
@@ -170,6 +195,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                     return LiteTransactionHistory(
                       key: ObjectKey(snapshot.data),
                       initial: snapshot.data ?? [],
+                      header: _periodCard(),
                       load: (offset) => _loadHistory(offset: offset),
                     );
                   },
@@ -188,6 +214,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                       initial: snapshot.data ?? [],
                       load: (before) => _loadDays(before: before),
                       onOpen: _openDay,
+                      showSales: _showSales,
+                      header: _periodCard(),
                     );
                   },
                 ),

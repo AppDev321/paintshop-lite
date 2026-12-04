@@ -19,7 +19,6 @@ import '../controllers/expenses_controller.dart';
 import '../models/lite_expense.dart';
 import 'widgets/expense_form.dart';
 import 'widgets/expense_card.dart';
-import 'widgets/expense_summary.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({super.key, this.initialDates});
@@ -38,7 +37,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   Future<HistoryDaySummary>? _consolidated;
   String _query = '';
   String? _day;
-  Future<LiteExpensePeriod>? _period;
 
   ExpensesController get _controller => ref.read(expensesControllerProvider);
 
@@ -53,9 +51,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     endDate: _day ?? _dates.end,
   );
 
-  Future<LiteExpensePeriod> _loadPeriod() =>
-      _controller.period(_day ?? _dates.start, _day ?? _dates.end);
-
   void _reload({bool resetDay = false}) {
     _debounce?.cancel();
     setState(() {
@@ -63,7 +58,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       if (resetDay) _day = null;
       _generation++;
       _consolidated = null;
-      _period = null;
     });
   }
 
@@ -72,7 +66,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       _day = day;
       _generation++;
       _consolidated = null;
-      _period = null;
     });
   }
 
@@ -123,7 +116,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     }
   }
 
-  Widget _periodHeader() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [HistoryPeriodCard(
+  Widget _periodHeader() => HistoryPeriodCard(
     future: _consolidated ??= ref.read(liteExpensesRepositoryProvider)
         .historyPeriod(search: _query, startDate: _day ?? _dates.start, endDate: _day ?? _dates.end),
     title: _day != null ? 'Din ka kul hisaab' : '${_dates.label} ka kul hisaab',
@@ -132,7 +125,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     secondaryLabel: 'Cash kharcha',
     totalColor: AppColors.errorText,
     onRetry: _reload,
-  ), const SizedBox(height: AppSpacing.sm), _summary()]);
+  );
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -203,25 +196,4 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     ),
   );
 
-  Widget _summary() => FutureBuilder<LiteExpensePeriod>(
-    future: _period ??= _loadPeriod(),
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return AppErrorState(
-          message: 'Hisaab load nahi hua.',
-          onRetry: _reload,
-        );
-      }
-      if (!snapshot.hasData) return const AppLoading();
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_query.isNotEmpty)
-            Text('Kul tareekh ka hisaab (search se alag)',
-              style: Theme.of(context).textTheme.bodySmall),
-          ExpenseSummary(period: snapshot.data!),
-        ],
-      );
-    },
-  );
 }
