@@ -6,7 +6,10 @@ part 'app_database.g.dart';
 @DriftDatabase(include: {'tables/schema.drift'})
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-    : super(executor ?? driftDatabase(name: 'paint_shop_lite'));
+    : super(executor ?? driftDatabase(
+          name: 'paint_shop_lite',
+          native: const DriftNativeOptions(shareAcrossIsolates: true),
+        ));
 
   @override
   int get schemaVersion => 3;
