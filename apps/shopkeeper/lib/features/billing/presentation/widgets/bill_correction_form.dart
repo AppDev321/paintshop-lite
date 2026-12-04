@@ -10,6 +10,7 @@ import '../../models/lite_payment.dart';
 import '../../../products/models/product_item.dart';
 import 'bill_line_form.dart';
 import 'bill_product_picker.dart';
+import 'bill_correction_sections.dart';
 
 typedef BillDiscountCorrection = ({
   int discount,
@@ -169,71 +170,47 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
             ? remainingDue == 0
             : b.customerCurrentDue! + remainingDue - b.summary.due >= 0) &&
         (_changed || discount != b.discount || additional > 0);
-    return Column(
+    final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(b.summary.number, style: Theme.of(context).textTheme.titleMedium),
-        Row(
-          children: [
-            Expanded(
-              child: TextButton.icon(
-                onPressed: _lines.length >= 1000 ? null : () => _add(),
-                icon: const Icon(LucideIcons.plus),
-                label: const Text('Maal Add'),
-              ),
-            ),
-            Expanded(
-              child: TextButton(
-                onPressed: _lines.length >= 1000
-                    ? null
-                    : () => _add(custom: true),
-                child: const Text('Custom Maal'),
-              ),
-            ),
-          ],
+        CorrectionBillHeader(bill: b),
+        const SizedBox(height: AppSpacing.sm),
+        CorrectionItems(
+          lines: _lines,
+          onAdd: _lines.length >= 1000 ? null : () => _add(),
+          onCustom: _lines.length >= 1000 ? null : () => _add(custom: true),
+          onEdit: _edit,
+          onRemove: (index) => setState(() {
+            _lines.removeAt(index);
+            _changed = true;
+            _suggestPayment();
+          }),
         ),
-        for (var i = 0; i < _lines.length; i++)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(_lines[i].product.name),
-            subtitle: Text(
-              '${_lines[i].quantityText} ${_lines[i].product.unit} x Rs. ${Money.format(_lines[i].rate)}',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Edit',
-                  icon: const Icon(LucideIcons.pencil),
-                  onPressed: () => _edit(i),
-                ),
-                IconButton(
-                  tooltip: 'Remove',
-                  icon: const Icon(LucideIcons.trash2),
-                  onPressed: () => setState(() {
-                    _lines.removeAt(i);
-                    _changed = true;
-                    _suggestPayment();
-                  }),
-                ),
-              ],
-            ),
-          ),
         if (!linesValid || subtotal > 99999999999)
-          const Text('Maal, quantity aur rate check karein.'),
-        AppAmountRow(label: 'Subtotal', amount: subtotal),
-        AppAmountRow(label: 'Pehle se wasool', amount: b.summary.paid),
+          const CorrectionNotice('Maal, quantity aur rate check karein.'),
+        const SizedBox(height: AppSpacing.sm),
         AppTextField(
           label: 'Discount (Rs.)',
           controller: _discount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (_) => setState(_suggestPayment),
         ),
-        if (total != null)
-          AppAmountRow(label: 'Naya total', amount: total, strong: true),
-        if (refund > 0)
-          AppAmountRow(label: 'Refund dena hai', amount: refund, strong: true),
+        const SizedBox(height: AppSpacing.sm),
+        CorrectionTotals(
+          previousTotal: b.summary.total,
+          subtotal: subtotal,
+          previousPaid: b.summary.paid,
+          total: total,
+        ),
+        if (refund > 0) ...[
+          const SizedBox(height: AppSpacing.sm),
+          CorrectionMoney(
+            label: 'Refund dena hai',
+            amount: refund,
+            outgoing: true,
+          ),
+        ],
         if (maximumReceipt > 0 || refund > 0) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(refund > 0 ? 'Refund ka tareeqa' : 'Mazeed payment ka tareeqa'),
@@ -272,49 +249,51 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
                 onChanged: (_) => setState(() {}),
               ),
             if (!paymentValid)
-              const Text(
+              const CorrectionNotice(
                 'Sahi payment likhein. Zero payment ke liye Udhar select karein.',
               ),
-            if (paymentValid)
-              AppAmountRow(
-                label: 'Ab kul wasool (refund ke baad)',
-                amount: adjustedPaid,
-                strong: true,
+            if (paymentValid && (additional ?? 0) > 0)
+              CorrectionMoney(
+                label: 'Mazeed wasool',
+                amount: additional!,
+                outgoing: false,
               ),
           ],
         ],
-        if (total != null && b.customerCurrentDue != null) ...[
-          AppAmountRow(
-            label: 'Customer ka mojooda udhar',
-            amount: b.customerCurrentDue!,
+        if (total != null && paymentValid) ...[
+          const SizedBox(height: AppSpacing.sm),
+          CorrectionPaymentSummary(
+            paid: adjustedPaid,
+            billDue: remainingDue,
+            previousCustomerDue: b.customerCurrentDue,
+            customerDue: b.customerCurrentDue == null
+                ? null
+                : b.customerCurrentDue! + remainingDue - b.summary.due,
           ),
-          if (paymentValid)
-            AppAmountRow(
-              label: 'Correction ke baad kul udhar',
-              amount: b.customerCurrentDue! + remainingDue - b.summary.due,
-              strong: true,
-            ),
+        ],
+        if (total != null && b.customerCurrentDue != null) ...[
           if (maximumReceipt < gap)
-            const Text('Khata ki pehle wali wasooli dobara nahi li jayegi.'),
+            const CorrectionNotice('Khata ki pehle wali wasooli dobara nahi li jayegi.'),
         ],
         if (total != null &&
             paymentValid &&
             b.customerCurrentDue == null &&
             remainingDue > 0)
-          const Text('Cash customer ka bill poora ada karein.'),
+          const CorrectionNotice('Cash customer ka bill poora ada karein.'),
         if (total != null &&
             !valid &&
             b.customerCurrentDue != null &&
             b.customerCurrentDue! + remainingDue - b.summary.due < 0)
-          const Text(
+          const CorrectionNotice(
             'Pehle ki wasooli ki wajah se customer ka balance negative ho jayega.',
           ),
         if (b.commissions.isNotEmpty)
-          const Text('Painter commission aur uski payment unchanged rahegi.'),
+          const CorrectionNotice('Painter commission aur uski payment nahi badlegi.', neutral: true),
         const SizedBox(height: AppSpacing.md),
         AppTextField(label: 'Wajah (optional)', controller: _reason),
-        const SizedBox(height: AppSpacing.lg),
-        AppButton(
+      ],
+    );
+    final save = AppButton(
           label: 'Correction Save Karein',
           icon: LucideIcons.check,
           fullWidth: true,
@@ -356,8 +335,35 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
                   ));
                 }
               : null,
-        ),
-      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedHeight || constraints.maxHeight < 180) {
+          return SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [body, const SizedBox(height: AppSpacing.sm), save],
+            ),
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                child: body,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            save,
+          ],
+        );
+      },
     );
   }
 }

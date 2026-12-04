@@ -49,6 +49,7 @@ class BillDetailsScreen extends ConsumerWidget {
                   context,
                   title: 'Sale Correction',
                   heightFactor: .90,
+                  scrollContent: false,
                   builder: (_) => BillCorrectionForm(
                     bill: bill,
                     search: (query) => products.search(query, activeOnly: true),
