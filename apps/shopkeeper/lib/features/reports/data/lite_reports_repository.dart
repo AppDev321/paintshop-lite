@@ -189,7 +189,7 @@ class LiteReportsRepository {
            FROM returns r JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
            WHERE r.shop_id=?1 AND r.status='confirmed' AND r.business_date BETWEEN ?2 AND ?3
            UNION ALL
-           SELECT f.id,'refund','Refund - '||b.bill_number,f.business_date,f.created_at,f.amount,f.payment_method,f.bill_id
+           SELECT f.id,'refund',CASE WHEN f.return_id IS NULL THEN 'Correction refund - ' ELSE 'Maal wapsi refund - ' END||b.bill_number,f.business_date,f.created_at,f.amount,f.payment_method,f.bill_id
            FROM refunds f JOIN bills b ON b.shop_id=f.shop_id AND b.id=f.bill_id
            WHERE f.shop_id=?1 AND f.status='confirmed' AND f.business_date BETWEEN ?2 AND ?3
          ) WHERE (?4='' OR kind=?4) AND (?5='' OR method=?5)

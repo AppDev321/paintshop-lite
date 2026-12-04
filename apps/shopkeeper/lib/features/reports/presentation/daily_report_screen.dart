@@ -27,8 +27,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   bool _exporting=false;
   LiteTransactionType? _type;
   PaymentMethod? _method;
-  late Future<LiteReport> _report=_load();
-  late Future<List<LiteTransaction>> _history=_loadHistory();
+  Future<LiteReport>? _report;
+  Future<List<LiteTransaction>>? _history;
 
   String get _start=>_dates.start.isEmpty?'2000-01-01':_dates.start;
   String get _end=>_dates.end.isEmpty?HistoryDates.date(HistoryDates.today()):_dates.end;
@@ -40,14 +40,14 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         type:_type,method:_method,offset:offset);
 
   void _reload()=>setState((){
-    _report=_load();
-    _history=_loadHistory();
+    _report = null;
+    _history = null;
   });
 
   Future<void> _export(String action) async {
     if (_exporting) return;
     final start=_start, end=_end;
-    final reportFuture=_report;
+    final reportFuture = _report ??= _load();
     final setup=ref.read(shopSetupProvider);
     setState(()=>_exporting=true);
     try {
@@ -110,8 +110,14 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         const SizedBox(height:AppSpacing.sm),
       ],
       if(_showHistory) ...[
-        Wrap(spacing:AppSpacing.sm,runSpacing:AppSpacing.sm,children:[
-          DropdownButton<LiteTransactionType>(
+        LayoutBuilder(builder: (context, constraints) {
+          final stacked = constraints.maxWidth <
+              320 * MediaQuery.textScalerOf(context).scale(14) / 14;
+          final width = stacked ? constraints.maxWidth :
+              (constraints.maxWidth - AppSpacing.sm) / 2;
+          return Wrap(spacing:AppSpacing.sm,runSpacing:AppSpacing.sm,children:[
+          SizedBox(width: width, child: DropdownButton<LiteTransactionType>(
+            isExpanded: true,
             value:_type,hint:const Text('Sab qisam'),
             items:[
               const DropdownMenuItem<LiteTransactionType>(value:null,child:Text('Sab qisam')),
@@ -122,8 +128,9 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               _type=value;
               _history=_loadHistory();
             }),
-          ),
-          DropdownButton<PaymentMethod>(
+          )),
+          SizedBox(width: width, child: DropdownButton<PaymentMethod>(
+            isExpanded: true,
             value:_method,hint:const Text('Sab payments'),
             items:const[
               DropdownMenuItem<PaymentMethod>(value:null,child:Text('Sab payments')),
@@ -134,16 +141,17 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
               _method=value;
               _history=_loadHistory();
             }),
-          ),
-        ]),
-        Expanded(child:FutureBuilder<List<LiteTransaction>>(future:_history,builder:(context,snapshot){
+          )),
+        ]);
+        }),
+        Expanded(child:FutureBuilder<List<LiteTransaction>>(future:_history ??= _loadHistory(),builder:(context,snapshot){
           if(snapshot.hasError)return AppErrorState(message:'Len den load nahi hua.',onRetry:_reload);
           if(snapshot.connectionState!=ConnectionState.done)return const AppLoading();
           return LiteTransactionHistory(key:ObjectKey(snapshot.data),
             initial:snapshot.data??[],load:(offset)=>_loadHistory(offset:offset));
         })),
       ]else
-        Expanded(child:FutureBuilder<LiteReport>(future:_report,builder:(context,snapshot){
+        Expanded(child:FutureBuilder<LiteReport>(future:_report ??= _load(),builder:(context,snapshot){
           if(snapshot.hasError)return AppErrorState(message:'Report load nahi hui.',onRetry:_reload);
           if(!snapshot.hasData)return const AppLoading();
           return ListView(children:[LiteReportSummary(report:snapshot.data!)]);

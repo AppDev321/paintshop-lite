@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/utils/shop_date_time.dart';
+import '../../../../core/widgets/app_date_group.dart';
+import '../../../billing/presentation/screens/bill_details_screen.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../billing/models/lite_payment.dart';
 import '../../models/lite_report.dart';
@@ -83,33 +87,49 @@ class _LiteTransactionHistoryState extends State<LiteTransactionHistory> {
             : moneyOut
             ? theme.colorScheme.error
             : theme.colorScheme.onSurface;
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(row.description, style: theme.textTheme.titleMedium),
-                const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
+        final kind = moneyIn ? 'Raqam aayi' : moneyOut ? 'Raqam gayi' : liteTransactionLabel(row.type);
+        final method = row.method == null ? 'Sirf hisaab' :
+            row.method == PaymentMethod.cash ? 'Cash' : 'Online';
+        final amount = moneyOut ? -row.amount : row.amount;
+        return AppDateGroup(
+          date: row.date,
+          previous: i == 0 ? null : _rows[i - 1].date,
+          child: Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: row.billId == null ? null : () => openBillDetails(context, row.billId!),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(row.date),
-                    Text(liteTransactionLabel(row.type)),
-                    if (row.method != null)
-                      Text(
-                        row.method == PaymentMethod.cash ? 'Cash' : 'Online',
-                      ),
-                    if (row.method == null) const Text('Raqam ki entry nahi'),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(moneyIn ? LucideIcons.arrowDownLeft : moneyOut ? LucideIcons.arrowUpRight : LucideIcons.receiptText,
+                          size: 18, color: color),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(child: Text(row.description, style: theme.textTheme.titleSmall)),
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(child: Text(
+                          'Rs. ${moneyIn && amount > 0 ? '+' : ''}${Money.format(amount)}',
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.titleSmall?.copyWith(color: color),
+                        )),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text('$kind · $method', style: theme.textTheme.bodySmall),
+                    Row(children: [
+                      Expanded(child: Text(shopDateTime(row.createdAt, businessDate: row.date),
+                        style: theme.textTheme.bodySmall)),
+                      if (row.billId != null)
+                        Icon(LucideIcons.chevronRight, size: 18, color: theme.colorScheme.primary),
+                    ]),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Rs. ${Money.format(row.amount)}',
-                  style: theme.textTheme.titleLarge?.copyWith(color: color),
-                ),
-              ],
+              ),
             ),
           ),
         );

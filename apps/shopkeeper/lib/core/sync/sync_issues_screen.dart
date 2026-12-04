@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../database/database_provider.dart';
 import '../../features/activation/data/shop_setup_service.dart';
 import '../theme/app_spacing.dart';
+import '../utils/shop_date_time.dart';
 import '../widgets/app_feedback.dart';
 import 'bill_sync_service.dart';
 import 'sync_status_provider.dart';
@@ -160,7 +161,7 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
                 row['operation_type'].toString().replaceAll('_', ' '),
               ),
               subtitle: Text(
-                "${_reason(row)}\n${row['created_at']}\nRef: ${row['entity_id']}",
+                "${_reason(row)}\n${shopDateTime(row['created_at']?.toString())}\nRef: ${row['entity_id']}",
               ),
               isThreeLine: true,
               trailing: row['status'] == 'failed'

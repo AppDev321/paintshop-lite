@@ -43,17 +43,23 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
   late final _lines = List<BillLine>.of(widget.bill.lines);
   bool _changed = false;
   late final _additional = TextEditingController(
-    text: Money.format(widget.bill.summary.due.clamp(0, 99999999999).toInt()),
+    text: Money.format(_maximumReceipt(widget.bill.summary.total)),
   );
+
+  int _maximumReceipt(int total) {
+    final b = widget.bill;
+    final gap = (total - b.summary.paid).clamp(0, 99999999999).toInt();
+    final customerDue = b.customerCurrentDue;
+    if (customerDue == null) return gap;
+    return (customerDue + total - b.summary.total).clamp(0, gap).toInt();
+  }
 
   void _suggestPayment() {
     try {
       final discount = Money.parse(_discount.text);
       final subtotal = _lines.fold<int>(0, (sum, line) => sum + line.total);
       final total = subtotal - discount;
-      final gap = (total - widget.bill.summary.paid)
-          .clamp(0, 99999999999).toInt();
-      _additional.text = Money.format(gap);
+      _additional.text = Money.format(_maximumReceipt(total));
     } on FormatException {
       _additional.text = '0';
     }
@@ -138,8 +144,9 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     final gap = total == null
         ? 0
         : (total - b.summary.paid).clamp(0, 99999999999).toInt();
+    final maximumReceipt = total == null ? 0 : _maximumReceipt(total);
     int? additional = 0;
-    if (gap > 0 && !_onCredit) {
+    if (maximumReceipt > 0 && !_onCredit) {
       try {
         additional = Money.parse(_additional.text);
       } on FormatException {
@@ -148,8 +155,8 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     }
     final adjustedPaid = b.summary.paid - refund + (additional ?? 0);
     final remainingDue = total == null ? 0 : total-adjustedPaid;
-    final paymentValid = additional != null && additional <= gap &&
-        (gap == 0 || _onCredit || additional > 0);
+    final paymentValid = additional != null && additional <= maximumReceipt &&
+        (maximumReceipt == 0 || _onCredit || additional > 0);
     final valid = total != null &&
         paymentValid &&
         remainingDue >= 0 &&
@@ -222,7 +229,7 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           AppAmountRow(label: 'Naya total', amount: total, strong: true),
         if (refund > 0)
           AppAmountRow(label: 'Refund dena hai', amount: refund, strong: true),
-        if (gap > 0 || refund > 0) ...[
+        if (maximumReceipt > 0 || refund > 0) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(refund > 0 ? 'Refund ka tareeqa' : 'Mazeed payment ka tareeqa'),
           Wrap(
@@ -237,7 +244,7 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
                     _onCredit = false;
                   }),
                 ),
-              if (gap > 0 && b.customerCurrentDue != null)
+              if (maximumReceipt > 0 && b.customerCurrentDue != null)
                 ChoiceChip(
                   label: const Text('Udhar'),
                   selected: _onCredit,
@@ -245,8 +252,8 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
                 ),
             ],
           ),
-          if (gap > 0) ...[
-            AppAmountRow(label: 'Ada karne wali raqam', amount: gap),
+          if (maximumReceipt > 0) ...[
+            AppAmountRow(label: 'Ab zyada se zyada wasooli', amount: maximumReceipt),
             if (!_onCredit)
               AppTextField(
                 label: 'Ab wasool karein (Rs.)',
@@ -268,8 +275,14 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
               ),
           ],
         ],
-        if (total != null && paymentValid && b.customerCurrentDue != null)
-          AppAmountRow(label: 'Bill ka baqi udhar', amount: remainingDue),
+        if (total != null && b.customerCurrentDue != null) ...[
+          AppAmountRow(label: 'Customer ka mojooda udhar', amount: b.customerCurrentDue!),
+          if (paymentValid)
+            AppAmountRow(label: 'Correction ke baad kul udhar',
+              amount: b.customerCurrentDue! + remainingDue - b.summary.due, strong: true),
+          if (maximumReceipt < gap)
+            const Text('Khata ki pehle wali wasooli dobara nahi li jayegi.'),
+        ],
         if (total != null &&
             paymentValid &&
             b.customerCurrentDue == null &&

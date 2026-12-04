@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/utils/shop_date_time.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../reports/presentation/widgets/report_metrics.dart';
 import '../../../billing/presentation/screens/bill_details_screen.dart';
@@ -69,9 +70,6 @@ class _HistoryState extends State<KhataHistory> {
               );
             }
             final e = _rows[i];
-            final date = DateTime.parse(e.date)
-                .toUtc()
-                .add(const Duration(hours: 5));
             final theme = Theme.of(context);
             final colors = theme.colorScheme;
             final paid = e.billPaid;
@@ -150,7 +148,7 @@ class _HistoryState extends State<KhataHistory> {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(
-                            '${MaterialLocalizations.of(context).formatShortDate(date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}',
+                            shopDateTime(e.date),
                             style: theme.textTheme.bodySmall,
                           ),
                           const SizedBox(height: AppSpacing.md),
@@ -164,7 +162,7 @@ class _HistoryState extends State<KhataHistory> {
                                   color: colors.primary,
                                 ),
                                 ReportMetric(
-                                  'Baqi udhaar',
+                                  'Bill ka udhar',
                                   due,
                                   color: colors.error,
                                 ),
