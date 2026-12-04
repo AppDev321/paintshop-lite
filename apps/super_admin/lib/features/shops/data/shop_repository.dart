@@ -48,7 +48,7 @@ class ShopRepository {
       final page = await client
           .from('shop_subscriptions')
           .select(
-            'id,shop_id,amount,starts_at,expires_at,status,payment_method,paid_at,payment_reference,billing_anchor_day,plan_type,purchased_months,created_at',
+            'id,shop_id,amount:paid_amount,starts_at:starts_on,expires_at:expires_on,status,payment_method,paid_at,payment_reference,billing_anchor_day,plan_type:plan,purchased_months,created_at',
           )
           .order('created_at', ascending: false)
           .order('id')
