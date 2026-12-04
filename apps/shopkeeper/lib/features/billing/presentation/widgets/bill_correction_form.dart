@@ -6,12 +6,17 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/app_amount_row.dart';
 import '../../models/bill.dart';
+import '../../../products/models/product_item.dart';
+import 'bill_line_form.dart';
+import 'bill_product_picker.dart';
 
-typedef BillDiscountCorrection = ({int discount, String reason});
+typedef BillDiscountCorrection = ({int discount, String reason, List<BillLine>? lines});
 
 class BillCorrectionForm extends StatefulWidget {
-  const BillCorrectionForm({super.key, required this.bill});
+  const BillCorrectionForm({super.key, required this.bill,required this.search,required this.create});
   final BillReceipt bill;
+  final Future<List<ProductItem>> Function(String) search;
+  final Future<void> Function(ProductInput) create;
   @override
   State<BillCorrectionForm> createState() => _BillCorrectionFormState();
 }
@@ -21,6 +26,26 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     text: Money.format(widget.bill.discount),
   );
   final _reason = TextEditingController();
+  late final _lines=List<BillLine>.of(widget.bill.lines);
+  bool _changed=false;
+
+  Future<void> _add({bool custom=false}) async {
+    ProductItem? product;
+    if(!custom){
+      product=await showAppBottomSheet<ProductItem>(context,title:'Maal Select Karein',
+        builder:(_)=>BillProductPicker(search:widget.search,create:widget.create));
+      if(!mounted || product==null)return;
+    }
+    final line=await showAppBottomSheet<BillLine>(context,title:'Maal Add Karein',
+      builder:(_)=>BillLineForm(product:product));
+    if(mounted && line!=null)setState((){_lines.add(line);_changed=true;});
+  }
+
+  Future<void> _edit(int index) async {
+    final line=await showAppBottomSheet<BillLine>(context,title:'Maal Edit Karein',
+      builder:(_)=>BillLineForm(line:_lines[index]));
+    if(mounted && line!=null)setState((){_lines[index]=line;_changed=true;});
+  }
 
   @override
   void dispose() {
@@ -38,15 +63,40 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
       discount = null;
     }
     final b = widget.bill;
-    final total = discount == null ? null : b.subtotal - discount;
-    final valid =
-        total != null && total >= b.summary.paid && discount != b.discount;
+    final linesValid=_lines.isNotEmpty && _lines.length<=1000 &&
+        _lines.every((l)=>l.quantity>0 && l.quantity<=999999999 &&
+            l.rate>0 && l.rate<=999999999);
+    final subtotal=linesValid?_lines.fold<int>(0,(sum,line)=>sum+line.total):0;
+    final total = discount == null || !linesValid || subtotal>99999999999 ||
+        discount>subtotal ? null : subtotal-discount;
+    final valid = total != null && total >= b.summary.paid &&
+        (b.customerCurrentDue!=null || total==b.summary.paid) &&
+        (b.customerCurrentDue==null || b.summary.total-total<=b.customerCurrentDue!) &&
+        (_changed || discount != b.discount);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(b.summary.number, style: Theme.of(context).textTheme.titleMedium),
-        AppAmountRow(label: 'Subtotal', amount: b.subtotal),
+        Row(children:[
+          Expanded(child:TextButton.icon(onPressed:_lines.length>=1000?null:()=>_add(),
+            icon:const Icon(LucideIcons.plus),label:const Text('Maal Add'))),
+          Expanded(child:TextButton(onPressed:_lines.length>=1000?null:()=>_add(custom:true),
+            child:const Text('Custom Maal'))),
+        ]),
+        for(var i=0;i<_lines.length;i++) ListTile(
+          contentPadding:EdgeInsets.zero,
+          title:Text(_lines[i].product.name),
+          subtitle:Text('${_lines[i].quantityText} ${_lines[i].product.unit} x Rs. ${Money.format(_lines[i].rate)}'),
+          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+            IconButton(tooltip:'Edit',icon:const Icon(LucideIcons.pencil),onPressed:()=>_edit(i)),
+            IconButton(tooltip:'Remove',icon:const Icon(LucideIcons.trash2),
+              onPressed:()=>setState((){_lines.removeAt(i);_changed=true;})),
+          ]),
+        ),
+        if(!linesValid || subtotal>99999999999)
+          const Text('Maal, quantity aur rate check karein.'),
+        AppAmountRow(label: 'Subtotal', amount: subtotal),
         AppAmountRow(label: 'Pehle se wasool', amount: b.summary.paid),
         AppTextField(
           label: 'Discount (Rs.)',
@@ -60,6 +110,15 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
           const Text(
             'Pehle se wasool raqam se kam total ke liye refund zaroori hai.',
           ),
+        if(total!=null && b.customerCurrentDue==null && total>b.summary.paid)
+          const Text('Cash customer ke bill mein naya udhar add nahi ho sakta.'),
+        if(total!=null && b.customerCurrentDue!=null &&
+            b.summary.total-total>b.customerCurrentDue!)
+          const Text('Customer ki pehle se ki gayi wasooli check karein.'),
+        if(total!=null && total>=b.summary.paid && b.customerCurrentDue!=null)
+          AppAmountRow(label:'Naya bill udhar',amount:total-b.summary.paid),
+        if(b.commissions.isNotEmpty)
+          const Text('Painter commission aur uski payment unchanged rahegi.'),
         const SizedBox(height: AppSpacing.md),
         AppTextField(label: 'Wajah (optional)', controller: _reason),
         const SizedBox(height: AppSpacing.lg),
@@ -71,6 +130,7 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
               ? () => Navigator.pop<BillDiscountCorrection>(context, (
                   discount: discount!,
                   reason: _reason.text.trim(),
+                  lines: _changed ? List<BillLine>.of(_lines) : null,
                 ))
               : null,
         ),

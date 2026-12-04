@@ -11,6 +11,8 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../controllers/billing_controller.dart';
 import '../../use_cases/bill_export.dart';
 import '../../models/bill.dart';
+import '../../../products/data/products_repository.dart';
+import '../../../dashboard/controllers/dashboard_controller.dart';
 import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_correction_form.dart';
 import '../../../../core/widgets/app_amount_row.dart';
@@ -38,17 +40,22 @@ class BillDetailsScreen extends ConsumerWidget {
         title: const Text('Sale Details'),
         actions: [
           if (receipt.asData != null &&
-              !receipt.asData!.value.summary.cancelled &&
-              receipt.asData!.value.commissions.isEmpty)
+              !receipt.asData!.value.summary.cancelled)
             IconButton(
               tooltip: 'Sale correction',
               icon: const Icon(LucideIcons.pencil),
               onPressed: () async {
                 final bill = receipt.asData!.value;
+                final products=ref.read(productsRepositoryProvider);
                 final input = await showAppBottomSheet<BillDiscountCorrection>(
                   context,
                   title: 'Sale Correction',
-                  builder: (_) => BillCorrectionForm(bill: bill),
+                  heightFactor: .90,
+                  builder: (_) => BillCorrectionForm(
+                    bill: bill,
+                    search:(query)=>products.search(query,activeOnly:true),
+                    create:(input)=>products.save(input),
+                  ),
                 );
                 if (input == null || !context.mounted) {
                   return;
@@ -64,6 +71,7 @@ class BillDetailsScreen extends ConsumerWidget {
                             billId,
                             bill.version,
                             input.discount,
+                            lines:input.lines,
                             reason: input.reason,
                           );
                       return true;
@@ -71,6 +79,8 @@ class BillDetailsScreen extends ConsumerWidget {
                   );
                   if (context.mounted) {
                     ref.invalidate(billReceiptProvider(billId));
+                    ref.invalidate(recentBillsProvider);
+                    ref.invalidate(dashboardProvider);
                   }
                 } catch (error) {
                   if (context.mounted) {
