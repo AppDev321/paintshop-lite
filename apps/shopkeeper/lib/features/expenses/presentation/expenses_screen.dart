@@ -4,10 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/database/lite_repository_providers.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_date_group.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../../core/widgets/history_day_list.dart';
+import '../../../core/widgets/history_paged_list.dart';
+import '../../../core/widgets/history_selected_day.dart';
 import '../controllers/expenses_controller.dart';
 import '../models/lite_expense.dart';
 import 'widgets/expense_form.dart';
@@ -27,29 +32,41 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
   Timer? _debounce;
   bool _busy = false;
-  bool _moreAvailable = true;
   int _generation = 0;
-  late Future<List<LiteExpense>> _future = _load();
-  late Future<LiteExpensePeriod> _period = _loadPeriod();
+  String _query = '';
+  String? _day;
+  Future<LiteExpensePeriod>? _period;
 
   ExpensesController get _controller => ref.read(expensesControllerProvider);
 
-  Future<List<LiteExpense>> _load({int offset = 0}) => _controller.list(
-    _search.text.trim(),
+  bool get _grouped => _day == null &&
+      (_dates.start.isEmpty || _dates.start != _dates.end);
+
+  Future<List<LiteExpense>> _load(int offset) => _controller.list(
+    _query,
     offset: offset,
-    startDate: _dates.start,
-    endDate: _dates.end,
+    startDate: _day ?? _dates.start,
+    endDate: _day ?? _dates.end,
   );
 
   Future<LiteExpensePeriod> _loadPeriod() =>
-      _controller.period(_dates.start, _dates.end);
+      _controller.period(_day ?? _dates.start, _day ?? _dates.end);
 
-  void _reload() {
-    _generation++;
+  void _reload({bool resetDay = false}) {
+    _debounce?.cancel();
     setState(() {
-      _moreAvailable = true;
-      _future = _load();
-      _period = _loadPeriod();
+      _query = _search.text.trim();
+      if (resetDay) _day = null;
+      _generation++;
+      _period = null;
+    });
+  }
+
+  void _selectDay(String? day) {
+    setState(() {
+      _day = day;
+      _generation++;
+      _period = null;
     });
   }
 
@@ -71,27 +88,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           : 'Kharcha save ya load nahi hua (${e.runtimeType}).',
       isError: true,
     );
-  }
-
-  Future<void> _more() async {
-    if (_busy) return;
-    final generation = _generation;
-    setState(() => _busy = true);
-    try {
-      final current = await _future;
-      if (!mounted || generation != _generation) return;
-      final next = await _load(offset: current.length);
-      if (mounted && generation == _generation) {
-        setState(() {
-          _future = Future.value([...current, ...next]);
-          _moreAvailable = next.length == 40;
-        });
-      }
-    } catch (e) {
-      _error(e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _form([LiteExpense? existing]) async {
@@ -140,7 +136,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           onChanged: (_) {
             _debounce?.cancel();
             _debounce = Timer(const Duration(milliseconds: 250), () {
-              if (mounted) _reload();
+              if (mounted) _reload(resetDay: true);
             });
           },
         ),
@@ -149,62 +145,49 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           value: _dates,
           onChanged: (value) {
             _dates = value;
-            _reload();
+            _reload(resetDay: true);
           },
         ),
         const SizedBox(height: AppSpacing.md),
+        if (_day != null)
+          HistorySelectedDay(date: _day!, onBack: () => _selectDay(null)),
         Expanded(
-          child: FutureBuilder<List<LiteExpense>>(
-            future: _future,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return AppErrorState(
-                  message: 'Kharchay load nahi huay.',
-                  onRetry: _reload,
-                );
-              }
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const AppLoading();
-              }
-              final rows = snapshot.data ?? [];
-              final more = _moreAvailable && rows.length >= 40;
-              return ListView.separated(
-                itemCount:
-                    1 + (rows.isEmpty ? 1 : rows.length + (more ? 1 : 0)),
-                separatorBuilder: (_, _) =>
-                    const SizedBox(height: AppSpacing.sm),
-                itemBuilder: (context, index) {
-                  if (index == 0) return _summary();
-                  if (rows.isEmpty) {
-                    return const AppEmptyState(message: 'Koi kharcha nahi.');
-                  }
-                  if (index > rows.length) {
-                    return TextButton(
-                      onPressed: _busy ? null : _more,
-                      child: const Text('Aur dekhein'),
-                    );
-                  }
-                  final expense = rows[index - 1];
-                  return AppDateGroup(
+          child: _grouped
+              ? HistoryDayList(
+                  key: ValueKey(_generation),
+                  load: (before) => ref.read(liteExpensesRepositoryProvider)
+                      .historyDays(search: _query, startDate: _dates.start,
+                        endDate: _dates.end, before: before),
+                  onOpen: _selectDay,
+                  totalLabel: 'Kul kharcha',
+                  secondaryLabel: 'Cash kharcha',
+                  countLabel: 'kharchay',
+                  totalColor: AppColors.errorText,
+                  header: _summary(),
+                )
+              : HistoryPagedList<LiteExpense>(
+                  key: ValueKey(_generation),
+                  pageSize: 40,
+                  emptyMessage: 'Koi kharcha nahi.',
+                  load: _load,
+                  header: _summary(),
+                  itemBuilder: (context, expense, previous) => AppDateGroup(
                     date: expense.date,
-                    previous: index > 1 ? rows[index - 2].date : null,
+                    previous: previous?.date,
                     child: ExpenseCard(
                       expense: expense,
                       onEdit: _busy || expense.cancelled
                           ? null : () => _form(expense),
                     ),
-                  );
-                },
-              );
-            },
-          ),
+                  ),
+                ),
         ),
       ],
     ),
   );
 
   Widget _summary() => FutureBuilder<LiteExpensePeriod>(
-    future: _period,
+    future: _period ??= _loadPeriod(),
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return AppErrorState(
@@ -213,7 +196,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         );
       }
       if (!snapshot.hasData) return const AppLoading();
-      return ExpenseSummary(period: snapshot.data!);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_query.isNotEmpty)
+            Text('Kul tareekh ka hisaab (search se alag)',
+              style: Theme.of(context).textTheme.bodySmall),
+          ExpenseSummary(period: snapshot.data!),
+        ],
+      );
     },
   );
 }

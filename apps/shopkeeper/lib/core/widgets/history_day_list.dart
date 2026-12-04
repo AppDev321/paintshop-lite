@@ -15,6 +15,7 @@ class HistoryDayList extends StatefulWidget {
     required this.totalLabel,
     required this.secondaryLabel,
     required this.countLabel,
+    this.header,
     this.totalColor,
     this.secondaryColor,
   });
@@ -23,6 +24,7 @@ class HistoryDayList extends StatefulWidget {
   final ValueChanged<String> onOpen;
   final String totalLabel, secondaryLabel, countLabel;
   final Color? totalColor, secondaryColor;
+  final Widget? header;
 
   @override
   State<HistoryDayList> createState() => _HistoryDayListState();
@@ -54,9 +56,7 @@ class _HistoryDayListState extends State<HistoryDayList> {
           onRetry: () => _go(_page));
       }
       final rows = snapshot.data ?? const <HistoryDaySummary>[];
-      if (rows.isEmpty && _page == 0) {
-        return const AppEmptyState(message: 'Koi record nahi mila.');
-      }
+      final headerCount = widget.header == null ? 0 : 1;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -65,10 +65,12 @@ class _HistoryDayListState extends State<HistoryDayList> {
           Expanded(
             child: ListView.separated(
               key: ValueKey(_page),
-              itemCount: rows.length,
+              itemCount: headerCount + (rows.isEmpty ? 1 : rows.length),
               separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, index) {
-                final day = rows[index];
+                if (headerCount == 1 && index == 0) return widget.header!;
+                if (rows.isEmpty) return const AppEmptyState(message: 'Koi record nahi mila.');
+                final day = rows[index - headerCount];
                 return Card(
                   margin: EdgeInsets.zero,
                   clipBehavior: Clip.antiAlias,
