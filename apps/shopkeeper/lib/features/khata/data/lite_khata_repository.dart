@@ -213,24 +213,7 @@ class LiteKhataRepository {
     phone = phone.trim().replaceAll(RegExp(r'[\s-]'), '');
     if (phone.startsWith('+92')) phone = '0${phone.substring(3)}';
     if (name.isEmpty || name.length > 120 ||
-        (phone.isNotEmpty && !RegExp(r'^03\d{9}
-    final row=await _db.customSelect(
-      '''SELECT s.connectivity_mode FROM shops s JOIN shop_devices d ON d.shop_id=s.id
-         WHERE s.id=? AND d.id=? AND d.auth_user_id=? AND s.status='active' AND d.status='active' ''',
-      variables:[Variable(d.shopId),Variable(d.deviceId),Variable(d.authUserId)],
-    ).getSingleOrNull();
-    if(row==null) throw StateError('Shop ya device verify nahi hui.');
-    return row.read<String>('connectivity_mode')=='online_offline';
-  }
-
-  Future<void> _enqueue(ActivationDetails d,String type,String id,Map<String,Object?> row,String now) =>
-      _insert('sync_outbox',{'id':_uuid.v4(),'shop_id':d.shopId,'operation_type':type,
-        'entity_id':id,'payload':jsonEncode(row),'created_at':now});
-
-  Future<void> _insert(String table,Map<String,Object?> row) =>
-      _db.customStatement('INSERT INTO $table (${row.keys.join(',')}) VALUES (${List.filled(row.length,'?').join(',')})',row.values.toList());
-}
-).hasMatch(phone))) {
+        (phone.isNotEmpty && !RegExp(r'^03\d{9}$').hasMatch(phone))) {
       throw const FormatException('Naam aur mobile check karein.');
     }
     final d = await _setup.details();
