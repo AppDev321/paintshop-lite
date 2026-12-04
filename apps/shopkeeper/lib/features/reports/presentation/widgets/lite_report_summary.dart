@@ -16,6 +16,7 @@ class LiteReportSummary extends StatelessWidget {
         Text('Kul bills: ${r.billCount}'),
         AppAmountRow(label:'Kul sale',amount:r.sales,strong:true),
         AppAmountRow(label:'Maal wapsi',amount:r.returns),
+        if(r.returnDeduction>0) AppAmountRow(label:'Refund mein katoti',amount:r.returnDeduction),
         AppAmountRow(label:'Wapsi ke baad sale',amount:r.netSales),
         AppAmountRow(label:'Naya udhar',amount:r.newDue),
         AppAmountRow(label:'Purana udhar darj',amount:r.previousDueAdded),

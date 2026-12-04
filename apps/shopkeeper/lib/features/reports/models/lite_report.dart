@@ -15,6 +15,7 @@ class LiteReport {
     required this.previousDueAdded,
     required this.returns,
     required this.returnCredit,
+    this.returnDeduction = 0,
     required this.refunds,
     required this.expenses,
     required this.commissionEarned,
@@ -29,7 +30,8 @@ class LiteReport {
   final int returns, returnCredit, refunds, expenses, commissionEarned, commissionPaid;
   final int cashReceived, onlineReceived, cashPaid, onlinePaid;
 
-  int get netSales => sales - returns;
+  final int returnDeduction;
+  int get netSales => sales - returns + returnDeduction;
   int get received => billReceived + recovery;
   int get paid => expenses + commissionPaid + refunds;
   int get netMoneyMovement => received - paid;

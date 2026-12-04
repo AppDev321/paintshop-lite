@@ -82,8 +82,10 @@ class LiteReportsRepository {
            FROM movements
          ), returned AS (
            SELECT coalesce(sum(total),0) AS returns_total,
-             coalesce(sum(credit_offset),0) AS return_credit
-           FROM returns WHERE shop_id=?1 AND status='confirmed' AND business_date BETWEEN ?2 AND ?3
+             coalesce(sum(credit_offset),0) AS return_credit,
+             coalesce(sum(total-credit_offset-coalesce((SELECT sum(f.amount) FROM refunds f
+               WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0)),0) AS return_deduction
+           FROM returns r WHERE r.shop_id=?1 AND r.status='confirmed' AND r.business_date BETWEEN ?2 AND ?3
          )
          SELECT sales.*,new_due.*,money.*,returned.*,
            coalesce((SELECT sum(amount) FROM customer_previous_dues
@@ -100,6 +102,7 @@ class LiteReportsRepository {
       billReceived:row.read<int>('bill_received'),recovery:row.read<int>('recovery'),
       newDue:row.read<int>('new_due'),previousDueAdded:row.read<int>('previous_due'),
       returns:row.read<int>('returns_total'),returnCredit:row.read<int>('return_credit'),
+      returnDeduction:row.read<int>('return_deduction'),
       refunds:row.read<int>('refunds'),expenses:row.read<int>('expenses'),
       commissionEarned:row.read<int>('commission_earned'),commissionPaid:row.read<int>('commission_paid'),
       cashReceived:row.read<int>('cash_received'),onlineReceived:row.read<int>('online_received'),

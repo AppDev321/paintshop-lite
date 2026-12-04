@@ -62,6 +62,8 @@ Future<Uint8List> _buildReturnPdf((ReturnRecord, List<ReturnLine>) input) async 
           pw.Text('Total: Rs. ${Money.format(record.total)}'),
           pw.Text('Adjusted: Rs. ${Money.format(record.offset)}'),
           pw.Text('Refund: Rs. ${Money.format(record.refund)}'),
+          if (record.deduction > 0)
+            pw.Text('Refund mein katoti: Rs. ${Money.format(record.deduction)}'),
         ],
       ),
     );

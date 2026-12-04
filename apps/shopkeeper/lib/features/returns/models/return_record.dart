@@ -53,6 +53,7 @@ class ReturnRecord {
   final String id, number, date, reason;
   final String? billId;
   final int total, offset, refund, pending;
+  int get deduction => pending;
 
   String get displayReference =>
       'WAP-${date.replaceAll('-', '')}-${id.replaceAll('-', '').substring(0, 6).toUpperCase()}';

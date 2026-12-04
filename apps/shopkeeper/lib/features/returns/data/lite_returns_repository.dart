@@ -172,8 +172,8 @@ class LiteReturnsRepository {
         });
       }
       final refunded = payments.fold<int>(0,(sum,p)=>sum+p.amount);
-      if (total > 99999999999 || creditOffset + refunded != total) {
-        throw const FormatException('Udhar adjustment aur refund return ke barabar hon.');
+      if (total > 99999999999 || creditOffset + refunded > total) {
+        throw const FormatException('Udhar adjustment aur refund wapsi se zyada nahi ho sakte.');
       }
       final customer = bill.readNullable<String>('customer_id');
       final billDue = bill.read<int>('total') - bill.read<int>('paid') - bill.read<int>('credited');
