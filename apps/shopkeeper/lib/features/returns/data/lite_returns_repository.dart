@@ -1,0 +1,223 @@
+import 'dart:convert';
+import 'dart:isolate';
+
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../activation/data/shop_setup_service.dart';
+import '../../subscription/data/license_write_guard.dart';
+import '../../billing/models/lite_payment.dart';
+import '../models/return_record.dart';
+
+class LiteReturnsRepository {
+  LiteReturnsRepository(this._db, this._setup, this._guard);
+
+  final AppDatabase _db;
+  final ShopSetupService _setup;
+  final LicenseWriteGuard _guard;
+  static const _uuid = Uuid();
+
+  Future<List<ReturnableItem>> items(String billId) async {
+    final d = await _setup.details();
+    return _items(d.shopId, billId);
+  }
+
+  Future<List<ReturnableItem>> _items(String shop, String billId) async {
+    final rows = await _db.customSelect(
+      '''SELECT i.id,i.product_name,i.unit_name,i.sale_rate,i.quantity_milli,
+                i.total_amount,b.subtotal,b.total,
+                coalesce((SELECT sum(ri.quantity_milli) FROM return_items ri
+                  JOIN returns r ON r.shop_id=ri.shop_id AND r.id=ri.return_id
+                  WHERE ri.shop_id=i.shop_id AND ri.bill_item_id=i.id
+                    AND r.status='confirmed'),0) AS returned_quantity,
+                coalesce((SELECT sum(ri.amount) FROM return_items ri
+                  JOIN returns r ON r.shop_id=ri.shop_id AND r.id=ri.return_id
+                  WHERE ri.shop_id=i.shop_id AND ri.bill_item_id=i.id
+                    AND r.status='confirmed'),0) AS returned_amount
+         FROM bill_items i JOIN bills b ON b.shop_id=i.shop_id AND b.id=i.bill_id
+         WHERE b.shop_id=? AND b.id=? AND b.status='confirmed'
+         ORDER BY i.sort_order,i.id''',
+      variables: [Variable(shop),Variable(billId)],
+    ).get();
+    var gross = 0;
+    var allocated = 0;
+    final items = <ReturnableItem>[];
+    for (final row in rows) {
+      final subtotal = row.read<int>('subtotal');
+      final total = row.read<int>('total');
+      gross += row.read<int>('total_amount');
+      final cumulative = subtotal == 0 ? 0 :
+          (BigInt.from(gross) * BigInt.from(total) ~/ BigInt.from(subtotal)).toInt();
+      final net = cumulative - allocated;
+      allocated = cumulative;
+      final quantity = row.read<int>('quantity_milli') - row.read<int>('returned_quantity');
+      final remaining = net - row.read<int>('returned_amount');
+      if (quantity > 0 && remaining >= 0) {
+        items.add(ReturnableItem(row.read<String>('id'), row.read<String>('product_name'),
+          row.read<String>('unit_name'), quantity, row.read<int>('sale_rate'), remaining));
+      }
+    }
+    return items;
+  }
+
+  Future<String> save({
+    required String billId,
+    required Map<String,int> quantities,
+    required int creditOffset,
+    required List<LitePayment> refunds,
+    String reason = '',
+  }) async {
+    final d = await _setup.details();
+    await _guard.requireWrite(shopId: d.shopId);
+    final requested = Map<String,int>.of(quantities);
+    final payments = List<LitePayment>.of(refunds);
+    if (requested.isEmpty || requested.length > 100 || creditOffset < 0 ||
+        requested.values.any((v) => v <= 0 || v > 999999999) ||
+        payments.length > 2 || payments.any((p) => p.amount <= 0 || p.amount > 99999999999)) {
+      throw const FormatException('Return ki tafseel sahi likhein.');
+    }
+    final now = DateTime.now().toUtc();
+    final timestamp = now.toIso8601String();
+    final date = now.add(const Duration(hours:5)).toIso8601String().substring(0,10);
+    return _db.transaction(() async {
+      final shop = await _db.customSelect(
+        '''SELECT s.connectivity_mode FROM shops s JOIN shop_devices d ON d.shop_id=s.id
+           WHERE s.id=? AND d.id=? AND d.auth_user_id=?
+             AND s.status='active' AND d.status='active' ''',
+        variables: [Variable(d.shopId),Variable(d.deviceId),Variable(d.authUserId)],
+      ).getSingleOrNull();
+      if (shop == null) throw StateError('Shop ya device verify nahi hui.');
+      final args = [Variable(d.shopId),Variable(billId)];
+      final bill = await _db.customSelect(
+        '''SELECT b.customer_id,b.total,b.version,
+             coalesce((SELECT sum(amount) FROM bill_payments p WHERE p.shop_id=b.shop_id
+               AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid,
+             coalesce((SELECT sum(credit_offset) FROM returns r WHERE r.shop_id=b.shop_id
+               AND r.bill_id=b.id AND r.status='confirmed'),0) AS credited,
+             coalesce((SELECT sum(amount) FROM refunds f WHERE f.shop_id=b.shop_id
+               AND f.bill_id=b.id AND f.status='confirmed'),0) AS refunded,
+             (SELECT count(*) FROM painter_commissions c WHERE c.shop_id=b.shop_id
+               AND c.bill_id=b.id AND c.status='confirmed' AND c.amount>0) AS commissions
+           FROM bills b WHERE b.shop_id=? AND b.id=? AND b.status='confirmed' ''',
+        variables: args,
+      ).getSingleOrNull();
+      if (bill == null) throw StateError('Bill nahi mila.');
+      if (bill.read<int>('commissions') > 0) {
+        throw StateError('Commission wale bill ki return abhi available nahi.');
+      }
+      final available = {for (final item in await _items(d.shopId,billId)) item.id:item};
+      final returnId = _uuid.v4();
+      final rows = <Map<String,Object?>>[];
+      var total = 0;
+      for (final entry in requested.entries) {
+        final item = available[entry.key];
+        if (item == null || entry.value > item.quantity) {
+          throw StateError('Return quantity dobara check karein.');
+        }
+        final amount = (BigInt.from(item.remainingAmount) * BigInt.from(entry.value)
+            ~/ BigInt.from(item.quantity)).toInt();
+        total += amount;
+        rows.add({
+          'id':_uuid.v4(),'shop_id':d.shopId,'bill_id':billId,
+          'return_id':returnId,'bill_item_id':entry.key,
+          'quantity_milli':entry.value,'amount':amount,
+          'created_at':timestamp,'updated_at':timestamp,
+        });
+      }
+      final refunded = payments.fold<int>(0,(sum,p)=>sum+p.amount);
+      if (total > 99999999999 || creditOffset + refunded != total) {
+        throw const FormatException('Udhar adjustment aur refund return ke barabar hon.');
+      }
+      final customer = bill.readNullable<String>('customer_id');
+      final billDue = bill.read<int>('total') - bill.read<int>('paid') - bill.read<int>('credited');
+      if (refunded > bill.read<int>('paid') - bill.read<int>('refunded') ||
+          creditOffset > (billDue < 0 ? 0 : billDue) ||
+          (customer == null && creditOffset != 0)) {
+        throw StateError('Refund ya udhar adjustment available raqam se zyada hai.');
+      }
+      if (creditOffset > 0 && customer != null) {
+        final balance = await _db.customSelect(
+          '''SELECT
+            coalesce((SELECT sum(amount) FROM customer_previous_dues
+              WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
+            + coalesce((SELECT sum(total) FROM bills
+              WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
+            - coalesce((SELECT sum(p.amount) FROM bill_payments p
+              JOIN bills b ON b.shop_id=p.shop_id AND b.id=p.bill_id
+              WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
+                AND p.status='confirmed'),0)
+            - coalesce((SELECT sum(amount) FROM customer_payments
+              WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
+            - coalesce((SELECT sum(r.credit_offset) FROM returns r
+              JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
+              WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
+                AND r.status='confirmed'),0) AS due''',
+          variables: [Variable(d.shopId),Variable(customer)],
+        ).getSingle();
+        if (creditOffset > balance.read<int>('due')) {
+          throw StateError('Customer ka baqaya dobara check karein.');
+        }
+      }
+      final returned = <String,Object?>{
+        'id':returnId,'shop_id':d.shopId,'device_id':d.deviceId,'bill_id':billId,
+        'business_date':date,'total':total,'credit_offset':creditOffset,
+        'notes':reason.trim().isEmpty?null:reason.trim(),
+        'created_at':timestamp,'updated_at':timestamp,
+      };
+      final money = <Map<String,Object?>>[
+        for (final p in payments) {
+          'id':_uuid.v4(),'shop_id':d.shopId,'device_id':d.deviceId,
+          'bill_id':billId,'return_id':returnId,'business_date':date,
+          'amount':p.amount,'payment_method':p.method.name,
+          'created_at':timestamp,'updated_at':timestamp,
+        },
+      ];
+      await _insert('returns',returned);
+      for (final row in rows) { await _insert('return_items',row); }
+      for (final row in money) { await _insert('refunds',row); }
+      final version = bill.read<int>('version');
+      await _db.customStatement(
+        'UPDATE bills SET version=version+1,updated_at=? WHERE shop_id=? AND id=? AND version=?',
+        [timestamp,d.shopId,billId,version],
+      );
+      if (shop.read<String>('connectivity_mode')=='online_offline') {
+        final payload = await Isolate.run(()=>jsonEncode({
+          'return':returned,'items':rows,'refunds':money,
+          'expected_bill_version':version,
+        }));
+        await _insert('sync_outbox',{
+          'id':_uuid.v4(),'shop_id':d.shopId,'operation_type':'create_return',
+          'entity_id':returnId,'payload':payload,'created_at':timestamp,
+        });
+      }
+      return returnId;
+    });
+  }
+
+  Future<List<ReturnRecord>> list({String search='',int offset=0}) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''SELECT r.id,r.bill_id,b.bill_number,r.business_date,r.notes,r.total,r.credit_offset,
+         coalesce((SELECT sum(f.amount) FROM refunds f
+           WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0) AS refunded
+         FROM returns r JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
+         WHERE r.shop_id=? AND r.status='confirmed'
+           AND (instr(lower(b.bill_number),?)>0 OR instr(lower(coalesce(r.notes,'')),?)>0)
+         ORDER BY r.business_date DESC,r.created_at DESC,r.id LIMIT 40 OFFSET ?''',
+      variables:[Variable(d.shopId),Variable(search.trim().toLowerCase()),
+        Variable(search.trim().toLowerCase()),Variable(offset<0?0:offset)],
+    ).get();
+    return rows.map((r)=>ReturnRecord(r.read<String>('id'),r.read<String>('bill_id'),
+      r.read<String>('bill_number'),r.read<String>('business_date'),
+      r.readNullable<String>('notes')??'',r.read<int>('total'),
+      r.read<int>('credit_offset'),r.read<int>('refunded'),
+      r.read<int>('total')-r.read<int>('credit_offset')-r.read<int>('refunded'))).toList();
+  }
+
+  Future<void> _insert(String table, Map<String,Object?> row) =>
+      _db.customStatement(
+        'INSERT INTO $table (${row.keys.join(',')}) VALUES (${List.filled(row.length,'?').join(',')})',
+        row.values.toList(),
+      );
+}

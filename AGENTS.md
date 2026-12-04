@@ -46,3 +46,6 @@ Staged LiteBillingRepository supports local device held bill save/update/list/lo
 
 ## Implementation checkpoint — guarded bill changes
 Staged billing supports version-checked discount corrections with unchanged actual receipts, and unpaid cancellation with reason. Atomic audit and outbox; no deletion of receipts or confirmed bill items. Reject changes involving confirmed returns/refunds, positive commission, required refunds or customer over-credit until associated flows are implemented. Product-line edits, paid cancellation/refund, commission corrections, receipt cancelled-status display, active schema/UI and cloud sync remain pending. No new comments, docs or tests. Build/manual checks pending.
+
+## Implementation checkpoint — staged returns
+Added account-free LiteReturnsRepository for original-bill item selection, quantity limits, proportional net-of-discount return amounts, full settlement through credit offset and actual Cash/Online refunds, atomic writes, bill version bump, paginated history and durable outbox. No separate worker requirement. Returns with commission or money recovered later beyond original bill receipts are conservatively restricted pending linked flows. No active UI/schema integration, cancellation/refund correction or build/manual verification yet. No new docs, comments or tests.
