@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/workers/presentation/screens/workers_screen.dart';
 import '../../features/products/presentation/screens/products_screen.dart';
 import '../../features/billing/presentation/screens/billing_screen.dart';
@@ -27,8 +26,6 @@ ShellRoute buildAppShellRoute(
           path: destination.path,
           builder: (context, state) => destination.path == '/settings'
               ? const SubscriptionScreen()
-              : destination.path == '/accounts'
-              ? const AccountsScreen()
               : destination.path == '/workers'
               ? const WorkersScreen()
               : destination.path == '/products'

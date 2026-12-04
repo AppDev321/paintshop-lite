@@ -9,13 +9,12 @@ class DashboardActions extends StatelessWidget {
 
   static const _actions = [
     ('Khata', 'Customer aur painter', LucideIcons.users, '/khata'),
-    ('Kharchay', 'Kharcha aur payment', LucideIcons.wallet, '/expenses'),
-    ('Maal Wapsi', 'Refund aur exchange', LucideIcons.undo2, '/returns'),
-    ('Accounts', 'Raqam aur transfer', LucideIcons.landmark, '/accounts'),
+    ('Kharchay', 'Rozana kharchay', LucideIcons.wallet, '/expenses'),
+    ('Maal Wapsi', 'Maal wapsi aur refund', LucideIcons.undo2, '/returns'),
     ('Maal Aur Rate', 'Maal talash karein', LucideIcons.package, '/products'),
     (
       'Aaj Ka Hisaab',
-      'Opening aur closing',
+      'Sales aur len den',
       LucideIcons.calendarDays,
       '/daily',
     ),

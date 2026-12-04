@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/app_history_dates.dart';
 import '../../activation/data/shop_setup_service.dart';
-import '../../reports/controllers/reports_controller.dart';
-import '../../reports/models/daily_report.dart';
+import '../../../core/database/lite_repository_providers.dart';
+import '../../reports/models/lite_report.dart';
 
 final dashboardProvider = FutureProvider.autoDispose<DashboardData>((
   ref,
@@ -16,15 +16,15 @@ final dashboardProvider = FutureProvider.autoDispose<DashboardData>((
   final timer = Timer(midnight.difference(now), ref.invalidateSelf);
   ref.onDispose(timer.cancel);
 
-  final reports = ref.watch(reportsControllerProvider);
+  final reports = ref.watch(liteReportsRepositoryProvider);
   final setup = ref.watch(shopSetupProvider);
   final details = await setup.details();
-  final report = await reports.load(dates.start, dates.end);
-  return DashboardData(details.shopName, report);
+  final report = await reports.summary(dates.start, dates.end);
+  return DashboardData(details.shopName, dates.start, report);
 });
 
 class DashboardData {
-  const DashboardData(this.shopName, this.report);
-  final String shopName;
-  final DailyReport report;
+  const DashboardData(this.shopName, this.date, this.report);
+  final String shopName, date;
+  final LiteReport report;
 }

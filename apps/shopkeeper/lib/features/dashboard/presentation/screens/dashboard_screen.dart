@@ -6,17 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/sync/sync_status_card.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../controllers/dashboard_controller.dart';
 import '../widgets/dashboard_summary.dart';
 import '../widgets/dashboard_actions.dart';
-import '../../../reports/controllers/reports_controller.dart';
-import '../../../billing/controllers/billing_controller.dart';
-import '../../../billing/presentation/widgets/bill_payment_form.dart';
 import '../../../subscription/data/license_lifecycle_state.dart';
-import '../../../subscription/data/subscription_access_provider.dart';
-import '../../../activation/data/activation_provider.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -27,14 +21,11 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen>
     with WidgetsBindingObserver {
-  bool _checking = false;
-  bool _prompted = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkOpening());
   }
 
   @override
@@ -52,77 +43,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
   Future<void> _refresh() async {
     try {
-      // ignore: unused_result
       await ref.refresh(dashboardProvider.future);
     } catch (_) {
-      // The provider exposes the error and retry state.
-    }
-  }
-
-  Future<void> _checkOpening() async {
-    if (!mounted || _checking || _prompted) {
-      return;
-    }
-    _checking = true;
-    try {
-      final details = await ref.read(activationStorageProvider).read();
-      if (!mounted || details == null) {
-        return;
-      }
-      final access = await ref
-          .read(subscriptionAccessProvider)
-          .check(shopId: details.shopId, deviceId: details.deviceId);
-      if (!mounted || !access.canWrite) {
-        return;
-      }
-      final controller = ref.read(billRecordsControllerProvider);
-      final (:accounts, :workerBalance) = await controller.missingOpening();
-      if (!mounted || ref.read(licenseLifecycleProvider)?.canWrite == false) {
-        return;
-      }
-      if (accounts.isEmpty) {
-        _prompted = true;
-        return;
-      }
-      _prompted = true;
-      final input = await showAppBottomSheet<DailyOpeningInput>(
-        context,
-        title: 'Shop Opening',
-        heightFactor: .85,
-        builder: (_) => DailyOpeningForm(
-          accounts: accounts,
-          workerBalance: workerBalance,
-          onSave: (input) async {
-            await ref
-                .read(reportsControllerProvider)
-                .saveOpening(input.amounts, input.reason, input.versions);
-            final remaining = await controller.missingOpening();
-            if (remaining.accounts.isNotEmpty) {
-              throw StateError(
-                'Tamam accounts ki opening save nahi hui. Dobara koshish karein.',
-              );
-            }
-          },
-        ),
-      );
-      if (input == null || !mounted) {
-        _prompted = false;
-        return;
-      }
-      if (mounted) ref.invalidate(dashboardProvider);
-      if (mounted) showAppMessage(context, 'Aaj ki opening save ho gayi.');
-    } catch (error) {
-      _prompted = false;
-      if (mounted) {
-        final message = error is StateError
-            ? error.message.toString()
-            : error is FormatException
-            ? error.message
-            : 'Opening save nahi ho saki. Dobara koshish karein.';
-        showAppMessage(context, message, isError: true);
-      }
-    } finally {
-      _checking = false;
     }
   }
 
@@ -179,8 +101,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 fullWidth: true,
                 onPressed: blocked ? null : () => context.go('/bills'),
               ),
-              const SizedBox(height: AppSpacing.md),
-              const SyncStatusCard(),
               const SizedBox(height: AppSpacing.md),
               if (wide)
                 Row(

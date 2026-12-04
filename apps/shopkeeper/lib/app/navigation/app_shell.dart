@@ -171,9 +171,7 @@ class _AppShellState extends State<AppShell> {
                     bottomNavigationBar: NavigationBar(
                       selectedIndex: selected < 3
                           ? selected
-                          : (location == '/workers' || location == '/settings'
-                                ? 3
-                                : 0),
+                          : 3,
                       onDestinationSelected: (index) {
                         if (index == 3) {
                           _showMore(context);
