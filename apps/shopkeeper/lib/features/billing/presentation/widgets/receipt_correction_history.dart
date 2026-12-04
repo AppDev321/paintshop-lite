@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
@@ -13,7 +14,9 @@ class ReceiptCorrectionHistory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ReceiptHistorySection(
-    title: 'Sale correction (${corrections.length})',
+    title: 'Sale correction',
+    icon: LucideIcons.history,
+    status: '${corrections.length} corrections',
     children: () => [
       for (final correction in corrections.reversed)
         Padding(
@@ -63,7 +66,7 @@ class _CorrectionCard extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              receiptChip(context, label),
+              receiptChip(context, label, color: color),
               if (delta != null && delta != 0)
                 Text(
                   '${delta > 0 ? '+' : '−'} Rs. ${Money.format(delta.abs())}',
