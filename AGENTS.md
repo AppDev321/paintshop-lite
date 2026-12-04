@@ -34,3 +34,9 @@ Docs/lite_schema.sql and Docs/lite_database_contract.md hold the proposed local 
 
 ## Implementation checkpoint — payment allocation
 Staged account-independent billing model and allocatePayment use case support Cash/Online receipts, partial/zero payments for registered customers, and previous udhar recovery; reject invalid/excess receipts. Test source added. Not yet wired to active billing repository or UI. Staged SQLite count confirmed as 28 actual named table declarations; previous count of 28 was inconsistent. Next implement atomic persistence and replace old callers; run tests locally before release.
+
+## Latest owner requirements
+No custom code comments, new documentation files, unit tests or test-case files. Keep only essential agent instructions and checkpoint. Generated/vendor comments are not manually edited. Build/analyzer verification and manual functionality/visual checks remain required; do not claim unperformed checks. Existing agreed UI/UX scope stays mandatory.
+
+## Implementation checkpoint — staged atomic billing
+Added LiteBillingRepository for new confirmed bills, selected existing customers/products/painters, Cash/Online payments, prior udhar recovery, device bill sequence and atomic outbox. Added source_bill_id to staged customer payments to preserve recovery attribution. Not yet wired to current provider/UI or active schema. Held bills, custom items, inline customer/painter creation, corrections, cancellations, receipts, return handling, cloud contract and runtime validation remain pending. Do not invoke against active legacy Drift schema. Existing earlier test and documentation files remain; no new tests/docs created in this change.

@@ -236,10 +236,11 @@ CREATE TABLE customer_payments (
  id TEXT NOT NULL PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id),
  created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
  version INTEGER NOT NULL DEFAULT 1 CHECK(version > 0), UNIQUE(shop_id,id),
- customer_id TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount > 0), payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','online')), notes TEXT,
+ customer_id TEXT NOT NULL, source_bill_id TEXT, amount INTEGER NOT NULL CHECK(amount > 0), payment_method TEXT NOT NULL DEFAULT 'cash' CHECK(payment_method IN ('cash','online')), notes TEXT,
  device_id TEXT NOT NULL, business_date TEXT NOT NULL,
  status TEXT NOT NULL DEFAULT 'confirmed' CHECK(status IN ('confirmed','cancelled')),
  FOREIGN KEY(shop_id,customer_id) REFERENCES customers(shop_id,id),
+ FOREIGN KEY(shop_id,source_bill_id) REFERENCES bills(shop_id,id),
  FOREIGN KEY(shop_id,device_id) REFERENCES shop_devices(shop_id,id)
 );
 

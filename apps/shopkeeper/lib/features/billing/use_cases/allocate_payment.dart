@@ -1,14 +1,11 @@
 import '../models/lite_payment.dart';
 
-/// Allocate only money actually received. No ledger, account or synthetic cash.
-/// Payment order determines which method funds the current sale first.
 LitePaymentAllocation allocatePayment({
   required int total,
   required int previousDue,
   required bool registeredCustomer,
   required List<LitePayment> receipts,
 }) {
-  // Keep values within the supported monetary range and integer precision.
   const maxAmount = 99999999999;
   if (total < 0 || total > maxAmount ||
       previousDue < 0 || previousDue > maxAmount) {

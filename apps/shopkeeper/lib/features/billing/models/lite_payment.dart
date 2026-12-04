@@ -1,6 +1,5 @@
 enum PaymentMethod { cash, online }
 
-/// Actual receipts, not accounts. All amounts are integer paisa.
 class LitePayment {
   const LitePayment(this.method, this.amount);
 
@@ -8,7 +7,6 @@ class LitePayment {
   final int amount;
 }
 
-/// Allocation of a receipt between this sale and previously outstanding udhar.
 class LitePaymentAllocation {
   const LitePaymentAllocation({
     required this.sale,
