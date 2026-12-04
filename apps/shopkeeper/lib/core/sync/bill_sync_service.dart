@@ -872,6 +872,219 @@ class BillSyncService {
     return changed;
   }
 
+  Future<void> acceptCloudCashCorrection({
+    required String operationId,
+    required int localTotal,
+    required int cloudTotal,
+    required int cloudVersion,
+  }) async {
+    if (_inFlight != null) throw StateError('Sync chal rahi hai.');
+    final d = await _setup.details();
+    final access = await _access.check(shopId: d.shopId, deviceId: d.deviceId);
+    if (!access.canWrite ||
+        access.license?.connectivityMode != ConnectivityMode.onlineOffline ||
+        _supabase.auth.currentUser?.id != d.authUserId) {
+      throw StateError('Device ya license verify nahi hui.');
+    }
+    final installation = await _installationId();
+    final state = await _db.customSelect(
+      'SELECT last_cursor FROM sync_state WHERE shop_id=?',
+      variables: [Variable(d.shopId)],
+    ).getSingle();
+    final cursor = state.read<int>('last_cursor');
+    final raw = await _supabase.rpc('lite_sync_pull', params: {
+      'p_installation_id': installation,
+      'p_cursor': cursor,
+      'p_limit': 100,
+    }).timeout(const Duration(seconds: 30));
+    final response = Map<String, dynamic>.from(raw as Map);
+    if (response['shop_id'] != d.shopId || response['cursor'] != cursor ||
+        response['has_more'] != false ||
+        response['changes'] is! List || (response['changes'] as List).isNotEmpty ||
+        !(response['devices'] as List).any((device) =>
+          device['id'] == d.deviceId && device['shop_id'] == d.shopId &&
+          device['device_code'] == d.deviceCode && device['status'] == 'active')) {
+      throw StateError('Cloud mein nayi tabdeeli hai. Pehle sync karein.');
+    }
+    await _db.transaction(() async {
+      Never reject() => throw StateError(
+        'Yeh record khud resolve nahi ho sakta. Admin se check karwayein.',
+      );
+      Map<String, dynamic> map(Object? value) =>
+          value is Map ? Map<String, dynamic>.from(value) : reject();
+      List<Map<String, dynamic>> maps(Object? value) =>
+          value is List ? value.map(map).toList() : reject();
+      bool sameIds(List<Map<String, dynamic>> a, List<Map<String, dynamic>> b) {
+        final ids = a.map((row) => row['id']).toSet();
+        return a.length == b.length && ids.length == a.length &&
+            ids.containsAll(b.map((row) => row['id'])) &&
+            b.map((row) => row['id']).toSet().length == b.length;
+      }
+      Future<List<Map<String, dynamic>>> rows(String sql, List<String> args) async =>
+          (await _db.customSelect(sql,
+            variables: args.map((value) => Variable(value)).toList(),
+          ).get()).map((row) => Map<String, dynamic>.from(row.data)).toList();
+
+      final current = await _db.customSelect(
+        'SELECT last_cursor FROM sync_state WHERE shop_id=?',
+        variables: [Variable(d.shopId)],
+      ).getSingle();
+      if (current.read<int>('last_cursor') != cursor) reject();
+      final pending = await rows(
+        "SELECT * FROM sync_outbox WHERE shop_id=? AND status<>'synced' LIMIT 2",
+        [d.shopId],
+      );
+      if (pending.length != 1) reject();
+      final op = pending.single;
+      if (op['id'] != operationId || op['status'] != 'conflict' ||
+          op['operation_type'] != 'correct_bill' ||
+          op['last_error'] != 'VERSION_CONFLICT') reject();
+      final billId = op['entity_id'] as String;
+      final conflicts = await rows(
+        "SELECT * FROM sync_conflicts WHERE shop_id=? AND operation_id=? AND status='pending'",
+        [d.shopId, operationId],
+      );
+      if (conflicts.length != 1 ||
+          conflicts.single['local_payload'] != op['payload'] ||
+          conflicts.single['reason'] != 'VERSION_CONFLICT') reject();
+      final payload = map(jsonDecode(op['payload'] as String));
+      final patch = map(payload['changes']);
+      final localItems = maps(payload['items']);
+      final extra = map(payload['additional_payment']);
+      if (payload['bill_id'] != billId || payload['correction_refund'] != null ||
+          localItems.isEmpty || extra['bill_id'] != billId ||
+          extra['shop_id'] != d.shopId || extra['device_id'] != d.deviceId ||
+          extra['payment_method'] != 'cash' || extra['amount'] is! int ||
+          (extra['amount'] as int) <= 0) reject();
+      final localBill = (await rows(
+        'SELECT * FROM bills WHERE shop_id=? AND id=?',
+        [d.shopId,billId],
+      )).single;
+      if (localBill['customer_id'] != null || localBill['status'] != 'confirmed' ||
+          localBill['total'] != localTotal || localBill['version'] != patch['version'] ||
+          localBill['total'] != patch['total'] ||
+          localBill['subtotal'] != patch['subtotal'] ||
+          localBill['discount'] != patch['discount']) reject();
+      for (final table in ['returns','refunds','painter_commissions','customer_payments']) {
+        final link = table == 'customer_payments' ? 'source_bill_id' : 'bill_id';
+        if ((await rows('SELECT id FROM $table WHERE shop_id=? AND $link=? LIMIT 1',
+            [d.shopId,billId])).isNotEmpty) reject();
+      }
+      final items = await rows('SELECT * FROM bill_items WHERE shop_id=? AND bill_id=?',
+        [d.shopId,billId]);
+      if (!sameIds(items,localItems)) reject();
+      for (final item in items) {
+        final original = localItems.singleWhere((row) => row['id'] == item['id']);
+        for (final key in ['bill_id','shop_id','product_variant_id','quantity_milli','sale_rate','total_amount','sort_order']) {
+          if (item[key] != original[key]) reject();
+        }
+      }
+      final payments = await rows('SELECT * FROM bill_payments WHERE shop_id=? AND bill_id=?',
+        [d.shopId,billId]);
+      if (payments.length != 2 ||
+          payments.any((row) => row['status'] != 'confirmed' || row['payment_method'] != 'cash')) reject();
+      final rejected = payments.singleWhere((row) => row['id'] == extra['id'], orElse: reject);
+      if (rejected['amount'] != extra['amount'] || rejected['device_id'] != d.deviceId) reject();
+      final original = payments.singleWhere((row) => row['id'] != extra['id']);
+      if ((original['amount'] as int) + (rejected['amount'] as int) != localTotal) reject();
+
+      final held = await rows('SELECT * FROM sync_deferred_groups WHERE shop_id=? LIMIT 2',
+        [d.shopId]);
+      if (held.length != 1) reject();
+      final group = maps(jsonDecode(held.single['changes'] as String));
+      final billChanges = group.where((c) => c['entity_type'] == 'bills').toList();
+      final auditChanges = group.where((c) => c['entity_type'] == 'audit_history').toList();
+      final paymentChanges = group.where((c) => c['entity_type'] == 'bill_payments').toList();
+      final itemChanges = group.where((c) => c['entity_type'] == 'bill_items').toList();
+      if (billChanges.length != 1 || auditChanges.length != 1 || paymentChanges.length != 1 ||
+          itemChanges.isEmpty || group.length != 3 + itemChanges.length) reject();
+      final cloud = map(billChanges.single['row']);
+      final cloudAudit = map(auditChanges.single['row']);
+      final cloudPayment = map(paymentChanges.single['row']);
+      if ([billChanges.single,auditChanges.single,paymentChanges.single]
+          .any((c) => c['action'] != 'upsert') ||
+          [cloud,cloudAudit,cloudPayment].any((row) => row['shop_id'] != d.shopId) ||
+          cloud['id'] != billId || cloud['customer_id'] != null ||
+          cloud['status'] != 'confirmed' || cloud['total'] != cloudTotal ||
+          cloud['version'] != cloudVersion || cloudVersion != patch['version'] ||
+          cloud['bill_number'] != localBill['bill_number'] ||
+          cloudAudit['entity_type'] != 'bill' || cloudAudit['entity_id'] != billId ||
+          cloudAudit['action'] != 'correct_bill' ||
+          cloudPayment['bill_id'] != billId || cloudPayment['status'] != 'confirmed' ||
+          cloudPayment['payment_method'] != 'cash' || cloudPayment['id'] == extra['id'] ||
+          cloudPayment['id'] == original['id'] || cloudPayment['amount'] is! int ||
+          (original['amount'] as int) + (cloudPayment['amount'] as int) != cloudTotal) reject();
+
+      final oldAudit = (await rows(
+        "SELECT * FROM audit_history WHERE shop_id=? AND id=? AND entity_id=? AND action='correct_bill'",
+        [d.shopId,payload['audit_id'] as String,billId],
+      )).single;
+      final beforeLocal = map(jsonDecode(oldAudit['before_data'] as String));
+      final beforeCloud = map(cloudAudit['before_data']);
+      final cloudBeforeItems = maps(beforeCloud['items']);
+      if (beforeLocal['version'] != payload['expected_version'] ||
+          beforeCloud['version'] != payload['expected_version'] ||
+          beforeLocal['total'] != original['amount'] ||
+          beforeCloud['total'] != original['amount'] ||
+          !sameIds(maps(beforeLocal['items']),cloudBeforeItems)) reject();
+      final deletedIds = itemChanges.where((c) => c['action'] == 'delete')
+          .map((c) => c['entity_id']).toSet();
+      if (deletedIds.length != cloudBeforeItems.length ||
+          !deletedIds.containsAll(cloudBeforeItems.map((row) => row['id']))) reject();
+      final newItems = itemChanges.where((c) => c['action'] == 'upsert')
+          .map((c) => map(c['row'])).toList();
+      if (newItems.isEmpty || itemChanges.length != deletedIds.length + newItems.length ||
+          newItems.any((row) => row['bill_id'] != billId || row['shop_id'] != d.shopId) ||
+          newItems.fold<int>(0,(sum,row) => sum + (row['line_total'] as int)) != cloud['subtotal'] ||
+          (cloud['subtotal'] as int) - (cloud['discount'] as int) != cloudTotal) reject();
+
+      await _db.customStatement('DELETE FROM bill_items WHERE shop_id=? AND bill_id=?',
+        [d.shopId,billId]);
+      await _db.customStatement(
+        "DELETE FROM bill_payments WHERE shop_id=? AND bill_id=? AND id=? AND status='confirmed'",
+        [d.shopId,billId,extra['id']],
+      );
+      if (!await _tryApplyGroup(group,d)) reject();
+      final finalBill = (await rows('SELECT * FROM bills WHERE shop_id=? AND id=?',
+        [d.shopId,billId])).single;
+      final finalItems = await rows('SELECT * FROM bill_items WHERE shop_id=? AND bill_id=?',
+        [d.shopId,billId]);
+      final finalPayments = await rows('SELECT * FROM bill_payments WHERE shop_id=? AND bill_id=?',
+        [d.shopId,billId]);
+      if (finalBill['total'] != cloudTotal || finalBill['version'] != cloudVersion ||
+          !sameIds(finalItems,newItems) ||
+          finalItems.fold<int>(0,(sum,row) => sum + (row['total_amount'] as int)) != cloud['subtotal'] ||
+          !sameIds(finalPayments,[original,cloudPayment]) ||
+          finalPayments.any((row) => row['status'] != 'confirmed') ||
+          finalPayments.fold<int>(0,(sum,row) => sum + (row['amount'] as int)) != cloudTotal) reject();
+      final now = DateTime.now().toUtc().toIso8601String();
+      await _db.customStatement(
+        '''INSERT INTO audit_history(id,shop_id,device_id,entity_type,entity_id,
+           action,before_data,after_data,reason,created_at,updated_at)
+           VALUES (?,?,?,'bill',?,'resolve_cloud_cash_correction',?,?,?,?,?)''',
+        [operationId,d.shopId,d.deviceId,billId,
+          jsonEncode({'bill':localBill,'items':items,'payments':payments}),
+          jsonEncode({'bill':finalBill,'items':finalItems,'payments':finalPayments,
+            'rejected_operation':operationId,'held_group':group}),
+          'Shopkeeper confirmed cloud goods and receipts; rejected local receipt was never received.',
+          now,now],
+      );
+      await _db.customStatement(
+        "UPDATE sync_conflicts SET status='resolved',resolved_at=? WHERE shop_id=? AND operation_id=? AND status='pending'",
+        [now,d.shopId,operationId],
+      );
+      await _db.customStatement(
+        "UPDATE sync_outbox SET status='synced',last_error='RESOLVED_CLOUD',next_retry_at=NULL WHERE shop_id=? AND id=? AND status='conflict'",
+        [d.shopId,operationId],
+      );
+      await _db.customStatement(
+        'DELETE FROM sync_deferred_groups WHERE shop_id=? AND first_sequence=?',
+        [d.shopId,held.single['first_sequence']],
+      );
+    });
+    onDataChanged?.call();
+  }
+
   Future<bool> _tryApplyGroup(
     List<Map<String, dynamic>> group, ActivationDetails d,
   ) async {

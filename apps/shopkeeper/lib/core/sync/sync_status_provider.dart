@@ -13,7 +13,7 @@ final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
        coalesce(sum(CASE WHEN status IN ('pending','processing') THEN 1 ELSE 0 END),0) AS pending,
        coalesce(sum(CASE WHEN status='failed' THEN 1 ELSE 0 END),0) AS failed,
        coalesce(sum(CASE WHEN status='conflict' THEN 1 ELSE 0 END),0) AS conflicts,
-       coalesce(sum(CASE WHEN status='synced' THEN 1 ELSE 0 END),0) AS synced
+       coalesce(sum(CASE WHEN status='synced' AND coalesce(last_error,'')<>'RESOLVED_CLOUD' THEN 1 ELSE 0 END),0) AS synced
        FROM sync_outbox WHERE shop_id=?''',
         variables: [Variable<String>(details.shopId)],
       )

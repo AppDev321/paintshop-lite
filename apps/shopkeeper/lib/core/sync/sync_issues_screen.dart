@@ -72,6 +72,56 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     }
   }
 
+  Future<void> _acceptCloud(Map<String, Object?> row) async {
+    if (_loading) return;
+    final local = row['bill_total'] as int;
+    final cloud = row['cloud_bill_total'] as int;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cloud ka hisaab tasdeeq karein'),
+        content: SingleChildScrollView(
+          child: Text(
+            'Is device ka bill Rs. ${Money.format(local)} hai. '
+            'Cloud ka bill Rs. ${Money.format(cloud)} hai.\n\n'
+            'Sirf tab tasdeeq karein jab cloud ke maal aur wasooli dono sahi hon '
+            'aur is device ki izafi wasooli asal mein receive na hui ho. '
+            'Agar raqam receive hui thi, is option ko use na karein. '
+            'Is se koi nayi payment ya refund nahi banega. Purani tafseel audit mein rahegi.',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Wapas')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Haan, tasdeeq hai')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      await ref.read(billSyncServiceProvider).acceptCloudCashCorrection(
+        operationId: row['id'] as String,
+        localTotal: local,
+        cloudTotal: cloud,
+        cloudVersion: row['cloud_bill_version'] as int,
+      );
+      if (!mounted) return;
+      ref.invalidate(syncStatusProvider);
+      showAppMessage(context, 'Cloud ka hisaab mehfooz ho gaya.');
+    } catch (_) {
+      if (mounted) showAppMessage(context,
+        'Hisaab resolve nahi hua. Pehle sync karein ya admin se check karwayein.',
+        isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+        await _load(reset: true);
+      }
+    }
+  }
+
   String _reason(Map<String, Object?> row) {
     final error = row['last_error']?.toString() ?? '';
     if (error.startsWith('PAYLOAD_')) {
@@ -179,8 +229,18 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
               ),
             if (bill == null && name == null && expense == null)
               Text('Ref: ${row['entity_id']}'),
+            if (hasCloudBill &&
+                row['operation_type'] == 'correct_bill' &&
+                row['last_error'] == 'VERSION_CONFLICT' &&
+                row['bill_total'] is int &&
+                row['bill_paid'] == row['bill_total'] &&
+                row['cloud_bill_status'] == 'confirmed')
+              TextButton(
+                onPressed: _loading ? null : () => _acceptCloud(row),
+                child: const Text('Cloud ka hisaab sahi hai'),
+              ),
             if (isConflict)
-              const Text('Admin ko is record ki tafseel dein.'),
+              const Text('Agar asal wasooli match nahi karti to admin se check karwayein.'),
             if (!isConflict)
               TextButton(
                 onPressed: _loading ? null : () => _retry(row),
