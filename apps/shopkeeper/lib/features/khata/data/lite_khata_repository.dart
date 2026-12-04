@@ -40,6 +40,17 @@ class LiteKhataRepository {
       r.read<String>('phone'),r.read<int>('due'),0)).toList();
   }
 
+  Future<KhataPerson> customer(String id) async {
+    final d = await _setup.details();
+    final row = await _db.customSelect(
+      "SELECT c.id,c.name,c.phone,${customerDueSql('c.shop_id','c.id')} AS due FROM customers c WHERE c.shop_id=? AND c.id=?",
+      variables: [Variable(d.shopId), Variable(id)],
+    ).getSingleOrNull();
+    if (row == null) throw StateError('Customer nahi mila.');
+    return KhataPerson(row.read<String>('id'),row.read<String>('name'),
+      row.read<String>('phone'),row.read<int>('due'),0);
+  }
+
   Future<int> balance(String id) async {
     final d = await _setup.details();
     return _balance(d.shopId,id);

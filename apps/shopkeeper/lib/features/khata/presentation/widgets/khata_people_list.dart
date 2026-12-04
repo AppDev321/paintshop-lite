@@ -2,7 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/widgets/khata_balance_metrics.dart';
+import 'khata_totals.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../models/khata.dart';
@@ -130,11 +130,7 @@ class _PeopleListState extends State<KhataPeopleList> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  KhataBalanceMetrics(
-                    balance: p.balance,
-                    advance: p.advance,
-                    painter: widget.painter,
-                  ),
+                  KhataTotals(person:p,painter:widget.painter),
                 ],
               ),
             ),

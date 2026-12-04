@@ -6,6 +6,8 @@ class KhataPerson {
     this.balance,
     this.advance, {
     this.pendingBills = 0,
+    this.earned = 0,
+    this.paid = 0,
   });
   final String id;
   final String name;
@@ -13,6 +15,7 @@ class KhataPerson {
   final int balance;
   final int advance;
   final int pendingBills;
+  final int earned, paid;
 }
 
 class KhataEntry {

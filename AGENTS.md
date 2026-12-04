@@ -70,3 +70,6 @@ The original cuzzytech/paintshop repository and its Supabase project are backup 
 
 ## Implementation checkpoint — expense UI integration
 Replaced existing ExpensesScreen, ExpenseForm and ExpensesController with Lite implementation using existing theme/widgets, date filtering, paginated history and Cash/Online entry. Description correction only; amount/method/date correction remains pending. Existing legacy expense details/repository/models remain until report references are migrated and deletion is safe. Active database still legacy; do not run until cutover. No new comments/tests/docs; build and visual verification pending.
+
+## Implementation checkpoint — khata UI integration
+Existing khata screen/list/details/controller now use Lite customer/painter repository, direct earned/paid/remaining display, previous customer dues and Cash/Online payment form. Removed active advance and opening-account dialogs from this path. Existing history widget still links legacy bill details until billing UI cutover; old unused files/models remain pending dependency cleanup. Active database not switched; build and visual verification pending. No new documentation/tests/comments.

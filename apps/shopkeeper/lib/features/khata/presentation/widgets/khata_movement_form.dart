@@ -4,119 +4,71 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../../billing/models/bill.dart';
-import '../../models/khata.dart';
+import '../../../billing/models/lite_payment.dart';
+
+typedef KhataFormValue = ({int amount, PaymentMethod method, String notes});
 
 class KhataMovementForm extends StatefulWidget {
-  const KhataMovementForm({
-    super.key,
-    required this.accounts,
-    required this.advance,
-    required this.maximum,
-    this.painter = false,
-  });
-  final List<BillAccount> accounts;
-  final bool advance;
-  final bool painter;
-  final int maximum;
+  const KhataMovementForm({super.key,this.previousDue=false,this.maximum});
+  final bool previousDue;
+  final int? maximum;
+
   @override
-  State<KhataMovementForm> createState() => _MovementFormState();
+  State<KhataMovementForm> createState()=>_KhataMovementFormState();
 }
 
-class _MovementFormState extends State<KhataMovementForm> {
-  final _form = GlobalKey<FormState>();
-  late final _amount = TextEditingController(
-    text: widget.advance ? '' : Money.format(widget.maximum),
-  );
-  final _notes = TextEditingController();
-  late String? _account =
-      widget.accounts.where((a) => a.defaultCash).firstOrNull?.id ??
-      widget.accounts.firstOrNull?.id;
+class _KhataMovementFormState extends State<KhataMovementForm> {
+  final _key=GlobalKey<FormState>();
+  final _amount=TextEditingController();
+  final _notes=TextEditingController();
+  PaymentMethod _method=PaymentMethod.cash;
+
   @override
-  void dispose() {
+  void dispose(){
     _amount.dispose();
     _notes.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Form(
-    key: _form,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          widget.painter
-              ? 'Painter ko raqam dein'
-              : 'Customer se raqam wasool karein',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        if (!widget.advance) ...[
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              'Baqi hisaab: Rs. ${Money.format(widget.maximum)}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
+  Widget build(BuildContext context)=>Form(
+    key:_key,
+    child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,
+      children:[
+        if(widget.maximum!=null) ...[
+          Text('Baqi raqam: Rs. ${Money.format(widget.maximum!)}',
+            style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:AppSpacing.md),
         ],
-        AppTextField(
-          label: 'Raqam (Rs.)',
-          controller: _amount,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          validator: (v) {
-            try {
-              final n = Money.parse(v ?? '');
-              return n <= 0 || (!widget.advance && n > widget.maximum)
-                  ? 'Sahi raqam likhein.'
-                  : null;
-            } on FormatException {
-              return 'Sahi raqam likhein.';
-            }
-          },
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppSelectionField(
-          label: widget.painter
-              ? 'Raqam kis account se dein?'
-              : 'Raqam kis account mein aayi?',
-          value: _account,
-          options: widget.accounts
-              .map((a) => AppSelectionOption(a.id, a.name))
-              .toList(),
-          onChanged: (v) => setState(() => _account = v),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppTextField(label: 'Note (zaroori nahi)', controller: _notes),
-        const SizedBox(height: AppSpacing.lg),
-        AppButton(
-          label: 'Save Karein',
-          icon: LucideIcons.check,
-          fullWidth: true,
-          onPressed: _account == null
-              ? null
-              : () {
-                  if (_form.currentState!.validate()) {
-                    Navigator.pop(
-                      context,
-                      KhataMovement(
-                        _account!,
-                        Money.parse(_amount.text),
-                        widget.advance,
-                        _notes.text,
-                      ),
-                    );
-                  }
-                },
-        ),
-      ],
-    ),
+        AppTextField(label:'Raqam (Rs.)',controller:_amount,
+          keyboardType:const TextInputType.numberWithOptions(decimal:true),
+          validator:(value){
+            try{
+              final amount=Money.parse(value??'');
+              if(amount>0 && amount<=99999999999 &&
+                  (widget.maximum==null || amount<=widget.maximum!)) return null;
+            }on FormatException{}
+            return 'Sahi raqam likhein.';
+          }),
+        if(!widget.previousDue) ...[
+          const SizedBox(height:AppSpacing.md),
+          const Text('Payment ka tareeqa'),
+          const SizedBox(height:AppSpacing.sm),
+          Wrap(spacing:AppSpacing.sm,children:[
+            ChoiceChip(label:const Text('Cash'),selected:_method==PaymentMethod.cash,
+              onSelected:(_)=>setState(()=>_method=PaymentMethod.cash)),
+            ChoiceChip(label:const Text('Online'),selected:_method==PaymentMethod.online,
+              onSelected:(_)=>setState(()=>_method=PaymentMethod.online)),
+          ]),
+        ],
+        const SizedBox(height:AppSpacing.md),
+        AppTextField(label:'Note (optional)',controller:_notes),
+        const SizedBox(height:AppSpacing.lg),
+        AppButton(label:'Save Karein',icon:LucideIcons.check,fullWidth:true,onPressed:(){
+          if(!_key.currentState!.validate()) return;
+          Navigator.pop<KhataFormValue>(context,(
+            amount:Money.parse(_amount.text),method:_method,notes:_notes.text.trim()));
+        }),
+      ]),
   );
 }
