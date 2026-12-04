@@ -22,13 +22,12 @@ class LiteExpensesRepository {
   static const _historyRows = '''SELECT id,description,business_date,created_at,amount,payment_method,version,status
          FROM expenses WHERE shop_id=?1
          AND (instr(lower(description),?2)>0 OR instr(business_date,?2)>0)
-         AND (?3='' OR business_date>=?3) AND (?4='' OR business_date<=?4)''';
+         AND business_date>=coalesce(nullif(?3,''),'0000-01-01') AND business_date<=coalesce(nullif(?4,''),'9999-12-31')''';
 
   Future<List<HistoryDaySummary>> historyDays({
     String search = '',
     String startDate = '',
     String endDate = '',
-    
     String? before,
   }) async {
     final d = await _setup.details();
@@ -37,8 +36,8 @@ class LiteExpensesRepository {
           coalesce(sum(CASE WHEN status='confirmed' THEN amount ELSE 0 END),0) AS total,
           coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary
         FROM ($_historyRows)
-        WHERE (?5='' OR business_date<?5)
-        GROUP BY business_date ORDER BY business_date DESC LIMIT 30''',
+        WHERE business_date<coalesce(nullif(?5,''),'9999-12-31')
+        GROUP BY business_date ORDER BY business_date DESC LIMIT 31''',
       variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(before ?? '')],
     ).get();
     return rows.map((row) => HistoryDaySummary(

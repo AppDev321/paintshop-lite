@@ -38,7 +38,12 @@ class _HistoryDayListState extends State<HistoryDayList> {
   void _go(int page, {String? before}) {
     if (page < 0) return;
     setState(() {
-      if (page == _cursors.length) _cursors.add(before);
+      if (page == _cursors.length) {
+        _cursors.add(before);
+      } else if (before != null) {
+        _cursors[page] = before;
+        _cursors.removeRange(page + 1, _cursors.length);
+      }
       _page = page;
       _future = widget.load(_cursors[page]);
     });
@@ -55,7 +60,9 @@ class _HistoryDayListState extends State<HistoryDayList> {
         return AppErrorState(message: 'Hisaab load nahi hua.',
           onRetry: () => _go(_page));
       }
-      final rows = snapshot.data ?? const <HistoryDaySummary>[];
+      final fetched = snapshot.data ?? const <HistoryDaySummary>[];
+      final more = fetched.length > 30;
+      final rows = fetched.take(30).toList(growable: false);
       final headerCount = widget.header == null ? 0 : 1;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,7 +113,7 @@ class _HistoryDayListState extends State<HistoryDayList> {
               },
             ),
           ),
-          if (_page > 0 || rows.length == 30)
+          if (_page > 0 || more)
             Row(
               children: [
                 Expanded(child: TextButton(
@@ -115,7 +122,7 @@ class _HistoryDayListState extends State<HistoryDayList> {
                 )),
                 Text('${_page + 1}'),
                 Expanded(child: TextButton(
-                  onPressed: rows.length < 30 ? null
+                  onPressed: !more ? null
                       : () => _go(_page + 1, before: rows.last.date),
                   child: const Text('Purane din'),
                 )),

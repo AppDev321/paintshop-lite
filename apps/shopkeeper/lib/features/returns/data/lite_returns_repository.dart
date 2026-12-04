@@ -229,13 +229,12 @@ class LiteReturnsRepository {
          FROM returns r JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
          WHERE r.shop_id=?1 AND r.status='confirmed'
            AND (instr(lower(b.bill_number),?2)>0 OR instr(lower(coalesce(r.notes,'')),?3)>0 OR (instr(lower(r.id),?4)>0 OR instr(lower('WAP-'||replace(r.business_date,'-','')||'-'||substr(replace(r.id,'-',''),1,6)),?4)>0))
-           AND (?5='' OR r.business_date>=?6) AND (?7='' OR r.business_date<=?8)''';
+           AND r.business_date>=coalesce(nullif(?5,''),'0000-01-01') AND r.business_date<=coalesce(nullif(?6,''),'9999-12-31')''';
 
   Future<List<HistoryDaySummary>> historyDays({
     String search = '',
     String startDate = '',
     String endDate = '',
-    
     String? before,
   }) async {
     final d = await _setup.details();
@@ -244,9 +243,9 @@ class LiteReturnsRepository {
           coalesce(sum(total),0) AS total,
           coalesce(sum(refunded),0) AS secondary
         FROM ($_historyRows)
-        WHERE (?9='' OR business_date<?9)
-        GROUP BY business_date ORDER BY business_date DESC LIMIT 30''',
-      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(startDate), Variable(endDate), Variable(endDate), Variable(before ?? '')],
+        WHERE business_date<coalesce(nullif(?7,''),'9999-12-31')
+        GROUP BY business_date ORDER BY business_date DESC LIMIT 31''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(before ?? '')],
     ).get();
     return rows.map((row) => HistoryDaySummary(
       date: row.read<String>('business_date'),
@@ -260,10 +259,10 @@ class LiteReturnsRepository {
     final d = await _setup.details();
     final rows = await _db.customSelect(
       '''$_historyRows
-         ORDER BY r.business_date DESC,r.created_at DESC,r.id LIMIT 40 OFFSET ?9''',
+         ORDER BY r.business_date DESC,r.created_at DESC,r.id LIMIT 40 OFFSET ?7''',
       variables:[Variable(d.shopId),Variable(search.trim().toLowerCase()),
         Variable(search.trim().toLowerCase()),Variable(search.trim().toLowerCase()),
-        Variable(startDate),Variable(startDate),Variable(endDate),Variable(endDate),Variable(offset<0?0:offset)],
+        Variable(startDate),Variable(endDate),Variable(offset<0?0:offset)],
     ).get();
     return rows.map((r)=>ReturnRecord(r.read<String>('id'),r.read<String>('bill_id'),
       r.read<String>('bill_number'),r.read<String>('business_date'),

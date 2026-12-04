@@ -549,7 +549,7 @@ class LiteBillingRepository {
         FROM bills b WHERE b.shop_id=?1 AND b.status IN ('confirmed','cancelled')
           AND (?2='' OR instr(lower(b.bill_number),?2)>0 OR
             instr(lower(coalesce(b.customer_name,'')),?2)>0 OR instr(coalesce(b.customer_phone,''),?2)>0)
-          AND (?3='' OR b.business_date>=?3) AND (?4='' OR b.business_date<=?4)
+          AND b.business_date>=coalesce(nullif(?3,''),'0000-01-01') AND b.business_date<=coalesce(nullif(?4,''),'9999-12-31')
       ) WHERE (?5='all' OR (?5='cancelled' AND status='cancelled') OR
         (status='confirmed' AND ((?5='paid' AND paid>=total) OR (?5='due' AND paid<total))))''';
 
@@ -566,8 +566,8 @@ class LiteBillingRepository {
           coalesce(sum(CASE WHEN status='confirmed' THEN total ELSE 0 END),0) AS total,
           coalesce(sum(CASE WHEN status='confirmed' THEN paid ELSE 0 END),0) AS secondary
         FROM ($_historyRows)
-        WHERE (?6='' OR business_date<?6)
-        GROUP BY business_date ORDER BY business_date DESC LIMIT 30''',
+        WHERE business_date<coalesce(nullif(?6,''),'9999-12-31')
+        GROUP BY business_date ORDER BY business_date DESC LIMIT 31''',
       variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(status), Variable(before ?? '')],
     ).get();
     return rows.map((row) => HistoryDaySummary(
