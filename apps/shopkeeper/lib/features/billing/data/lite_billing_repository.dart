@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
 import '../../activation/data/shop_setup_service.dart';
+import '../../khata/data/customer_due_query.dart';
 import '../../products/models/product_item.dart';
 import '../../subscription/data/license_write_guard.dart';
 import '../models/bill.dart';
@@ -91,21 +92,7 @@ class LiteBillingRepository {
         customerName = customer.read<String>('name');
         customerPhone = customer.read<String>('phone');
         final due = await _db.customSelect(
-          '''SELECT
-             coalesce((SELECT sum(amount) FROM customer_previous_dues
-               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
-             + coalesce((SELECT sum(total) FROM bills
-               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
-             - coalesce((SELECT sum(p.amount) FROM bill_payments p
-               JOIN bills b ON b.shop_id=p.shop_id AND b.id=p.bill_id
-               WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
-                 AND p.status='confirmed'),0)
-             - coalesce((SELECT sum(amount) FROM customer_payments
-               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
-             - coalesce((SELECT sum(r.credit_offset) FROM returns r
-               JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
-               WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
-                 AND r.status='confirmed'),0) AS due''',
+          "SELECT ${customerDueSql('?1', '?2')} AS due",
           variables: [Variable(shop), Variable(customerId)],
         ).getSingle();
         previousDue = due.read<int>('due');
@@ -474,21 +461,7 @@ class LiteBillingRepository {
       }
       if (customer != null && newTotal < oldTotal) {
         final due = await _db.customSelect(
-          '''SELECT
-             coalesce((SELECT sum(amount) FROM customer_previous_dues
-               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
-             + coalesce((SELECT sum(total) FROM bills
-               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
-             - coalesce((SELECT sum(p.amount) FROM bill_payments p
-               JOIN bills b ON b.shop_id=p.shop_id AND b.id=p.bill_id
-               WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
-                 AND p.status='confirmed'),0)
-             - coalesce((SELECT sum(amount) FROM customer_payments
-               WHERE shop_id=?1 AND customer_id=?2 AND status='confirmed'),0)
-             - coalesce((SELECT sum(r.credit_offset) FROM returns r
-               JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
-               WHERE b.shop_id=?1 AND b.customer_id=?2 AND b.status='confirmed'
-                 AND r.status='confirmed'),0) AS due''',
+          "SELECT ${customerDueSql('?1', '?2')} AS due",
           variables: [Variable(d.shopId), Variable(customer)],
         ).getSingle();
         if (due.read<int>('due') < oldTotal - newTotal) {

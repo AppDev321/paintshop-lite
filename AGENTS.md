@@ -49,3 +49,6 @@ Staged billing supports version-checked discount corrections with unchanged actu
 
 ## Implementation checkpoint — staged returns
 Added account-free LiteReturnsRepository for original-bill item selection, quantity limits, proportional net-of-discount return amounts, full settlement through credit offset and actual Cash/Online refunds, atomic writes, bill version bump, paginated history and durable outbox. No separate worker requirement. Returns with commission or money recovered later beyond original bill receipts are conservatively restricted pending linked flows. No active UI/schema integration, cancellation/refund correction or build/manual verification yet. No new docs, comments or tests.
+
+## Implementation checkpoint — staged customer khata
+Added LiteKhataRepository for customer search/create/edit, previous dues, Cash/Online recovery, derived outstanding balance and paginated history. Shared SQL balance expression now reused in staged billing, returns and khata; no duplicate stored balance or accounting tables. Recovery rejects overpayment; no per-bill allocations or advances. Active provider/UI/schema integration and manual/build verification remain pending. No new docs, tests or comments.
