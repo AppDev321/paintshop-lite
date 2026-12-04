@@ -40,6 +40,6 @@ class ProductsController extends AsyncNotifier<List<ProductItem>> {
     LicenseWriteDenied e => e.message,
     FormatException e => e.message,
     StateError e => e.message.toString(),
-    _ => 'Maal save nahi ho saka.',
+    _ => 'Maal save nahi ho saka (${error.runtimeType}).',
   };
 }

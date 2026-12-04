@@ -1,4 +1,5 @@
-import 'dart:isolate';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -14,7 +15,17 @@ class ReturnReceipt {
 
   Future<void> printReceipt(ReturnRecord record) async {
     final items = await _repo.receiptItems(record.id);
-    final bytes=await Isolate.run(() async {
+    final bytes = await compute(_buildReturnPdf, (record, items));
+    await Printing.layoutPdf(
+      name: 'Return-${record.id}.pdf',
+      format: PdfPageFormat.a5,
+      onLayout: (_) => bytes,
+    );
+  }
+}
+
+Future<Uint8List> _buildReturnPdf((ReturnRecord, List<ReturnLine>) input) async {
+  final (record, items) = input;
     final doc = pw.Document();
     doc.addPage(
       pw.MultiPage(
@@ -55,11 +66,4 @@ class ReturnReceipt {
       ),
     );
     return doc.save();
-    });
-    await Printing.layoutPdf(
-      name: 'Return-${record.id}.pdf',
-      format: PdfPageFormat.a5,
-      onLayout: (_) => bytes,
-    );
-  }
 }

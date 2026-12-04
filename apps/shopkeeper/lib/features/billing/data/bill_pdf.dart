@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:isolate';
+import 'package:flutter/foundation.dart' show compute;
 
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -15,7 +15,10 @@ class BillPdf {
   static Future<Uint8List> build(
     BillReceipt bill, {
     PdfPageFormat format = PdfPageFormat.a5,
-  }) => Isolate.run(() => _build(bill, format));
+  }) => compute(_buildMessage, (bill, format));
+
+  static Future<Uint8List> _buildMessage((BillReceipt, PdfPageFormat) input) =>
+      _build(input.$1, input.$2);
 
   static Future<Uint8List> _build(
     BillReceipt bill,

@@ -60,7 +60,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       ? e.message.toString()
       : e is FormatException
       ? e.message
-      : 'Maal wapsi save nahi hui.';
+      : 'Maal wapsi save nahi hui (${e.runtimeType}).';
   Future<void> _next() async {
     if (_busy) {
       return;
@@ -134,7 +134,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       await ref.read(returnsControllerProvider).printReceipt(record);
     } catch (e) {
       if (mounted) {
-        showAppMessage(context, 'Receipt print nahi hui.', isError: true);
+        showAppMessage(context, 'Receipt print nahi hui (${e.runtimeType}).', isError: true);
       }
     }
   }

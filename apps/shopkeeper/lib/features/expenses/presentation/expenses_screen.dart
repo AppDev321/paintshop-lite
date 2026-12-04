@@ -68,7 +68,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ? e.message.toString()
           : e is FormatException
           ? e.message
-          : 'Kharcha save ya load nahi hua.',
+          : 'Kharcha save ya load nahi hua (${e.runtimeType}).',
       isError: true,
     );
   }

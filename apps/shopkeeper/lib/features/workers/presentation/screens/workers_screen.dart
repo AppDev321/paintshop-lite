@@ -59,7 +59,7 @@ class _WorkersContent extends StatelessWidget {
           LicenseWriteDenied e => e.message,
           FormatException e => e.message,
           StateError e => e.message.toString(),
-          _ => 'Record save nahi ho saka.',
+          _ => 'Record save nahi ho saka (${error.runtimeType}).',
         };
         showAppMessage(context, message, type: AppMessageType.error);
       }
