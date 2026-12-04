@@ -688,7 +688,7 @@ class BillSyncService {
     int after, {
     required bool manual,
   }) => _db.customSelect(
-    '''WITH pending AS (
+    r'''WITH pending AS (
       SELECT o.rowid AS queue_order,o.id,o.status,o.next_retry_at,
         o.operation_type,o.entity_id,o.attempt_count,
         b.id AS bill_id,
