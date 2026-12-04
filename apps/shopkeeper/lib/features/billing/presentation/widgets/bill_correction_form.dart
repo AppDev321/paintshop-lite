@@ -11,10 +11,21 @@ import '../../../products/models/product_item.dart';
 import 'bill_line_form.dart';
 import 'bill_product_picker.dart';
 
-typedef BillDiscountCorrection = ({int discount, String reason, List<BillLine>? lines, LitePayment? additional, LitePayment? refund});
+typedef BillDiscountCorrection = ({
+  int discount,
+  String reason,
+  List<BillLine>? lines,
+  LitePayment? additional,
+  LitePayment? refund,
+});
 
 class BillCorrectionForm extends StatefulWidget {
-  const BillCorrectionForm({super.key, required this.bill,required this.search,required this.create});
+  const BillCorrectionForm({
+    super.key,
+    required this.bill,
+    required this.search,
+    required this.create,
+  });
   final BillReceipt bill;
   final Future<List<ProductItem>> Function(String) search;
   final Future<void> Function(ProductInput) create;
@@ -28,12 +39,14 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
   );
   final _reason = TextEditingController();
   bool _onCredit = false;
+  PaymentMethod _method = PaymentMethod.cash;
+  late final _lines = List<BillLine>.of(widget.bill.lines);
+  bool _changed = false;
   late final _additional = TextEditingController(
     text: Money.format(widget.bill.summary.due.clamp(0, 99999999999).toInt()),
   );
 
-  // Reset the suggested receipt whenever the bill amount changes.
-  void _suggestPayment() {
+   void _suggestPayment() {
     try {
       final discount = Money.parse(_discount.text);
       final subtotal = _lines.fold<int>(0, (sum, line) => sum + line.total);
@@ -45,26 +58,45 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
       _additional.text = '0';
     }
   }
-  PaymentMethod _method = PaymentMethod.cash;
-  late final _lines=List<BillLine>.of(widget.bill.lines);
-  bool _changed=false;
 
-  Future<void> _add({bool custom=false}) async {
+  Future<void> _add({bool custom = false}) async {
     ProductItem? product;
-    if(!custom){
-      product=await showAppBottomSheet<ProductItem>(context,title:'Maal Select Karein',
-        builder:(_)=>BillProductPicker(search:widget.search,create:widget.create));
-      if(!mounted || product==null)return;
+    if (!custom) {
+      product = await showAppBottomSheet<ProductItem>(
+        context,
+        title: 'Maal Select Karein',
+        builder: (_) => BillProductPicker(
+          search: widget.search,
+          create: widget.create,
+        ),
+      );
+      if (!mounted || product == null) return;
     }
-    final line=await showAppBottomSheet<BillLine>(context,title:'Maal Add Karein',
-      builder:(_)=>BillLineForm(product:product));
-    if(mounted && line!=null)setState((){_lines.add(line);_changed=true;_suggestPayment();});
+    final line = await showAppBottomSheet<BillLine>(
+      context,
+      title: 'Maal Add Karein',
+      builder: (_) => BillLineForm(product: product),
+    );
+    if (!mounted || line == null) return;
+    setState(() {
+      _lines.add(line);
+      _changed = true;
+      _suggestPayment();
+    });
   }
 
   Future<void> _edit(int index) async {
-    final line=await showAppBottomSheet<BillLine>(context,title:'Maal Edit Karein',
-      builder:(_)=>BillLineForm(line:_lines[index]));
-    if(mounted && line!=null)setState((){_lines[index]=line;_changed=true;_suggestPayment();});
+    final line = await showAppBottomSheet<BillLine>(
+      context,
+      title: 'Maal Edit Karein',
+      builder: (_) => BillLineForm(line: _lines[index]),
+    );
+    if (!mounted || line == null) return;
+    setState(() {
+      _lines[index] = line;
+      _changed = true;
+      _suggestPayment();
+    });
   }
 
   @override
@@ -84,14 +116,28 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
       discount = null;
     }
     final b = widget.bill;
-    final linesValid=_lines.isNotEmpty && _lines.length<=1000 &&
-        _lines.every((l)=>l.quantity>0 && l.quantity<=999999999 &&
-            l.rate>0 && l.rate<=999999999);
-    final subtotal=linesValid?_lines.fold<int>(0,(sum,line)=>sum+line.total):0;
-    final total = discount == null || !linesValid || subtotal>99999999999 ||
-        discount>subtotal ? null : subtotal-discount;
-    final refund = total == null ? 0 : (b.summary.paid-total).clamp(0,b.summary.paid).toInt();
-    final gap = total == null ? 0 : (total-b.summary.paid).clamp(0,99999999999).toInt();
+    final linesValid = _lines.isNotEmpty &&
+        _lines.length <= 1000 &&
+        _lines.every((line) =>
+            line.quantity > 0 &&
+            line.quantity <= 999999999 &&
+            line.rate > 0 &&
+            line.rate <= 999999999);
+    final subtotal = linesValid
+        ? _lines.fold<int>(0, (sum, line) => sum + line.total)
+        : 0;
+    final total = discount == null ||
+            !linesValid ||
+            subtotal > 99999999999 ||
+            discount > subtotal
+        ? null
+        : subtotal - discount;
+    final refund = total == null
+        ? 0
+        : (b.summary.paid - total).clamp(0, b.summary.paid).toInt();
+    final gap = total == null
+        ? 0
+        : (total - b.summary.paid).clamp(0, 99999999999).toInt();
     int? additional = 0;
     if (gap > 0 && !_onCredit) {
       try {
@@ -104,9 +150,12 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     final remainingDue = total == null ? 0 : total-adjustedPaid;
     final paymentValid = additional != null && additional <= gap &&
         (gap == 0 || _onCredit || additional > 0);
-    final valid = total != null && paymentValid && remainingDue >= 0 &&
-        (b.customerCurrentDue==null ? remainingDue==0 :
-          b.customerCurrentDue!+remainingDue-b.summary.due>=0) &&
+    final valid = total != null &&
+        paymentValid &&
+        remainingDue >= 0 &&
+        (b.customerCurrentDue == null
+            ? remainingDue == 0
+            : b.customerCurrentDue! + remainingDue - b.summary.due >= 0) &&
         (_changed || discount != b.discount || (additional ?? 0) > 0);
     return Column(
       mainAxisSize: MainAxisSize.min,

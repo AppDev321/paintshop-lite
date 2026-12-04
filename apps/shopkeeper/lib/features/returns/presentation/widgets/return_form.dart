@@ -46,7 +46,9 @@ class _ReturnFormState extends State<ReturnForm> {
         ? _total
         : widget.maximumCredit;
     _credit.text = Money.format(credit);
-    _cash.text = Money.format((_total - credit).clamp(0, widget.maximumRefund).toInt());
+    _cash.text = Money.format(
+      (_total - credit).clamp(0, widget.maximumRefund).toInt(),
+    );
     _online.text = '0';
   }
 
@@ -62,7 +64,10 @@ class _ReturnFormState extends State<ReturnForm> {
     final result = await showAppBottomSheet<ReturnLine>(
       context,
       title: 'Wapsi ka maal',
-      builder: (_) => ReturnLineForm(item: item, initialQuantity: existing?.quantity),
+      builder: (_) => ReturnLineForm(
+        item: item,
+        initialQuantity: existing?.quantity,
+      ),
     );
     if (result != null && mounted) {
       setState(() {

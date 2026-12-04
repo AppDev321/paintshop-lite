@@ -10,16 +10,23 @@ class LiteReportsRepository {
   final AppDatabase _db;
   final ShopSetupService _setup;
 
-  static const _correctionEvents = r'''correction_events AS (
-           SELECT a.id,a.entity_id AS bill_id,
-             coalesce(date(json_extract(CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END,'$.updated_at'),'+5 hours'),date(a.created_at,'+5 hours')) AS business_date,
-             coalesce(json_extract(CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END,'$.updated_at'),a.created_at) AS created_at,
-             json_extract(CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END,'$.total') -
-               json_extract(CASE WHEN json_valid(a.before_data) THEN a.before_data ELSE '{}' END,'$.total') AS delta
-           FROM audit_history a JOIN bills b ON b.shop_id=a.shop_id AND b.id=a.entity_id
-           WHERE a.shop_id=?1 AND a.entity_type='bill' AND a.action='correct_bill' AND b.status='confirmed'
-             AND json_type(CASE WHEN json_valid(a.before_data) THEN a.before_data ELSE '{}' END,'$.total')='integer'
-             AND json_type(CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END,'$.total')='integer'
+  static const _correctionEvents = r'''correction_audit AS (
+           SELECT a.id,a.entity_id AS bill_id,a.created_at,
+             CASE WHEN json_valid(a.before_data) THEN a.before_data ELSE '{}' END AS before_json,
+             CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END AS after_json
+           FROM bills b JOIN audit_history a
+             ON a.shop_id=b.shop_id AND a.entity_type='bill' AND a.entity_id=b.id
+           WHERE b.shop_id=?1 AND b.status='confirmed' AND b.business_date<=?3
+             AND a.action='correct_bill'
+         ), correction_events AS (
+           SELECT id,bill_id,
+             coalesce(date(json_extract(after_json,'$.updated_at'),'+5 hours'),
+               date(created_at,'+5 hours')) AS business_date,
+             coalesce(json_extract(after_json,'$.updated_at'),created_at) AS created_at,
+             json_extract(after_json,'$.total')-json_extract(before_json,'$.total') AS delta
+           FROM correction_audit
+           WHERE json_type(before_json,'$.total')='integer'
+             AND json_type(after_json,'$.total')='integer'
          )''';
 
   void _validateDates(String start, String end) {
