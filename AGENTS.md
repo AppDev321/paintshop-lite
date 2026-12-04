@@ -28,3 +28,6 @@ Read this file first in every session. It supersedes all copied historical agent
 
 ## Implementation checkpoint — worker refactor
 Worker repository, model, card, confirmation copy and shop initialization no longer create or use worker cash accounts or balances. Worker metadata operations still use existing durable outbox/audit recorder until sync contract is replaced; this is not a user-facing worker transaction history. Existing local legacy tables and billing/report/account paths remain incompatible with the new setup: application is not runnable for normal business until those are replaced. Flutter analysis and device tests pending. Next: finalize database contract, implement Lite billing/payment/khata and remove legacy callers before dropping tables.
+
+## Implementation checkpoint — staged database contract
+Docs/lite_schema.sql and Docs/lite_database_contract.md hold the proposed local schema and integration requirements. Active Drift schema is not switched yet. Next align billing repository/models/UI and cloud DDL, validate SQLite and regenerate Drift; do not run normal business operations until complete.
