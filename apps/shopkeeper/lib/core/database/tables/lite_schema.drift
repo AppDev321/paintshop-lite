@@ -10,7 +10,7 @@ CREATE TABLE shops (
 CREATE TABLE shop_devices (
  id TEXT NOT NULL PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id),
  auth_user_id TEXT UNIQUE, device_name TEXT NOT NULL, device_code TEXT NOT NULL,
- installation_id TEXT NOT NULL UNIQUE, platform TEXT NOT NULL CHECK (platform IN ('android','windows')),
+ installation_id TEXT UNIQUE, platform TEXT NOT NULL CHECK (platform IN ('android','windows')),
  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','revoked')),
  app_version TEXT, activated_at TEXT NOT NULL, last_seen_at TEXT, revoked_at TEXT,
  license_revision INTEGER NOT NULL DEFAULT 0 CHECK (license_revision >= 0),

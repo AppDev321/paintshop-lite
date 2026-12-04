@@ -78,7 +78,7 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
             final title = hasAttention
                 ? 'Sync par attention zaroori hai'
                 : value.pending > 0
-                ? 'Bills sync ka intezar kar rahe hain'
+                ? 'Records sync ka intezar kar rahe hain'
                 : 'Sync status';
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +133,7 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
                 if (hasAttention) ...[
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Failed ya conflict bills ko check karein. Local bills delete nahi kiye gaye.',
+                    'Failed ya conflict records ko check karein. Local data delete nahi kiya gaya.',
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: colors.error),
                   ),

@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
@@ -170,7 +169,7 @@ class ShopSetupService {
         'INSERT INTO shop_settings (shop_id, updated_at) VALUES (?, ?)',
         [details.shopId, now],
       );
-      final ownerId = const Uuid().v4();
+      final ownerId = details.shopId;
       await _db.customStatement(
         '''INSERT INTO workers
         (id, shop_id, name, phone, role, created_at, updated_at)

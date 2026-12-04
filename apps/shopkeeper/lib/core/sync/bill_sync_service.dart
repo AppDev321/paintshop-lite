@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,169 +9,197 @@ import '../config/supabase_provider.dart';
 import '../database/app_database.dart';
 import '../database/database_provider.dart';
 import '../device/device_identity_provider.dart';
+import '../../features/activation/data/activation_storage.dart';
 import '../../features/activation/data/shop_setup_service.dart';
+import '../../features/subscription/data/subscription_access_provider.dart';
+import '../../features/subscription/data/subscription_access_controller.dart';
+import '../../features/subscription/domain/shop_license.dart';
 
-final billSyncServiceProvider = Provider<BillSyncService>((ref) {
-  return BillSyncService(
-    ref.watch(databaseProvider),
-    ref.watch(supabaseProvider),
-    ref.watch(shopSetupProvider),
-    () => ref.read(installationIdProvider.future),
-  );
-});
+final billSyncServiceProvider = Provider<BillSyncService>((ref) => BillSyncService(
+  ref.watch(databaseProvider),
+  ref.watch(supabaseProvider),
+  ref.watch(shopSetupProvider),
+  () => ref.read(installationIdProvider.future),
+  ref.watch(subscriptionAccessProvider),
+));
 
 class BillSyncService {
-  BillSyncService(this._db, this._supabase, this._setup, this._installationId);
-
+  BillSyncService(this._db, this._supabase, this._setup, this._installationId, this._access);
   final AppDatabase _db;
   final SupabaseClient _supabase;
   final ShopSetupService _setup;
   final Future<String> Function() _installationId;
+  final SubscriptionAccessController _access;
   bool _running = false;
 
-  /// Sends queued, fully-paid bills only. Unsupported bill features remain queued
-  /// for a later handler; this method never deletes or silently skips an operation.
-  Future<int> syncPendingBills({int limit = 10}) async {
-    if (!const bool.fromEnvironment('ENABLE_CLOUD_BILL_SYNC', defaultValue: false)) {
-      throw StateError('Cloud bill sync is disabled until validation is complete.');
-    }
-    if (limit < 1 || limit > 50) {
-      throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 50');
-    }
+  static const _sales = {'confirm_bill','correct_bill','cancel_bill','create_return'};
+  static const _columns = <String, Set<String>>{
+    'shops': {'id', 'name', 'owner_name', 'phone', 'address', 'status', 'connectivity_mode', 'max_devices', 'created_at', 'updated_at', 'version'},
+    'shop_devices': {'id', 'shop_id', 'auth_user_id', 'device_name', 'device_code', 'installation_id', 'platform', 'status', 'app_version', 'activated_at', 'last_seen_at', 'revoked_at', 'license_revision'},
+    'shop_settings': {'shop_id', 'bill_footer', 'show_shop_address', 'show_shop_phone', 'auto_print_bill', 'updated_at', 'version'},
+    'workers': {'id', 'shop_id', 'name', 'phone', 'role', 'status', 'created_at', 'updated_at', 'deactivated_at', 'version'},
+    'product_brands': {'id', 'shop_id', 'name', 'is_active', 'created_at', 'updated_at', 'version'},
+    'product_categories': {'id', 'shop_id', 'name', 'is_active', 'created_at', 'updated_at', 'version'},
+    'product_units': {'id', 'shop_id', 'name', 'is_active', 'created_at', 'updated_at', 'version'},
+    'products': {'id', 'shop_id', 'name', 'brand_id', 'category_id', 'is_active', 'created_at', 'updated_at', 'version'},
+    'product_variants': {'id', 'shop_id', 'product_id', 'unit_id', 'size', 'color', 'grade', 'packing_value_milli', 'packing_unit_id', 'sale_rate', 'is_active', 'created_at', 'updated_at', 'version'},
+    'customers': {'id', 'shop_id', 'name', 'phone', 'address', 'notes', 'is_active', 'merged_into_id', 'created_at', 'updated_at', 'version'},
+    'painters': {'id', 'shop_id', 'name', 'phone', 'address', 'notes', 'is_active', 'personal_customer_id', 'merged_into_id', 'created_at', 'updated_at', 'version'},
+    'bills': {'id', 'shop_id', 'worker_id', 'device_id', 'business_date', 'bill_number', 'customer_id', 'customer_name', 'customer_phone', 'status', 'confirmed_at', 'cancelled_at', 'cancellation_reason', 'notes', 'subtotal', 'discount', 'total', 'worker_name', 'previous_due', 'created_at', 'updated_at', 'version'},
+    'bill_items': {'id', 'shop_id', 'bill_id', 'product_variant_id', 'product_name', 'brand_name', 'size', 'color', 'grade', 'packing_description', 'packing_value_milli', 'packing_unit_name', 'unit_name', 'quantity_milli', 'sale_rate', 'total_amount', 'sort_order', 'created_at', 'updated_at', 'version'},
+    'bill_payments': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'bill_id', 'amount', 'payment_method', 'notes', 'device_id', 'business_date', 'status'},
+    'customer_previous_dues': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'customer_id', 'amount', 'notes', 'device_id', 'business_date', 'status'},
+    'customer_payments': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'customer_id', 'source_bill_id', 'amount', 'payment_method', 'notes', 'device_id', 'business_date', 'status'},
+    'painter_commissions': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'bill_id', 'painter_id', 'amount', 'notes', 'device_id', 'business_date', 'status'},
+    'painter_payments': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'painter_id', 'amount', 'payment_method', 'notes', 'device_id', 'business_date', 'status'},
+    'expenses': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'amount', 'description', 'payment_method', 'device_id', 'business_date', 'status'},
+    'returns': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'bill_id', 'total', 'credit_offset', 'notes', 'device_id', 'business_date', 'status'},
+    'return_items': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'return_id', 'bill_id', 'bill_item_id', 'quantity_milli', 'amount'},
+    'refunds': {'id', 'shop_id', 'created_at', 'updated_at', 'version', 'bill_id', 'return_id', 'amount', 'payment_method', 'notes', 'device_id', 'business_date', 'status'},
+    'audit_history': {'id', 'shop_id', 'device_id', 'admin_user_id', 'entity_type', 'entity_id', 'action', 'before_data', 'after_data', 'reason', 'created_at', 'updated_at', 'version'},
+  };
 
+  Future<int> syncPendingBills({int limit = 20}) async {
     if (_running) return 0;
     _running = true;
     try {
-      final details = await _setup.details();
-      final user = _supabase.auth.currentUser;
-      if (user == null || user.id != details.authUserId) {
-        throw StateError('Device sync authentication is unavailable.');
-      }
-
-      final now = DateTime.now().toUtc().toIso8601String();
-      final rows = await _db
-          .customSelect(
-            '''SELECT o.id,o.entity_id,o.payload,o.attempt_count,a.worker_id
-         FROM sync_outbox o
-         JOIN audit_history a ON a.shop_id=o.shop_id
-           AND a.entity_id=o.entity_id AND a.action='confirm_bill'
-         WHERE o.shop_id=? AND o.operation_type='confirm_bill'
-           AND ((o.status='pending' AND (o.next_retry_at IS NULL OR o.next_retry_at<=?))
-           OR (o.status IN ('failed','processing') AND o.next_retry_at IS NOT NULL AND o.next_retry_at<=?))
-         ORDER BY o.created_at,o.id LIMIT ?''',
-            variables: [
-              Variable<String>(details.shopId),
-              Variable<String>(now),
-              Variable<String>(now),
-              Variable<int>(limit),
-            ],
-          )
-          .get();
-
-      if (rows.isEmpty) return 0;
-      final installationId = await _installationId();
-      var synced = 0;
-
-      for (final row in rows) {
-        final operationId = row.read<String>('id');
-        final entityId = row.read<String>('entity_id');
-        final workerId = row.read<String>('worker_id');
-        final payload = jsonDecode(row.read<String>('payload'));
-        if (payload is! Map<String, dynamic>) {
-          await _markFailed(operationId, 'Invalid local bill payload');
-          continue;
-        }
-        final unsupported =
-            (payload['recoveries'] is List &&
-                (payload['recoveries'] as List).isNotEmpty) ||
-            (payload['commissions'] is List &&
-                (payload['commissions'] as List).isNotEmpty) ||
-            (payload['advance_applied'] as num? ?? 0) != 0 ||
-            (payload['old_recovery'] as num? ?? 0) != 0 ||
-            (payload['paid'] as num? ?? -1) != (payload['total'] as num? ?? -2);
-        if (unsupported) continue;
-
-        final retryAt = DateTime.now()
-            .toUtc()
-            .add(const Duration(minutes: 2))
-            .toIso8601String();
-        await _db.customStatement(
-          "UPDATE sync_outbox SET status='processing',last_error=NULL,next_retry_at=? WHERE id=? AND status IN ('pending','failed','processing')",
-          [retryAt, operationId],
-        );
-
+      if (limit < 1 || limit > 50) throw ArgumentError.value(limit);
+      final legacy = await _db.customSelect("SELECT name FROM sqlite_master WHERE type='table' AND name='accounts'").getSingleOrNull();
+      if (legacy != null) throw StateError('Lite database cutover required');
+      final d = await _setup.details();
+      final access = await _access.check(shopId:d.shopId,deviceId:d.deviceId);
+      if (!access.canWrite || access.license?.connectivityMode != ConnectivityMode.onlineOffline) return 0;
+      if (_supabase.auth.currentUser?.id != d.authUserId) throw StateError('Device session unavailable');
+      final installation = await _installationId();
+      final existing = await _db.customSelect('SELECT id FROM shops LIMIT 1').getSingleOrNull();
+      if (existing != null && existing.read<String>('id') != d.shopId) throw StateError('Shop mismatch');
+      var uploaded = 0;
+      for (var i=0; i<limit; i++) {
+        final row = await _db.customSelect(
+          "SELECT * FROM sync_outbox WHERE shop_id=? AND status<>'synced' ORDER BY rowid LIMIT 1",
+          variables:[Variable(d.shopId)],
+        ).getSingleOrNull();
+        if (row == null) break;
+        if (row.read<String>('status') == 'conflict') return uploaded;
+        final retry = DateTime.tryParse(row.readNullable<String>('next_retry_at') ?? '');
+        if (retry != null && retry.isAfter(DateTime.now().toUtc())) return uploaded;
+        final id = row.read<String>('id');
+        final raw = row.read<String>('payload');
+        final type = row.read<String>('operation_type');
+        final entity = row.read<String>('entity_id');
+        final attempts = row.read<int>('attempt_count')+1;
+        final now = DateTime.now().toUtc();
+        await _db.customStatement("UPDATE sync_outbox SET status='processing',attempt_count=?,next_retry_at=? WHERE id=?",
+          [attempts,now.add(const Duration(minutes:2)).toIso8601String(),id]);
         try {
-          await _supabase.rpc(
-            'sync_confirm_bill',
-            params: {
-              'p_installation_id': installationId,
-              'p_operation_id': operationId,
-              'p_actor_id': workerId,
-              'p_entity_id': entityId,
-              'p_payload': payload,
-            },
-          );
-          await _db.customStatement(
-            "UPDATE sync_outbox SET status='synced',last_error=NULL,next_retry_at=NULL WHERE id=? AND status='processing'",
-            [operationId],
-          );
-          await _db.customStatement(
-            '''INSERT INTO sync_state (shop_id,last_cursor,last_synced_at)
-             VALUES (?,0,?)
-             ON CONFLICT(shop_id) DO UPDATE SET last_synced_at=excluded.last_synced_at''',
-            [details.shopId, DateTime.now().toUtc().toIso8601String()],
-          );
-          synced++;
-        } on PostgrestException catch (error) {
-          final message = error.message;
-          final isConflict =
-              error.code == '40001' ||
-              error.code == '23505' ||
-              message.contains('CONFLICT') ||
-              message.contains('MISMATCH');
-          if (isConflict) {
-            await _db.customStatement(
-              "UPDATE sync_outbox SET status='conflict',last_error=? WHERE id=?",
-              [message, operationId],
-            );
-          } else {
-            await _markFailed(operationId, message);
+          final payload = await Isolate.run(() => jsonDecode(raw) as Map<String,dynamic>);
+          final response = await _supabase.rpc(_sales.contains(type)?'lite_sync_sales_push':'lite_sync_push',params:{
+            'p_installation_id':installation,'p_operation_id':id,'p_operation_type':type,
+            'p_entity_id':entity,'p_payload':payload,
+          }).timeout(const Duration(seconds:20));
+          final result = Map<String,dynamic>.from(response as Map);
+          if (result['status']=='conflict' || result['status']=='unsupported') {
+            final reason=(result['reason']??'SYNC_CONFLICT').toString();
+            await _db.transaction(() async {
+              await _db.customStatement("UPDATE sync_outbox SET status='conflict',last_error=?,next_retry_at=NULL WHERE id=?", [reason,id]);
+              await _db.customStatement("INSERT INTO sync_conflicts(id,shop_id,operation_id,local_payload,server_payload,reason,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+                [id,d.shopId,id,raw,jsonEncode(result),reason,now.toIso8601String()]);
+            });
+            return uploaded;
           }
-        } catch (error) {
-          // Network and unexpected errors remain retryable; the operation ID makes
-          // an already-committed server request safe to retry.
-          await _markFailed(operationId, error.toString());
+          if (result['status']!='synced' || result['operation_id']!=id || result['entity_id']!=entity) throw StateError('Unexpected sync response');
+          await _db.customStatement("UPDATE sync_outbox SET status='synced',last_error=NULL,next_retry_at=NULL WHERE id=?", [id]);
+          uploaded++;
+        } catch (_) {
+          final delay=(1 << attempts.clamp(1,4).toInt());
+          await _db.customStatement("UPDATE sync_outbox SET status='failed',next_retry_at=?,last_error=? WHERE id=?",
+            [DateTime.now().toUtc().add(Duration(minutes:delay)).toIso8601String(),'Sync request failed; retry pending',id]);
+          return uploaded;
         }
       }
-      return synced;
+      for (var page=0;page<10;page++) {
+        if (await _hasPending(d.shopId)) break;
+        final state=await _db.customSelect('SELECT last_cursor FROM sync_state WHERE shop_id=?',variables:[Variable(d.shopId)]).getSingleOrNull();
+        final cursor=state?.read<int>('last_cursor')??0;
+        final raw=await _supabase.rpc('lite_sync_pull',params:{
+          'p_installation_id':installation,'p_cursor':cursor,'p_limit':100,
+        }).timeout(const Duration(seconds:30));
+        final response=Map<String,dynamic>.from(raw as Map);
+        if(response['shop_id']!=d.shopId || response['cursor'] is! int || (response['cursor'] as int)<cursor) throw StateError('Invalid sync page');
+        final next=response['cursor'] as int;
+        final hasMore=response['has_more']==true;
+        if(hasMore && next==cursor) throw StateError('Sync cursor did not advance');
+        final applied=await _db.transaction(() async {
+          if(await _hasPending(d.shopId)) return false;
+          await _apply('shops',Map<String,dynamic>.from(response['shop'] as Map),d);
+          final devices=response['devices'] as List;
+          for(final rawDevice in devices) {
+            final device=Map<String,dynamic>.from(rawDevice as Map);
+            if(device['id']==d.deviceId) {
+              device['auth_user_id']=d.authUserId;
+              device['installation_id']=installation;
+            }
+            await _apply('shop_devices',device,d);
+          }
+          for(final rawChange in response['changes'] as List) {
+            final change=Map<String,dynamic>.from(rawChange as Map);
+            if(change['action']!='upsert') throw StateError('Unsupported cloud deletion; manual review required');
+            await _apply(change['entity_type'] as String,Map<String,dynamic>.from(change['row'] as Map),d);
+          }
+          await _db.customStatement('INSERT INTO sync_state(shop_id,last_cursor,last_synced_at) VALUES (?,?,?) ON CONFLICT(shop_id) DO UPDATE SET last_cursor=excluded.last_cursor,last_synced_at=excluded.last_synced_at',
+            [d.shopId,next,hasMore?null:DateTime.now().toUtc().toIso8601String()]);
+          if(!hasMore) {
+            final owner=await _db.customSelect("SELECT id FROM workers WHERE shop_id=? AND role='owner' AND status='active'",variables:[Variable(d.shopId)]).getSingleOrNull();
+            if(owner==null) throw StateError('Shop owner missing');
+            await _db.customStatement('INSERT INTO shop_settings(shop_id,updated_at) VALUES (?,?) ON CONFLICT(shop_id) DO NOTHING',[d.shopId,DateTime.now().toUtc().toIso8601String()]);
+            final seq=await _db.customSelect("SELECT coalesce(max(CAST(substr(bill_number,length(?)+2) AS INTEGER)),0)+1 AS next FROM bills WHERE shop_id=? AND device_id=? AND bill_number IS NOT NULL",variables:[Variable(d.deviceCode),Variable(d.shopId),Variable(d.deviceId)]).getSingle();
+            await _db.customStatement('INSERT INTO local_device_state(device_id,next_bill_sequence,last_selected_worker_id) VALUES (?,?,?) ON CONFLICT(device_id) DO UPDATE SET next_bill_sequence=max(local_device_state.next_bill_sequence,excluded.next_bill_sequence)',
+              [d.deviceId,seq.read<int>('next'),owner.read<String>('id')]);
+          }
+          return true;
+        });
+        if(!applied || !hasMore) break;
+      }
+      return uploaded;
     } finally {
-      _running = false;
+      _running=false;
     }
   }
 
-  Future<void> _markFailed(String operationId, String reason) async {
-    final row = await _db
-        .customSelect(
-          'SELECT attempt_count FROM sync_outbox WHERE id=?',
-          variables: [Variable<String>(operationId)],
-        )
-        .getSingleOrNull();
-    if (row == null) return;
-    final attempts = row.read<int>('attempt_count') + 1;
-    final exponent = attempts.clamp(1, 4).toInt();
-    final delayMinutes = (1 << exponent).clamp(2, 30).toInt();
-    final retryAt = DateTime.now()
-        .toUtc()
-        .add(Duration(minutes: delayMinutes))
-        .toIso8601String();
-    await _db.customStatement(
-      "UPDATE sync_outbox SET status='failed',attempt_count=?,next_retry_at=?,last_error=? WHERE id=?",
-      [
-        attempts,
-        retryAt,
-        reason.length > 1000 ? reason.substring(0, 1000) : reason,
-        operationId,
-      ],
-    );
+  Future<bool> _hasPending(String shop) async =>
+      await _db.customSelect("SELECT id FROM sync_outbox WHERE shop_id=? AND status<>'synced' LIMIT 1",variables:[Variable(shop)]).getSingleOrNull()!=null;
+
+  Future<void> _apply(String table,Map<String,dynamic> row,ActivationDetails d) async {
+    final allowed=_columns[table];
+    if(allowed==null) throw StateError('Unknown sync entity');
+    if((table=='shops'?row['id']:row['shop_id'])!=d.shopId) throw StateError('Cross-shop row rejected');
+    if(table=='workers') {
+      row['status']=row['is_active']==true?'active':'inactive';
+      row['deactivated_at']=row['is_active']==true?null:row['updated_at'];
+    }
+    if(table=='bill_items') {
+      row['product_variant_id']=row['variant_id'];
+      row['quantity_milli']=((row['quantity'] as num)*1000).round();
+      row['sale_rate']=row['unit_rate'];
+      row['total_amount']=row['line_total'];
+    }
+    if(table=='return_items') row['quantity_milli']=((row['quantity'] as num)*1000).round();
+    if(table=='audit_history') {
+      for(final key in ['before_data','after_data']) {
+        if(row[key]!=null && row[key] is! String) row[key]=jsonEncode(row[key]);
+      }
+    }
+    final key=table=='shop_settings'?'shop_id':'id';
+    final values=<String,Object?>{};
+    for(final entry in row.entries) {
+      if(!allowed.contains(entry.key)) continue;
+      final value=entry.value;
+      values[entry.key]=value is bool?(value?1:0):value;
+    }
+    if(values[key] is! String) throw StateError('Missing row identity');
+    final keys=values.keys.toList();
+    final updates=keys.where((k)=>k!=key && k!='shop_id').map((k)=>'$k=excluded.$k').join(',');
+    final guard=table=='shops' || table=='shop_settings' || table=='shop_devices'?'':" WHERE $table.shop_id=excluded.shop_id AND $table.version<=excluded.version";
+    await _db.customStatement('INSERT INTO $table (${keys.join(',')}) VALUES (${List.filled(keys.length,'?').join(',')}) ON CONFLICT($key) DO UPDATE SET $updates$guard',values.values.toList());
   }
 }

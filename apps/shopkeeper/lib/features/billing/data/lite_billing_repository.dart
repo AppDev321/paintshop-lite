@@ -173,7 +173,7 @@ class LiteBillingRepository {
           ..remove('shop_id')
           ..remove('created_at');
         await _db.customStatement(
-          "UPDATE bills SET ${values.keys.map((key) => '$key=?').join(',')},version=version+1 WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
+          "UPDATE bills SET ${values.keys.map((key) => '$key=?').join(',')},version=1 WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
           [...values.values, shop, device, heldId],
         );
         await _db.customStatement(
