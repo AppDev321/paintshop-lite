@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../billing/models/lite_payment.dart';
@@ -18,6 +19,36 @@ class LiteExpensesRepository {
   final LicenseWriteGuard _guard;
   static const _uuid = Uuid();
 
+  static const _historyRows = '''SELECT id,description,business_date,created_at,amount,payment_method,version,status
+         FROM expenses WHERE shop_id=?1
+         AND (instr(lower(description),?2)>0 OR instr(business_date,?2)>0)
+         AND (?3='' OR business_date>=?3) AND (?4='' OR business_date<=?4)''';
+
+  Future<List<HistoryDaySummary>> historyDays({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+    
+    String? before,
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''SELECT business_date, count(*) AS entry_count,
+          coalesce(sum(CASE WHEN status='confirmed' THEN amount ELSE 0 END),0) AS total,
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary
+        FROM ($_historyRows)
+        WHERE (?5='' OR business_date<?5)
+        GROUP BY business_date ORDER BY business_date DESC LIMIT 30''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(before ?? '')],
+    ).get();
+    return rows.map((row) => HistoryDaySummary(
+      date: row.read<String>('business_date'),
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    )).toList(growable: false);
+  }
+
   Future<List<LiteExpense>> list({
     String search = '',
     String startDate = '',
@@ -28,10 +59,7 @@ class LiteExpensesRepository {
     final term = search.trim().toLowerCase();
     final rows = await _db
         .customSelect(
-          '''SELECT id,description,business_date,created_at,amount,payment_method,version,status
-         FROM expenses WHERE shop_id=?1
-         AND (instr(lower(description),?2)>0 OR instr(business_date,?2)>0)
-         AND (?3='' OR business_date>=?3) AND (?4='' OR business_date<=?4)
+          '''$_historyRows
          ORDER BY business_date DESC,created_at DESC,id DESC LIMIT 40 OFFSET ?5''',
           variables: [
             Variable(d.shopId),

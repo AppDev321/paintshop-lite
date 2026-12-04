@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../khata/data/customer_due_query.dart';
 import '../../products/models/product_item.dart';
@@ -537,17 +538,7 @@ class LiteBillingRepository {
     });
   }
 
-  Future<List<BillSummary>> recent({
-    String search = '',
-    int offset = 0,
-    String startDate = '',
-    String endDate = '',
-    String status = 'all',
-  }) async {
-    final d = await _setup.details();
-    final rows = await _db
-        .customSelect(
-          '''SELECT * FROM (
+  static const _historyRows = '''SELECT * FROM (
         SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.total,
           b.status,b.confirmed_at,b.previous_due,
           coalesce((SELECT sum(p.amount) FROM bill_payments p
@@ -560,7 +551,44 @@ class LiteBillingRepository {
             instr(lower(coalesce(b.customer_name,'')),?2)>0 OR instr(coalesce(b.customer_phone,''),?2)>0)
           AND (?3='' OR b.business_date>=?3) AND (?4='' OR b.business_date<=?4)
       ) WHERE (?5='all' OR (?5='cancelled' AND status='cancelled') OR
-        (status='confirmed' AND ((?5='paid' AND paid>=total) OR (?5='due' AND paid<total))))
+        (status='confirmed' AND ((?5='paid' AND paid>=total) OR (?5='due' AND paid<total))))''';
+
+  Future<List<HistoryDaySummary>> historyDays({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
+    String? before,
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''SELECT business_date, count(*) AS entry_count,
+          coalesce(sum(CASE WHEN status='confirmed' THEN total ELSE 0 END),0) AS total,
+          coalesce(sum(CASE WHEN status='confirmed' THEN paid ELSE 0 END),0) AS secondary
+        FROM ($_historyRows)
+        WHERE (?6='' OR business_date<?6)
+        GROUP BY business_date ORDER BY business_date DESC LIMIT 30''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(status), Variable(before ?? '')],
+    ).get();
+    return rows.map((row) => HistoryDaySummary(
+      date: row.read<String>('business_date'),
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    )).toList(growable: false);
+  }
+
+  Future<List<BillSummary>> recent({
+    String search = '',
+    int offset = 0,
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db
+        .customSelect(
+          '''$_historyRows
       ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT 30 OFFSET ?6''',
           variables: [
             Variable(d.shopId),

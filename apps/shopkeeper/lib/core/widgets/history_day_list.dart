@@ -1,0 +1,126 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_spacing.dart';
+import '../utils/shop_date_time.dart';
+import 'app_widgets.dart';
+import 'finance_metrics.dart';
+import 'history_day_summary.dart';
+
+class HistoryDayList extends StatefulWidget {
+  const HistoryDayList({
+    super.key,
+    required this.load,
+    required this.onOpen,
+    required this.totalLabel,
+    required this.secondaryLabel,
+    required this.countLabel,
+    this.totalColor,
+    this.secondaryColor,
+  });
+
+  final Future<List<HistoryDaySummary>> Function(String?) load;
+  final ValueChanged<String> onOpen;
+  final String totalLabel, secondaryLabel, countLabel;
+  final Color? totalColor, secondaryColor;
+
+  @override
+  State<HistoryDayList> createState() => _HistoryDayListState();
+}
+
+class _HistoryDayListState extends State<HistoryDayList> {
+  late Future<List<HistoryDaySummary>> _future = widget.load(null);
+  final _cursors = <String?>[null];
+  int _page = 0;
+
+  void _go(int page, {String? before}) {
+    if (page < 0) return;
+    setState(() {
+      if (page == _cursors.length) _cursors.add(before);
+      _page = page;
+      _future = widget.load(_cursors[page]);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<HistoryDaySummary>>(
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const AppLoading();
+      }
+      if (snapshot.hasError) {
+        return AppErrorState(message: 'Hisaab load nahi hua.',
+          onRetry: () => _go(_page));
+      }
+      final rows = snapshot.data ?? const <HistoryDaySummary>[];
+      if (rows.isEmpty && _page == 0) {
+        return const AppEmptyState(message: 'Koi record nahi mila.');
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Din select karein', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: AppSpacing.xs),
+          Expanded(
+            child: ListView.separated(
+              key: ValueKey(_page),
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+              itemBuilder: (context, index) {
+                final day = rows[index];
+                return Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => widget.onOpen(day.date),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text(shopDateTime(day.date),
+                                style: Theme.of(context).textTheme.titleSmall)),
+                              Text('${day.count} ${widget.countLabel}',
+                                style: Theme.of(context).textTheme.bodySmall),
+                              const SizedBox(width: AppSpacing.xs),
+                              const Icon(LucideIcons.chevronRight, size: 18),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          ReportMetrics(items: [
+                            ReportMetric(widget.totalLabel, day.total, color: widget.totalColor),
+                            if (day.secondary != null)
+                              ReportMetric(widget.secondaryLabel, day.secondary!,
+                                color: widget.secondaryColor),
+                          ]),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (_page > 0 || rows.length == 30)
+            Row(
+              children: [
+                Expanded(child: TextButton(
+                  onPressed: _page == 0 ? null : () => _go(_page - 1),
+                  child: const Text('Naye din'),
+                )),
+                Text('${_page + 1}'),
+                Expanded(child: TextButton(
+                  onPressed: rows.length < 30 ? null
+                      : () => _go(_page + 1, before: rows.last.date),
+                  child: const Text('Purane din'),
+                )),
+              ],
+            ),
+        ],
+      );
+    },
+  );
+}
