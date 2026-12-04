@@ -103,3 +103,6 @@ Android installed application ID is com.cuzzytech.paintshop.lite, display label 
 
 ## Implementation checkpoint — Lite cloud subscription mapping
 Admin subscription query aliases paid_amount, starts_on, expires_on and plan into existing UI field names. Lite cloud subscription and device license RPC migrations applied; signing key configuration, anonymous auth setting, activation end-to-end, schema migration source reconciliation and security verification remain pending. Never copy original signing key or expose private key in repository. No new docs/tests/comments.
+
+## Implementation checkpoint — signing trust isolation
+Original embedded license verification key removed from Lite. Build with LITE_LICENSE_PUBLIC_KEY (raw 32-byte Ed25519 public key base64 via dart-define); missing key fails closed. Private PKCS8 Ed25519 key belongs only in Lite Edge Function secret LICENSE_PRIVATE_KEY. Local auth config enables anonymous device sign-in and TOTP enrollment/verification, 12-character password minimum; all three deployed function definitions configured. Hosted Auth settings and Edge secrets cannot be changed with available Supabase connector; require dashboard/authorized CLI. Do not use old key, commit private key, or push legacy migrations/config to hosted database. First admin bootstrap and end-to-end verification pending.
