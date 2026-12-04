@@ -371,3 +371,11 @@ CREATE INDEX lite_refunds_bill ON refunds(shop_id,bill_id,status);
 CREATE INDEX lite_expenses_date ON expenses(shop_id,business_date,status);
 CREATE INDEX lite_outbox_pending ON sync_outbox(shop_id,status,created_at);
 CREATE UNIQUE INDEX lite_worker_owner ON workers(shop_id) WHERE role='owner';
+
+CREATE INDEX lite_bill_payments_date ON bill_payments(shop_id,business_date,status);
+CREATE INDEX lite_customer_payments_date ON customer_payments(shop_id,business_date,status);
+CREATE INDEX lite_customer_previous_dues_date ON customer_previous_dues(shop_id,business_date,status);
+CREATE INDEX lite_painter_commissions_date ON painter_commissions(shop_id,business_date,status);
+CREATE INDEX lite_painter_payments_date ON painter_payments(shop_id,business_date,status);
+CREATE INDEX lite_returns_date ON returns(shop_id,business_date,status);
+CREATE INDEX lite_refunds_date ON refunds(shop_id,business_date,status);
