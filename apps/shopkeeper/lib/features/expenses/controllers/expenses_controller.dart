@@ -1,58 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../billing/data/billing_repository.dart';
-import '../../billing/models/bill.dart';
-import '../data/expenses_repository.dart';
-import '../models/expense.dart';
+import '../../../core/database/lite_repository_providers.dart';
+import '../../billing/models/lite_payment.dart';
+import '../data/lite_expenses_repository.dart';
+import '../models/lite_expense.dart';
 
 final expensesControllerProvider = Provider<ExpensesController>(
-  (ref) => ExpensesController(
-    ref.watch(expensesRepositoryProvider),
-    ref.watch(billingRepositoryProvider),
-  ),
+  (ref) => ExpensesController(ref.watch(liteExpensesRepositoryProvider)),
 );
 
 class ExpensesController {
-  ExpensesController(this._repo, this._billing);
-  final ExpensesRepository _repo;
-  final BillingRepository _billing;
+  ExpensesController(this._repo);
+  final LiteExpensesRepository _repo;
 
-  Future<List<Expense>> list(
-    String search, {
-    int offset = 0,
-    String startDate = '',
-    String endDate = '',
-  }) => _repo.list(
-    search,
-    offset: offset,
-    startDate: startDate,
-    endDate: endDate,
-  );
+  Future<List<LiteExpense>> list(String search, {
+    int offset = 0, String startDate = '', String endDate = '',
+  }) => _repo.list(search: search, offset: offset, startDate: startDate, endDate: endDate);
 
-  Future<ExpensePeriod> period(String start, String end) =>
-      _repo.period(start, end);
+  Future<LiteExpensePeriod> period(String start, String end) =>
+      _repo.period(start.isEmpty ? '2000-01-01' : start,
+        end.isEmpty ? '9999-12-31' : end);
 
-  Future<({List<BillAccount> accounts, List<Expense> recent})> formData(
-    bool isNew,
-  ) async {
-    final accounts = (await _billing.options()).accounts;
-    final recent = isNew ? await _repo.recentNames() : <Expense>[];
-    return (accounts: accounts, recent: recent);
-  }
-
-  Future<void> submit(
-    ExpenseInput input,
-    Expense? expense,
-    bool editing,
-  ) async {
-    if (editing) {
-      await _repo.edit(expense!.id, input);
-    } else if (expense == null) {
-      await _repo.save(input);
+  Future<void> submit(String description, int amount, String date,
+      PaymentMethod method, {LiteExpense? existing}) async {
+    if (existing != null) {
+      await _repo.editDescription(existing.id, existing.version, description);
     } else {
-      await _repo.pay(expense.id, input.account!, input.paid);
+      await _repo.save(description: description, amount: amount, date: date, method: method);
     }
   }
-
-  Future<void> cancel(String id) => _repo.cancel(id);
 }
