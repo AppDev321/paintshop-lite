@@ -12,6 +12,7 @@ import '../../activation/data/shop_setup_service.dart';
 import '../data/report_export.dart';
 import 'widgets/lite_report_summary.dart';
 import 'widgets/lite_transaction_history.dart';
+import 'widgets/transaction_filters.dart';
 
 class DailyReportScreen extends ConsumerStatefulWidget {
   const DailyReportScreen({super.key,this.history=false});
@@ -68,7 +69,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
   @override
   Widget build(BuildContext context)=>Padding(
-    padding:const EdgeInsets.all(AppSpacing.lg),
+    padding:const EdgeInsets.all(AppSpacing.md),
     child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[
         Expanded(child:Text('Karobar ka hisaab',style:Theme.of(context).textTheme.titleLarge)),
@@ -110,40 +111,24 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
         const SizedBox(height:AppSpacing.sm),
       ],
       if(_showHistory) ...[
-        LayoutBuilder(builder: (context, constraints) {
-          final stacked = constraints.maxWidth <
-              320 * MediaQuery.textScalerOf(context).scale(14) / 14;
-          final width = stacked ? constraints.maxWidth :
-              (constraints.maxWidth - AppSpacing.sm) / 2;
-          return Wrap(spacing:AppSpacing.sm,runSpacing:AppSpacing.sm,children:[
-          SizedBox(width: width, child: DropdownButton<LiteTransactionType>(
-            isExpanded: true,
-            value:_type,hint:const Text('Sab qisam'),
-            items:[
-              const DropdownMenuItem<LiteTransactionType>(value:null,child:Text('Sab qisam')),
-              for(final type in LiteTransactionType.values)
-                DropdownMenuItem(value:type,child:Text(liteTransactionLabel(type))),
-            ],
-            onChanged:(value)=>setState((){
-              _type=value;
-              _history=_loadHistory();
-            }),
-          )),
-          SizedBox(width: width, child: DropdownButton<PaymentMethod>(
-            isExpanded: true,
-            value:_method,hint:const Text('Sab payments'),
-            items:const[
-              DropdownMenuItem<PaymentMethod>(value:null,child:Text('Sab payments')),
-              DropdownMenuItem(value:PaymentMethod.cash,child:Text('Cash')),
-              DropdownMenuItem(value:PaymentMethod.online,child:Text('Online')),
-            ],
-            onChanged:(value)=>setState((){
-              _method=value;
-              _history=_loadHistory();
-            }),
-          )),
-        ]);
-        }),
+        TransactionFilters(
+          type: _type,
+          method: _method,
+          onReset: () => setState(() {
+            _type = null;
+            _method = null;
+            _history = _loadHistory();
+          }),
+          onTypeChanged: (value) => setState(() {
+            _type = value;
+            _history = _loadHistory();
+          }),
+          onMethodChanged: (value) => setState(() {
+            _method = value;
+            _history = _loadHistory();
+          }),
+        ),
+        const SizedBox(height: AppSpacing.sm),
         Expanded(child:FutureBuilder<List<LiteTransaction>>(future:_history ??= _loadHistory(),builder:(context,snapshot){
           if(snapshot.hasError)return AppErrorState(message:'Len den load nahi hua.',onRetry:_reload);
           if(snapshot.connectionState!=ConnectionState.done)return const AppLoading();
