@@ -61,3 +61,6 @@ Added LiteExpensesRepository and LiteExpense models for fully paid Cash/Online e
 
 ## Implementation checkpoint — staged reports
 Added LiteReportsRepository and models for date-range sales, original bill udhar, old recovery, returns, refunds, expenses, commission and actual Cash/Online inflows/outflows. Transaction history queries source records directly with type/method/date filters and bounded pagination. Non-money sale/commission/previous-due/return rows must not be summed as cash movements. Net money movement is not profit or cash balance. Added date indexes to existing staged schema for report access. Current-state corrections affect historical period figures; no point-in-time reconstruction. No new docs/tests/comments or tables. Active schema/UI, cloud integration and build/manual verification pending.
+
+## Implementation checkpoint — integration preparation
+Copied staged schema into core/database/tables/lite_schema.drift, retaining catalogue uniqueness and essential lookup indexes; added Riverpod providers for five staged repositories. Active AppDatabase still includes legacy schema and generated code; providers must not be invoked until database cutover. Next replace active feature routes/controllers/UI and remove legacy SQL callers, then change Drift include and regenerate. No new documentation/tests/comments. Build/manual verification pending.
