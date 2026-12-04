@@ -157,7 +157,9 @@ class _InitialShopSetupScreenState
                                 details.shopName,
                                 style: theme.textTheme.titleLarge,
                               ),
+                              const SizedBox(height: AppSpacing.md),
                               const Divider(),
+                              const SizedBox(height: AppSpacing.md),
                               _detail(
                                 Icons.person_outline,
                                 'Malik ka naam',
