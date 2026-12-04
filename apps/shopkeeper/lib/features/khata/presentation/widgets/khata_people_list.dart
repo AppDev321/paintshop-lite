@@ -66,7 +66,7 @@ class _PeopleListState extends State<KhataPeopleList> {
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
       return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: Card(
           margin: EdgeInsets.zero,
           child: InkWell(
@@ -129,8 +129,8 @@ class _PeopleListState extends State<KhataPeopleList> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  KhataTotals(person:p,painter:widget.painter),
+                  const SizedBox(height: AppSpacing.sm),
+                  KhataTotals(person: p, painter: widget.painter),
                 ],
               ),
             ),

@@ -12,7 +12,7 @@ import 'khata_error.dart';
 import 'widgets/khata_person_form.dart';
 import 'widgets/khata_history.dart';
 import 'widgets/khata_movement_form.dart';
-import 'widgets/khata_totals.dart';
+import 'widgets/khata_person_header.dart';
 
 class KhataDetailsScreen extends ConsumerStatefulWidget {
   const KhataDetailsScreen({
@@ -115,70 +115,50 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
       ],
     ),
     body: SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_person.phone.isNotEmpty) ...[
-                  Text(
-                    _person.phone,
-                    style: Theme.of(context).textTheme.bodyMedium,
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KhataPersonHeader(
+                    person: _person,
+                    painter: widget.painter,
+                    busy: _busy,
+                    onPayment: () => _move(),
+                    onPreviousDue: () => _move(previousDue: true),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text('Hisaab ki history', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: AppSpacing.sm),
+                  AppHistoryDates(
+                    value: _dates,
+                    onChanged: (value) => setState(() {
+                      _dates = value;
+                      _history = _load();
+                    }),
+                  ),
                 ],
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: KhataTotals(
-                      person: _person,
-                      painter: widget.painter,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                AppButton(
-                  label: widget.painter ? 'Payment Karein' : 'Wasooli Karein',
-                  icon: LucideIcons.wallet,
-                  onPressed: _busy || _person.balance <= 0
-                      ? null
-                      : () => _move(),
-                ),
-                if (!widget.painter)
-                  TextButton(
-                    onPressed: _busy ? null : () => _move(previousDue: true),
-                    child: const Text('Purana udhar darj karein'),
-                  ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Hisaab ki history',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                AppHistoryDates(
-                  value: _dates,
-                  onChanged: (value) => setState(() {
-                    _dates = value;
-                    _history = _load();
-                  }),
-                ),
-              ],
+              ),
             ),
           ),
-          Expanded(
-            child: FutureBuilder<List<KhataEntry>>(
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            sliver: FutureBuilder<List<KhataEntry>>(
               future: _history,
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return AppErrorState(
-                    message: 'History load nahi hui.',
-                    onRetry: () => setState(() => _history = _load()),
-                  );
-                }
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const AppLoading();
+                  return const SliverToBoxAdapter(child: AppLoading());
+                }
+                if (snapshot.hasError) {
+                  return SliverToBoxAdapter(
+                    child: AppErrorState(
+                      message: 'History load nahi hui.',
+                      onRetry: () => setState(() => _history = _load()),
+                    ),
+                  );
                 }
                 return KhataHistory(
                   key: ObjectKey(snapshot.data),
