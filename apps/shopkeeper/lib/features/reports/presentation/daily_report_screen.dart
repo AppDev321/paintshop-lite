@@ -8,6 +8,8 @@ import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/models/lite_payment.dart';
 import '../models/lite_report.dart';
+import '../../activation/data/shop_setup_service.dart';
+import '../data/report_export.dart';
 import 'widgets/lite_report_summary.dart';
 import 'widgets/lite_transaction_history.dart';
 
@@ -22,6 +24,7 @@ class DailyReportScreen extends ConsumerStatefulWidget {
 class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   late HistoryDates _dates=HistoryDates.period(widget.history?'Kal':'Aaj');
   bool _showHistory=false;
+  bool _exporting=false;
   LiteTransactionType? _type;
   PaymentMethod? _method;
   late Future<LiteReport> _report=_load();
@@ -40,6 +43,28 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     _report=_load();
     _history=_loadHistory();
   });
+
+  Future<void> _export(String action) async {
+    if (_exporting) return;
+    final start=_start, end=_end;
+    final reportFuture=_report;
+    final setup=ref.read(shopSetupProvider);
+    setState(()=>_exporting=true);
+    try {
+      final report=await reportFuture;
+      final shop=await setup.details();
+      if(!mounted)return;
+      final saved=await ReportExport.run(
+        report,shopName:shop.shopName,start:start,end:end,action:action,
+      );
+      if(mounted && saved)showAppMessage(context,'Report PDF save ho gayi.');
+    }catch(error){
+      if(mounted)showAppMessage(context,
+        'Report export nahi hui. (${error.runtimeType})',isError:true);
+    }finally{
+      if(mounted)setState(()=>_exporting=false);
+    }
+  }
 
   @override
   Widget build(BuildContext context)=>Padding(
@@ -60,6 +85,30 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
       ],selected:{_showHistory},showSelectedIcon:false,
         onSelectionChanged:(value)=>setState(()=>_showHistory=value.first)),
       const SizedBox(height:AppSpacing.md),
+      if(!_showHistory) ...[
+        Align(
+          alignment:Alignment.centerRight,
+          child:PopupMenuButton<String>(
+            enabled:!_exporting,
+            tooltip:'Report PDF, print aur share',
+            onSelected:_export,
+            itemBuilder:(context)=>const [
+              PopupMenuItem(value:'save',child:Text('PDF save karein')),
+              PopupMenuItem(value:'print',child:Text('Print karein')),
+              PopupMenuItem(value:'share',child:Text('PDF share karein')),
+            ],
+            child:Padding(
+              padding:const EdgeInsets.all(AppSpacing.sm),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[
+                Icon(LucideIcons.download,color:Theme.of(context).colorScheme.primary),
+                const SizedBox(width:AppSpacing.sm),
+                Text(_exporting?'Report tayyar ho rahi hai...':'PDF / Print / Share'),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height:AppSpacing.sm),
+      ],
       if(_showHistory) ...[
         Wrap(spacing:AppSpacing.sm,runSpacing:AppSpacing.sm,children:[
           DropdownButton<LiteTransactionType>(
