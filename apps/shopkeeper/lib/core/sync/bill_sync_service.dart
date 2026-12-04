@@ -693,6 +693,8 @@ class BillSyncService {
         o.operation_type,o.entity_id,o.attempt_count,
         b.id AS bill_id,coalesce(b.customer_id,cp.customer_id,cd.customer_id) AS customer_id,
         py.painter_id,
+        w.id AS worker_entity_id,
+        CASE WHEN o.operation_type='confirm_bill' THEN b.worker_id END AS bill_worker_id,
         CASE
           WHEN o.operation_type IN ('confirm_bill','correct_bill','cancel_bill','create_return')
             AND b.id IS NOT NULL THEN 1
@@ -700,6 +702,8 @@ class BillSyncService {
           WHEN o.operation_type='recover_customer' AND cp.id IS NOT NULL THEN 1
           WHEN o.operation_type='add_previous_due' AND cd.id IS NOT NULL THEN 1
           WHEN o.operation_type='pay_painter' AND py.id IS NOT NULL THEN 1
+          WHEN o.operation_type IN ('create_worker','edit_worker','worker_status')
+            AND w.id IS NOT NULL THEN 1
           ELSE 0
         END AS known_scope
       FROM sync_outbox o
@@ -717,6 +721,8 @@ class BillSyncService {
         AND py.id=o.entity_id AND o.operation_type='pay_painter'
       LEFT JOIN expenses e ON e.shop_id=o.shop_id
         AND e.id=o.entity_id AND o.operation_type IN ('create_expense','edit_expense')
+      LEFT JOIN workers w ON w.shop_id=o.shop_id AND w.id=o.entity_id
+        AND o.operation_type IN ('create_worker','edit_worker','worker_status')
       WHERE o.shop_id=?1 AND o.status<>'synced'
     ), painter_scope AS (
       SELECT queue_order,painter_id FROM pending WHERE painter_id IS NOT NULL
@@ -738,6 +744,8 @@ class BillSyncService {
             OR earlier.entity_id=p.entity_id
             OR earlier.bill_id=p.bill_id
             OR earlier.customer_id=p.customer_id
+            OR earlier.worker_entity_id=p.bill_worker_id
+            OR earlier.bill_worker_id=p.worker_entity_id
             OR EXISTS (
               SELECT 1 FROM painter_scope a JOIN painter_scope b ON a.painter_id=b.painter_id
               WHERE a.queue_order=earlier.queue_order AND b.queue_order=p.queue_order

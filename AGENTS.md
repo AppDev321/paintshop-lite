@@ -124,3 +124,6 @@ Sync issue list now resolves shop-scoped local bill numbers, names, amounts, dis
 
 ## Implementation checkpoint — isolate blocked financial uploads
 Sync upload selection can bypass unresolved conflicts and retry cooldowns for known independent bill, return, expense, customer due/recovery and painter payment records. Preserve FIFO for shared bill/entity/customer/painter dependencies and unknown or catalogue scopes; server idempotency and version checks remain unchanged. Transport errors stop the current batch; eligible independent uploads may resume on later runs. Cloud pull still waits for a clean outbox to avoid overwriting unresolved local data. No new schema, comments or test files. Analyzer/build and two-device verification pending.
+
+## Implementation checkpoint — worker dependency isolation
+Runtime diagnostics on emulator identified create_worker as an unknown-scope barrier behind a bill correction conflict. Queue now recognizes create_worker, edit_worker and worker_status using shop-scoped worker records; preserves ordering between worker metadata and bill confirmations referencing that worker, without coupling unrelated bills or old bill corrections to worker metadata. Unknown scopes and cloud pull remain conservative. No data changes. Analyzer/build and replay of existing emulator queue pending.
