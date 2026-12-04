@@ -11,6 +11,7 @@ import '../../../core/widgets/finance_metrics.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/models/bill.dart';
+import '../../dashboard/controllers/dashboard_controller.dart';
 import '../../billing/presentation/screens/bill_details_screen.dart';
 import '../controllers/returns_controller.dart';
 import '../models/return_record.dart';
@@ -122,7 +123,10 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       );
       if (input == null || !mounted) return;
       await controller.save(input);
-      if (mounted) _reload();
+      if (mounted) {
+        ref.invalidate(dashboardProvider);
+        _reload();
+      }
     } catch (e) {
       if (mounted) showAppMessage(context, _message(e), isError: true);
     } finally {
@@ -209,8 +213,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                         child: const Text('Aur dekhein'),
                       );
                     }
-                    final r = rows[i],
-                        color = r.pending > 0 ? colors.error : colors.primary;
+                    final r = rows[i], color = colors.primary;
                     return AppDateGroup(
                       date: r.date,
                       previous: i == 0 ? null : rows[i - 1].date,
@@ -245,7 +248,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Text(
-                                      r.pending > 0 ? 'Pending' : 'Clear',
+                                      r.deduction > 0 ? 'Katoti' : 'Clear',
                                       style: TextStyle(color: color),
                                     ),
                                   ),
@@ -340,6 +343,8 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                   ),
                                   if (r.offset > 0)
                                     ReportMetric('Udhaar adjust', r.offset),
+                                  if (r.deduction > 0)
+                                    ReportMetric('Refund mein katoti', r.deduction),
                                 ],
                               ),
                               const SizedBox(height: AppSpacing.sm),

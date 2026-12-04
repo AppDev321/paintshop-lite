@@ -14,8 +14,13 @@ class LiteReportSummary extends StatelessWidget {
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       _section(context,'Sales',[
         Text('Kul bills: ${r.billCount}'),
+        if(r.correctionAdjustment!=0) ...[
+          AppAmountRow(label:'Original sales',amount:r.originalSales),
+          AppAmountRow(label:'Sale correction (+/-)',amount:r.correctionAdjustment),
+        ],
         AppAmountRow(label:'Kul sale',amount:r.sales,strong:true),
         AppAmountRow(label:'Maal wapsi',amount:r.returns),
+        if(r.returnDeduction>0) AppAmountRow(label:'Refund mein katoti',amount:r.returnDeduction),
         AppAmountRow(label:'Wapsi ke baad sale',amount:r.netSales),
         AppAmountRow(label:'Naya udhar',amount:r.newDue),
         AppAmountRow(label:'Purana udhar darj',amount:r.previousDueAdded),

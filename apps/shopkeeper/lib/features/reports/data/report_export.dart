@@ -65,8 +65,13 @@ Future<Uint8List> _buildReportPdf(_ReportInput input) async {
       pw.Divider(),
       PdfStyle.heading('Sales'),
       pw.Text('Kul bills: ${r.billCount}'),
+      if(r.correctionAdjustment!=0) ...[
+        PdfStyle.amount('Original sales',r.originalSales),
+        PdfStyle.amount('Sale correction (+/-)',r.correctionAdjustment),
+      ],
       PdfStyle.amount('Kul sale',r.sales,bold:true),
       PdfStyle.amount('Maal wapsi',r.returns),
+      if(r.returnDeduction>0) PdfStyle.amount('Refund mein katoti',r.returnDeduction),
       PdfStyle.amount('Wapsi ke baad sale',r.netSales),
       PdfStyle.amount('Naya udhar',r.newDue),
       PdfStyle.amount('Purana udhar darj',r.previousDueAdded),

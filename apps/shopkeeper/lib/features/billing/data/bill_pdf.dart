@@ -144,6 +144,45 @@ class BillPdf {
               ),
             ),
           ),
+          if (bill.corrections.isNotEmpty || bill.returns.isNotEmpty) ...[
+            pw.SizedBox(height: 8),
+            PdfStyle.heading('Updated sale'),
+            if (bill.originalTotal != null)
+              PdfStyle.amount('Original bill', bill.originalTotal!),
+            if (bill.corrections.isNotEmpty)
+              PdfStyle.amount('Correction ke baad bill', s.total),
+            if (bill.returns.isNotEmpty) ...[
+              PdfStyle.amount('Maal wapsi', -bill.returnedValue),
+              PdfStyle.amount('Refund mein katoti', bill.returnDeduction),
+              PdfStyle.amount('Refund diya', bill.returnRefund),
+              PdfStyle.amount('Udhar adjust', bill.returnCredit),
+              PdfStyle.amount('Refund ke baad wasool', bill.netBillReceived),
+              PdfStyle.amount('Wapsi ke baad bill udhar', bill.billDueAfterReturn),
+            ],
+            PdfStyle.total('Final sale',bill.finalSale),
+            if (bill.corrections.isNotEmpty) ...[
+              PdfStyle.heading('Sale correction history'),
+              for (final correction in bill.corrections) ...[
+                pw.Text(correction.date,style:const pw.TextStyle(fontSize:9)),
+                if (correction.beforeTotal!=null) PdfStyle.amount('Pehle',correction.beforeTotal!),
+                if (correction.afterTotal!=null) PdfStyle.amount('Baad mein',correction.afterTotal!),
+                if (correction.additional>0) PdfStyle.amount('Mazeed wasool',correction.additional),
+                if (correction.refund>0) PdfStyle.amount('Correction refund',correction.refund),
+              ],
+            ],
+            if (bill.returns.isNotEmpty) ...[
+              PdfStyle.heading('Maal wapsi history'),
+              for (final returned in bill.returns) ...[
+                pw.Text('${returned.reference} - ${returned.date}',style:const pw.TextStyle(fontSize:9)),
+                for(final item in returned.items)
+                  PdfStyle.amount('${item.name} (${receiptQuantity(item.quantity)} ${item.unit})',item.amount),
+                PdfStyle.amount('Kul wapsi',returned.total),
+                PdfStyle.amount('Refund diya',returned.refund),
+                if(returned.credit>0) PdfStyle.amount('Udhar adjust',returned.credit),
+                if(returned.deduction!=0) PdfStyle.amount('Katoti',returned.deduction),
+              ],
+            ],
+          ],
           pw.SizedBox(height: 16),
           pw.Center(
             child: pw.Text(

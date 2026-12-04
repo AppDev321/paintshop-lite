@@ -72,14 +72,13 @@ class LiteReturnsRepository {
           coalesce((SELECT sum(p.amount) FROM bill_payments p WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid,
           coalesce((SELECT sum(r.credit_offset) FROM returns r WHERE r.shop_id=b.shop_id AND r.bill_id=b.id AND r.status='confirmed'),0) AS credited,
           coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.status='confirmed'),0) AS refunded,
-          (SELECT count(*) FROM painter_commissions c WHERE c.shop_id=b.shop_id AND c.bill_id=b.id AND c.status='confirmed' AND c.amount>0) AS commissions
+          coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'),0) AS correction_refunds
           FROM bills b WHERE b.shop_id=? AND b.id=? AND b.status='confirmed' ''',
         variables:[Variable(d.shopId),Variable(billId)],
       ).getSingleOrNull();
       if(row==null)throw StateError('Bill nahi mila.');
-      if(row.read<int>('commissions')>0)throw StateError('Commission wale bill ki return abhi available nahi.');
       final customer=row.readNullable<String>('customer_id');
-      final due=row.read<int>('total')-row.read<int>('paid')-row.read<int>('credited');
+      final due=row.read<int>('total')-row.read<int>('paid')+row.read<int>('correction_refunds')-row.read<int>('credited');
       var credit=0;
       if(customer!=null && due>0){
         final balance=await _db.customSelect(
@@ -144,15 +143,11 @@ class LiteReturnsRepository {
                AND r.bill_id=b.id AND r.status='confirmed'),0) AS credited,
              coalesce((SELECT sum(amount) FROM refunds f WHERE f.shop_id=b.shop_id
                AND f.bill_id=b.id AND f.status='confirmed'),0) AS refunded,
-             (SELECT count(*) FROM painter_commissions c WHERE c.shop_id=b.shop_id
-               AND c.bill_id=b.id AND c.status='confirmed' AND c.amount>0) AS commissions
+             coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'),0) AS correction_refunds
            FROM bills b WHERE b.shop_id=? AND b.id=? AND b.status='confirmed' ''',
         variables: args,
       ).getSingleOrNull();
       if (bill == null) throw StateError('Bill nahi mila.');
-      if (bill.read<int>('commissions') > 0) {
-        throw StateError('Commission wale bill ki return abhi available nahi.');
-      }
       final available = {for (final item in await _items(d.shopId,billId)) item.id:item};
       final returnId = _uuid.v4();
       final rows = <Map<String,Object?>>[];
@@ -172,11 +167,11 @@ class LiteReturnsRepository {
         });
       }
       final refunded = payments.fold<int>(0,(sum,p)=>sum+p.amount);
-      if (total > 99999999999 || creditOffset + refunded != total) {
-        throw const FormatException('Udhar adjustment aur refund return ke barabar hon.');
+      if (total > 99999999999 || creditOffset + refunded > total) {
+        throw const FormatException('Udhar adjustment aur refund wapsi se zyada nahi ho sakte.');
       }
       final customer = bill.readNullable<String>('customer_id');
-      final billDue = bill.read<int>('total') - bill.read<int>('paid') - bill.read<int>('credited');
+      final billDue = bill.read<int>('total') - bill.read<int>('paid') + bill.read<int>('correction_refunds') - bill.read<int>('credited');
       if (refunded > bill.read<int>('paid') - bill.read<int>('refunded') ||
           creditOffset > (billDue < 0 ? 0 : billDue) ||
           (customer == null && creditOffset != 0)) {

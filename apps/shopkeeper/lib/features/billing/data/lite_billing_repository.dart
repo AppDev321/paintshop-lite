@@ -26,6 +26,54 @@ int _billSubtotal(List<BillLine> lines) {
 
 String _encodeBillPayload(Map<String, Object?> payload) => jsonEncode(payload);
 
+Map<String, dynamic> _historyObject(Object? value) {
+  if (value is! String) return const {};
+  try {
+    final decoded = jsonDecode(value);
+    return decoded is Map<String, dynamic> ? decoded : const {};
+  } on FormatException {
+    return const {};
+  }
+}
+
+int? _historyInt(Object? value) => value is num ? value.toInt() : null;
+
+List<ReceiptCorrectionItem> _historyItems(Object? value) {
+  if (value is! List) return const [];
+  return [
+    for (final item in value)
+      if (item is Map && item['product_name'] is String &&
+          (item['quantity_milli'] is num || item['quantity'] is num) &&
+          (item['sale_rate'] is num || item['unit_rate'] is num))
+        ReceiptCorrectionItem(
+          item['product_name'] as String,
+          item['unit_name']?.toString() ?? '',
+          _historyInt(item['quantity_milli']) ??
+              ((item['quantity'] as num) * 1000).round(),
+          _historyInt(item['sale_rate']) ?? _historyInt(item['unit_rate'])!,
+        ),
+  ];
+}
+
+List<ReceiptCorrection> _decodeCorrections(List<Map<String, Object?>> rows) {
+  return rows.map((row) {
+    final before = _historyObject(row['before_data']);
+    final after = _historyObject(row['after_data']);
+    final extra = after['additional_payment'];
+    final refund = after['correction_refund'];
+    return ReceiptCorrection(
+      date: receiptHistoryTime(row['created_at']?.toString() ?? ''),
+      reason: row['reason']?.toString() ?? '',
+      beforeTotal: _historyInt(before['total']),
+      afterTotal: _historyInt(after['total']),
+      beforeItems: _historyItems(before['items']),
+      afterItems: _historyItems(after['items']),
+      additional: extra is Map ? _historyInt(extra['amount']) ?? 0 : 0,
+      refund: refund is Map ? _historyInt(refund['amount']) ?? 0 : 0,
+    );
+  }).toList();
+}
+
 class LiteBillingRepository {
   LiteBillingRepository(this._db, this._setup, this._guard);
 
@@ -503,7 +551,8 @@ class LiteBillingRepository {
         SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.total,
           b.status,b.confirmed_at,b.previous_due,
           coalesce((SELECT sum(p.amount) FROM bill_payments p
-            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0) AS paid,
+            WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0)
+          -coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'),0) AS paid,
           coalesce((SELECT sum(p.amount) FROM customer_payments p
             WHERE p.shop_id=b.shop_id AND p.source_bill_id=b.id AND p.status='confirmed'),0) AS recovery
         FROM bills b WHERE b.shop_id=?1 AND b.status IN ('confirmed','cancelled')
@@ -563,6 +612,9 @@ class LiteBillingRepository {
            UNION ALL
            SELECT payment_method,amount,status,1 AS recovery,created_at,id
            FROM customer_payments WHERE shop_id=?1 AND source_bill_id=?2
+           UNION ALL
+           SELECT payment_method,-amount,status,2 AS recovery,created_at,id
+           FROM refunds WHERE shop_id=?1 AND bill_id=?2 AND return_id IS NULL
            ORDER BY recovery,created_at,id''',
         variables: args,
       ).get();
@@ -585,7 +637,7 @@ class LiteBillingRepository {
             : 'Online';
         payments.add(
           ReceiptPayment(
-            recovery ? '$method - Purana udhar' : method,
+            recovery ? '$method - Purana udhar' : amount<0?'$method - Correction refund':method,
             amount,
             status,
           ),
@@ -607,7 +659,54 @@ class LiteBillingRepository {
                     )
                     .getSingle())
                 .read<int>('due');
+      final auditRows = await _db.customSelect(
+        '''SELECT before_data,after_data,reason,created_at FROM audit_history
+           WHERE shop_id=?1 AND entity_id=?2 AND entity_type='bill' AND action='correct_bill'
+           ORDER BY created_at,id''',
+        variables: args,
+      ).get();
+      final corrections = await compute(_decodeCorrections,
+        auditRows.map((r) => r.data).toList());
+      final returnRows = await _db.customSelect(
+        '''SELECT r.id,r.business_date,r.total,r.credit_offset,r.notes,
+           coalesce((SELECT sum(f.amount) FROM refunds f
+             WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0) AS refunded
+           FROM returns r WHERE r.shop_id=?1 AND r.bill_id=?2 AND r.status='confirmed'
+           ORDER BY r.created_at,r.id''',
+        variables: args,
+      ).get();
+      final returnedItems = <String,List<ReceiptReturnedItem>>{};
+      if (returnRows.isNotEmpty) {
+        final itemRows = await _db.customSelect(
+          '''SELECT ri.return_id,i.id,i.product_name,i.unit_name,
+             i.quantity_milli AS sold,ri.quantity_milli,ri.amount
+             FROM return_items ri
+             JOIN returns r ON r.shop_id=ri.shop_id AND r.id=ri.return_id
+             JOIN bill_items i ON i.shop_id=ri.shop_id AND i.id=ri.bill_item_id
+             WHERE r.shop_id=?1 AND r.bill_id=?2 AND r.status='confirmed'
+             ORDER BY i.sort_order,ri.id''', variables: args,
+        ).get();
+        for (final item in itemRows) {
+          returnedItems.putIfAbsent(item.read<String>('return_id'), () => []).add(
+            ReceiptReturnedItem(item.read<String>('id'),item.read<String>('product_name'),
+              item.read<String>('unit_name'),item.read<int>('sold'),
+              item.read<int>('quantity_milli'),item.read<int>('amount')),
+          );
+        }
+      }
+      final returns = returnRows.map((r) {
+        final id = r.read<String>('id');
+        final date = r.read<String>('business_date');
+        return ReceiptReturn(
+          reference: 'WAP-${date.replaceAll('-', '')}-${id.replaceAll('-', '').substring(0,6).toUpperCase()}',
+          date: date, reason: r.readNullable<String>('notes') ?? '',
+          total: r.read<int>('total'), credit: r.read<int>('credit_offset'),
+          refund: r.read<int>('refunded'), items: returnedItems[id] ?? const [],
+        );
+      }).toList();
       return BillReceipt(
+        corrections: corrections,
+        returns: returns,
         customerCurrentDue: currentDue,
         summary: BillSummary(
           id: id,
@@ -650,8 +749,11 @@ class LiteBillingRepository {
     String id, {
     required int version,
     required int discount,
+    List<BillLine>? lines,
+    LitePayment? additional,
+    LitePayment? refund,
     String? reason,
-  }) => _changeBill(id, version: version, discount: discount, reason: reason);
+  }) => _changeBill(id, version: version, discount: discount, lines: lines, additional:additional, refund:refund, reason: reason);
 
   Future<void> cancelBill(
     String id, {
@@ -663,16 +765,42 @@ class LiteBillingRepository {
     String id, {
     required int version,
     int? discount,
+    List<BillLine>? lines,
+    LitePayment? additional,
+    LitePayment? refund,
     String? reason,
   }) async {
     final d = await _setup.details();
     await _guard.requireWrite(shopId: d.shopId);
     final cancel = discount == null;
+    final extra = additional?.amount ?? 0;
+    final refundAmount = refund?.amount ?? 0;
+    if ((additional!=null && (extra<=0 || extra>99999999999)) ||
+        (refund!=null && (refundAmount<=0 || refundAmount>99999999999)) ||
+        (extra>0 && refundAmount>0) || (cancel && (extra>0 || refundAmount>0))) {
+      throw const FormatException('Payment adjustment check karein.');
+    }
     final note = reason?.trim();
+    if ((note?.length ?? 0) > 300) {
+      throw const FormatException('Wajah 300 haroof se zyada nahi ho sakti.');
+    }
+    final snapshots = lines == null ? null : List<BillLine>.of(lines);
+    if (snapshots != null && (cancel || snapshots.isEmpty ||
+        snapshots.length > 1000 || snapshots.any((line) =>
+          line.quantity <= 0 || line.quantity > 999999999 ||
+          line.rate <= 0 || line.rate > 999999999 ||
+          line.product.name.trim().isEmpty || line.product.name.trim().length > 300 ||
+          line.product.unit.trim().isEmpty || line.product.unit.trim().length > 120))) {
+      throw const FormatException('Bill ki tafseel sahi likhein.');
+    }
+    final updatedSubtotal = snapshots == null
+        ? null : await compute(_billSubtotal, snapshots);
     if (cancel && (note == null || note.isEmpty)) {
       throw const FormatException('Bill cancel karne ki wajah likhein.');
     }
-    final now = DateTime.now().toUtc().toIso8601String();
+    final clock = DateTime.now().toUtc();
+    final now = clock.toIso8601String();
+    final adjustmentDate=clock.add(const Duration(hours:5)).toIso8601String().substring(0,10);
     await _db.transaction(() async {
       final shop = await _db
           .customSelect(
@@ -702,53 +830,87 @@ class LiteBillingRepository {
         '''SELECT
           coalesce((SELECT sum(amount) FROM bill_payments
             WHERE shop_id=?1 AND bill_id=?2 AND status='confirmed'),0) AS paid,
-          (SELECT count(*) FROM returns WHERE shop_id=?1 AND bill_id=?2
-            AND status='confirmed') AS returned,
-          (SELECT count(*) FROM refunds WHERE shop_id=?1 AND bill_id=?2
-            AND status='confirmed') AS refunded,
+          (SELECT count(*) FROM returns WHERE shop_id=?1 AND bill_id=?2) AS returned,
+          (SELECT count(*) FROM refunds WHERE shop_id=?1 AND bill_id=?2 AND return_id IS NOT NULL) AS refunded,
+          coalesce((SELECT sum(amount) FROM refunds WHERE shop_id=?1 AND bill_id=?2 AND return_id IS NULL AND status='confirmed'),0) AS correction_refunds,
           (SELECT count(*) FROM painter_commissions WHERE shop_id=?1
             AND bill_id=?2 AND status='confirmed' AND amount>0) AS commissions''',
         variables: args,
       ).getSingle();
       if (linked.read<int>('returned') != 0 ||
-          linked.read<int>('refunded') != 0 ||
-          linked.read<int>('commissions') != 0) {
-        throw StateError(
-          'Return ya commission wale bill ki correction abhi available nahi.',
-        );
+          linked.read<int>('refunded') != 0) {
+        throw StateError('Return ya refund wale bill ki correction available nahi.');
       }
-      final paid = linked.read<int>('paid');
+      if (cancel && linked.read<int>('commissions') != 0) {
+        throw StateError('Commission wala bill cancel nahi ho sakta.');
+      }
+      final grossPaid = linked.read<int>('paid');
+      final paid = grossPaid-linked.read<int>('correction_refunds');
+      if(cancel && grossPaid>0)throw StateError('Payment history wala bill cancel nahi ho sakta.');
       final oldTotal = bill.read<int>('total');
-      final subtotal = bill.read<int>('subtotal');
+      final subtotal = updatedSubtotal ?? bill.read<int>('subtotal');
       if (discount != null && (discount < 0 || discount > subtotal)) {
         throw const FormatException('Discount sahi likhein.');
       }
       final newTotal = cancel ? 0 : subtotal - discount;
-      if (newTotal < paid) {
-        throw StateError('Pehle actual refund darj karna zaroori hai.');
+      if (paid<0 || refundAmount!=(paid>newTotal?paid-newTotal:0) ||
+          extra>(newTotal>paid?newTotal-paid:0)) {
+        throw StateError('Payment adjustment dobara check karein.');
       }
+      final adjustedPaid=paid+extra-refundAmount;
       final customer = bill.readNullable<String>('customer_id');
-      if (!cancel && customer == null && newTotal != paid) {
-        throw StateError('Udhar ke liye customer zaroori hai.');
+      if (!cancel && customer == null && newTotal != adjustedPaid) {
+        throw StateError('Cash customer ka bill poora ada karein.');
       }
-      if (customer != null && newTotal < oldTotal) {
-        final due = await _db
-            .customSelect(
-              "SELECT ${customerDueSql('?1', '?2')} AS due",
-              variables: [Variable(d.shopId), Variable(customer)],
-            )
-            .getSingle();
-        if (due.read<int>('due') < oldTotal - newTotal) {
+      if (customer != null) {
+        final due = await _db.customSelect(
+          "SELECT ${customerDueSql('?1', '?2')} AS due",
+          variables: [Variable(d.shopId), Variable(customer)],
+        ).getSingle();
+        if (due.read<int>('due')+newTotal-oldTotal-extra+refundAmount<0) {
           throw StateError('Customer ki wasooli pehle check karein.');
         }
       }
-      if (!cancel && discount == bill.read<int>('discount')) return;
+      if (!cancel && snapshots == null && discount == bill.read<int>('discount') && extra==0 && refundAmount==0) return;
+      final adjustment=<String,Object?>{
+        if(extra>0 || refundAmount>0) ...{
+          'id':_uuid.v4(),'shop_id':d.shopId,'device_id':d.deviceId,
+          'bill_id':id,'amount':extra>0?extra:refundAmount,
+          'payment_method':(additional??refund)!.method.name,
+          'business_date':adjustmentDate,'created_at':now,'updated_at':now,
+          'notes':'Sale correction',
+        },
+      };
+      if(adjustment.isNotEmpty && adjustmentDate.compareTo(bill.read<String>('business_date'))<0) {
+        throw StateError('Payment ki tareekh check karein.');
+      }
+      final replacement = <Map<String,Object?>>[];
+      final previousItems = snapshots == null ? null : (await _db.customSelect(
+        'SELECT * FROM bill_items WHERE shop_id=? AND bill_id=? ORDER BY sort_order,id',
+        variables:args,
+      ).get()).map((row)=>row.data).toList();
+      if (snapshots != null) {
+        for (var i=0;i<snapshots.length;i++) {
+          final line=snapshots[i];
+          final product=line.product;
+          replacement.add({
+            'id':_uuid.v4(),'shop_id':d.shopId,'bill_id':id,
+            'product_variant_id':product.id.isEmpty?null:product.id,
+            'product_name':product.name,'brand_name':product.brand,
+            'size':product.size,'color':product.color,'grade':product.grade,
+            'unit_name':product.unit,'quantity_milli':line.quantity,
+            'sale_rate':line.rate,'total_amount':line.total,'sort_order':i,
+            'created_at':now,'updated_at':now,
+          });
+        }
+      }
       final changes = <String, Object?>{
         if (cancel) ...{
           'status': 'cancelled',
           'cancelled_at': now,
           'cancellation_reason': note,
         } else ...{
+          if (snapshots != null) 'subtotal': subtotal,
           'discount': discount,
           'total': newTotal,
         },
@@ -759,8 +921,19 @@ class LiteBillingRepository {
         "UPDATE bills SET ${changes.keys.map((key) => '$key=?').join(',')} WHERE shop_id=? AND id=? AND version=? AND status='confirmed'",
         [...changes.values, d.shopId, id, version],
       );
+      if (snapshots != null) {
+        await _db.customStatement('DELETE FROM bill_items WHERE shop_id=? AND bill_id=?',
+          [d.shopId,id]);
+        for (final row in replacement) {
+          await _insert('bill_items',row);
+        }
+      }
+      if (extra>0) await _insert('bill_payments',adjustment);
+      if (refundAmount>0) await _insert('refunds',adjustment);
       final before = <String, Object?>{
         'status': 'confirmed',
+        'subtotal': bill.read<int>('subtotal'),
+        if (previousItems != null) 'items':previousItems,
         'discount': bill.read<int>('discount'),
         'total': oldTotal,
         'version': version,
@@ -774,26 +947,38 @@ class LiteBillingRepository {
         'entity_type': 'bill',
         'entity_id': id,
         'action': action,
-        'before_data': jsonEncode(before),
-        'after_data': jsonEncode(changes),
+        'before_data': await compute(_encodeBillPayload, before),
+        'after_data': await compute(_encodeBillPayload, <String,Object?>{
+          ...changes,
+          if (snapshots != null) 'items':replacement,
+          if (extra>0) 'additional_payment':adjustment,
+          if (refundAmount>0) 'correction_refund':adjustment,
+        }),
         'reason': note,
         'created_at': now,
         'updated_at': now,
       });
       if (shop.read<String>('connectivity_mode') == 'online_offline') {
+        final payload = await compute(_encodeBillPayload, <String,Object?>{
+          'bill_id': id,
+          'expected_version': version,
+          'changes': changes,
+          if (snapshots != null) 'items':replacement,
+          if (extra>0) 'additional_payment':adjustment,
+          if (refundAmount>0) 'correction_refund':adjustment,
+          'reason': note,
+          'audit_id': auditId,
+        });
+        if (utf8.encode(payload).length > 250000) {
+          throw const FormatException('Bill correction ki tafseel bohat zyada hai.');
+        }
         await _insert('sync_outbox', {
           'id': _uuid.v4(),
           'shop_id': d.shopId,
           'operation_type': action,
           'entity_id': id,
           'created_at': now,
-          'payload': jsonEncode({
-            'bill_id': id,
-            'expected_version': version,
-            'changes': changes,
-            'reason': note,
-            'audit_id': auditId,
-          }),
+          'payload': payload,
         });
       }
     });

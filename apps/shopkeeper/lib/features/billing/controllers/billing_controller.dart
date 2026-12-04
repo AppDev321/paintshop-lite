@@ -128,8 +128,23 @@ class BillRecordsController {
   );
 
   Future<BillReceipt> receipt(String id) => _repo.receipt(id);
-  Future<void> correctBill(String id,int version,int discount,{String? reason}) =>
-      _repo.correctBill(id,version:version,discount:discount,reason:reason);
+  Future<void> correctBill(
+    String id,
+    int version,
+    int discount, {
+    List<BillLine>? lines,
+    LitePayment? additional,
+    LitePayment? refund,
+    String? reason,
+  }) => _repo.correctBill(
+    id,
+    version: version,
+    discount: discount,
+    lines: lines,
+    additional: additional,
+    refund: refund,
+    reason: reason,
+  );
 
   Future<void> cancelBill(String id,int version,String reason) =>
       _repo.cancelBill(id,version:version,reason:reason);

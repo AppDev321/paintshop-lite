@@ -8,6 +8,7 @@ enum LiteTransactionType {
 class LiteReport {
   const LiteReport({
     required this.sales,
+    this.correctionAdjustment = 0,
     required this.billCount,
     required this.billReceived,
     required this.recovery,
@@ -15,6 +16,7 @@ class LiteReport {
     required this.previousDueAdded,
     required this.returns,
     required this.returnCredit,
+    this.returnDeduction = 0,
     required this.refunds,
     required this.expenses,
     required this.commissionEarned,
@@ -29,7 +31,9 @@ class LiteReport {
   final int returns, returnCredit, refunds, expenses, commissionEarned, commissionPaid;
   final int cashReceived, onlineReceived, cashPaid, onlinePaid;
 
-  int get netSales => sales - returns;
+  final int returnDeduction, correctionAdjustment;
+  int get originalSales => sales - correctionAdjustment;
+  int get netSales => sales - returns + returnDeduction;
   int get received => billReceived + recovery;
   int get paid => expenses + commissionPaid + refunds;
   int get netMoneyMovement => received - paid;

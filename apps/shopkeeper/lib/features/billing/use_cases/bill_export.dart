@@ -78,6 +78,23 @@ class BillExport {
       ..writeln('Total: Rs. ${Money.format(s.total)}')
       ..writeln('Wasool: Rs. ${Money.format(s.paid)}')
       ..writeln('Baqi udhaar: Rs. ${Money.format(s.due)}');
+    if (bill.corrections.isNotEmpty || bill.returns.isNotEmpty) {
+      if (bill.originalTotal != null) text.writeln('Original bill: Rs. ${Money.format(bill.originalTotal!)}');
+      text.writeln('Correction ke baad bill: Rs. ${Money.format(s.total)}');
+      if (bill.returns.isNotEmpty) {
+        text
+          ..writeln('Maal wapsi: Rs. ${Money.format(bill.returnedValue)}')
+          ..writeln('Refund diya: Rs. ${Money.format(bill.returnRefund)}')
+          ..writeln('Refund mein katoti: Rs. ${Money.format(bill.returnDeduction)}')
+          ..writeln('Udhar adjust: Rs. ${Money.format(bill.returnCredit)}')
+          ..writeln('Refund ke baad wasool: Rs. ${Money.format(bill.netBillReceived)}')
+          ..writeln('Wapsi ke baad bill udhar: Rs. ${Money.format(bill.billDueAfterReturn)}');
+        for (final returned in bill.returns) {
+          text.writeln('${returned.reference}: Rs. ${Money.format(returned.total)}');
+        }
+      }
+      text.writeln('Final sale: Rs. ${Money.format(bill.finalSale)}');
+    }
     await Clipboard.setData(ClipboardData(text: text.toString()));
   }
 }

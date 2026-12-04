@@ -588,6 +588,23 @@ class BillSyncService {
         }
         for (final rawChange in response['changes'] as List) {
           final change = Map<String, dynamic>.from(rawChange as Map);
+          if (change['action'] == 'delete' &&
+              change['entity_type'] == 'bill_items') {
+            final id = change['entity_id'];
+            final version = change['version'];
+            if (id is! String ||
+                id.length != 36 ||
+                version is! int ||
+                version < 1 ||
+                change['row'] != null) {
+              throw StateError('Invalid bill item deletion');
+            }
+            await _db.customStatement(
+              'DELETE FROM bill_items WHERE shop_id=? AND id=? AND version<=?',
+              [d.shopId, id, version],
+            );
+            continue;
+          }
           if (change['action'] != 'upsert') {
             throw StateError(
               'Unsupported cloud deletion; manual review required',

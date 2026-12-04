@@ -36,6 +36,11 @@ class DashboardSummary extends StatelessWidget {
             ReportMetric('Kharchay',r.expenses,color:colors.error),
             ReportMetric('Maal wapsi',r.returns),
           ]),
+          if(r.correctionAdjustment!=0) ...[
+            const SizedBox(height:AppSpacing.sm),
+            AppAmountRow(label:'Sale correction (+/-)',amount:r.correctionAdjustment),
+            Text('Kul sale mein correction ka farq shamil hai.',style:theme.textTheme.bodySmall),
+          ],
         ]),
       )),
       const SizedBox(height:AppSpacing.md),
