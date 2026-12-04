@@ -47,7 +47,7 @@ class SaleHistoryCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(billDateTime(bill), style: theme.textTheme.bodySmall),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -79,7 +79,7 @@ class SaleHistoryCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               ReportMetrics(
                 items: [
                   ReportMetric('Kul bill', bill.total),

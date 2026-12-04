@@ -29,31 +29,18 @@ class ReportMetrics extends StatelessWidget {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final columns = items.length == 1
             ? 1
-            : items.length >= 3 && constraints.maxWidth >= 318 * scale
+            : items.length >= 3 && constraints.maxWidth >= 376 * scale
             ? 3
             : constraints.maxWidth >= 220 * scale
             ? 2
             : 1;
-        return Column(
+        final width = (constraints.maxWidth - AppSpacing.sm * (columns - 1)) / columns;
+        return Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
-            for (var start = 0; start < items.length; start += columns) ...[
-              if (start > 0) const SizedBox(height: AppSpacing.sm),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var index = 0; index < columns; index++) ...[
-                      if (index > 0) const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: start + index < items.length
-                            ? _MetricTile(item: items[start + index])
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+            for (final item in items)
+              SizedBox(width: width, child: _MetricTile(item: item)),
           ],
         );
       },
@@ -72,6 +59,7 @@ class _MetricTile extends StatelessWidget {
         ? theme.colorScheme.onSurfaceVariant
         : item.color ?? theme.colorScheme.onSurface;
     return Container(
+      constraints: BoxConstraints(minHeight: 64 * MediaQuery.textScalerOf(context).scale(14) / 14),
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         color:
@@ -85,7 +73,6 @@ class _MetricTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(item.label, style: theme.textTheme.bodySmall),
-          const Spacer(),
           const SizedBox(height: AppSpacing.xs),
           Text(
             item.isCount

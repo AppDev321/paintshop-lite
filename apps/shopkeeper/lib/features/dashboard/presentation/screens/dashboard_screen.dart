@@ -14,6 +14,7 @@ import '../../../billing/presentation/screens/bill_history_screen.dart';
 import '../../../subscription/data/license_lifecycle_state.dart';
 import '../../../subscription/domain/shop_license.dart';
 import '../../../../core/sync/sync_status_card.dart';
+import '../../../../core/sync/sync_status_provider.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -40,12 +41,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       ref.invalidate(dashboardProvider);
+      ref.invalidate(syncStatusProvider);
     }
   }
 
   Future<void> _refresh() async {
     try {
       ref.invalidate(dashboardProvider);
+      ref.invalidate(syncStatusProvider);
       await ref.read(dashboardProvider.future);
     } catch (_) {}
   }

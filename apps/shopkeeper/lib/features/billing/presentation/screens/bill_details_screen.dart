@@ -199,12 +199,12 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     child: Text('${item.name}: ${receiptQuantity(item.quantity)} ${item.unit} × Rs. ${Money.format(item.rate)}'),
   );
 
-  Widget _history(String title, List<Widget> children) => Card(
-    margin: EdgeInsets.zero,
-    child: ExpansionTile(title: Text(title), childrenPadding:
-      const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
-      children: children),
-  );
+  Widget _history(String title, List<Widget> Function() children) =>
+      _ReceiptHistorySection(
+        key: ValueKey(title),
+        title: title,
+        children: children,
+      );
 
   Future<void> _copy(BuildContext context) async {
     try {
@@ -296,7 +296,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           AppAmountRow(label: 'Final sale', amount: bill.finalSale, strong: true),
         ]),
         const SizedBox(height: AppSpacing.sm),
-        _history('Payment ki tafseel (${bill.payments.length})', [
+        _history('Payment ki tafseel (${bill.payments.length})', () => [
           for (final payment in bill.payments) ...[
             AppAmountRow(
               label: payment.status == 'confirmed' ? payment.method : '${payment.method} (${payment.status})',
@@ -312,7 +312,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
         ]),
         if (bill.customerCurrentDue != null) ...[
           const SizedBox(height: AppSpacing.sm),
-          _history('Customer khata', [
+          _history('Customer khata', () => [
             if (s.previousDue != null)
               AppAmountRow(label: 'Sale se pehle udhar', amount: s.previousDue!),
             if (s.oldRecovery > 0)
@@ -322,7 +322,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
         ],
         if (bill.commissions.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
-          _history('Painter commission', [
+          _history('Painter commission', () => [
             for (final commission in bill.commissions)
               AppAmountRow(label: commission.name, amount: commission.amount),
             AppAmountRow(label: 'Kul commission',
@@ -331,7 +331,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
         ],
         if (bill.corrections.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
-          _history('Sale correction (${bill.corrections.length})', [
+          _history('Sale correction (${bill.corrections.length})', () => [
             for (final correction in bill.corrections.reversed) ...[
               const Divider(),
               Align(alignment: Alignment.centerLeft, child: Text(correction.date)),
@@ -357,7 +357,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
         ],
         if (bill.returns.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
-          _history('Maal wapsi (${bill.returns.length})', [
+          _history('Maal wapsi (${bill.returns.length})', () => [
             for (final record in bill.returns.reversed) ...[
               const Divider(),
               Text(record.reference, style: theme.textTheme.titleSmall),
@@ -394,6 +394,37 @@ class _ReceiptContentState extends State<_ReceiptContent> {
       ],
     );
   }
+}
+
+class _ReceiptHistorySection extends StatefulWidget {
+  const _ReceiptHistorySection({
+    super.key,
+    required this.title,
+    required this.children,
+  });
+
+  final String title;
+  final List<Widget> Function() children;
+
+  @override
+  State<_ReceiptHistorySection> createState() => _ReceiptHistorySectionState();
+}
+
+class _ReceiptHistorySectionState extends State<_ReceiptHistorySection> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    child: ExpansionTile(
+      title: Text(widget.title),
+      onExpansionChanged: (value) => setState(() => _expanded = value),
+      childrenPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.md, 0, AppSpacing.md, AppSpacing.md,
+      ),
+      children: _expanded ? widget.children() : const [],
+    ),
+  );
 }
 
 class _CancelBillForm extends StatefulWidget {
