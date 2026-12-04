@@ -225,7 +225,7 @@ class LiteReturnsRepository {
   Future<List<ReturnRecord>> list({String search='',int offset=0,String startDate='',String endDate=''}) async {
     final d = await _setup.details();
     final rows = await _db.customSelect(
-      '''SELECT r.id,r.bill_id,b.bill_number,r.business_date,r.notes,r.total,r.credit_offset,
+      '''SELECT r.id,r.bill_id,b.bill_number,r.business_date,r.created_at,r.notes,r.total,r.credit_offset,
          coalesce((SELECT sum(f.amount) FROM refunds f
            WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0) AS refunded
          FROM returns r JOIN bills b ON b.shop_id=r.shop_id AND b.id=r.bill_id
@@ -241,7 +241,8 @@ class LiteReturnsRepository {
       r.read<String>('bill_number'),r.read<String>('business_date'),
       r.readNullable<String>('notes')??'',r.read<int>('total'),
       r.read<int>('credit_offset'),r.read<int>('refunded'),
-      r.read<int>('total')-r.read<int>('credit_offset')-r.read<int>('refunded'))).toList();
+      r.read<int>('total')-r.read<int>('credit_offset')-r.read<int>('refunded'),
+      createdAt:r.read<String>('created_at'))).toList();
   }
 
   Future<void> _insert(String table, Map<String,Object?> row) =>

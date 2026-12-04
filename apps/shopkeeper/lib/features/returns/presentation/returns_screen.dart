@@ -10,6 +10,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/finance_metrics.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../../core/utils/shop_date_time.dart';
 import '../../billing/models/bill.dart';
 import '../../dashboard/controllers/dashboard_controller.dart';
 import '../../billing/presentation/screens/bill_details_screen.dart';
@@ -265,10 +266,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                                   const SizedBox(width: AppSpacing.xs),
                                   Expanded(
                                     child: Text(
-                                      MaterialLocalizations.of(context)
-                                          .formatMediumDate(
-                                            DateTime.parse(r.date),
-                                          ),
+                                      shopDateTime(r.createdAt, businessDate: r.date),
                                       style: theme.textTheme.bodySmall,
                                     ),
                                   ),

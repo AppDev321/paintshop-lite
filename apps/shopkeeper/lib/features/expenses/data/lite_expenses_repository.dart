@@ -28,7 +28,7 @@ class LiteExpensesRepository {
     final term = search.trim().toLowerCase();
     final rows = await _db
         .customSelect(
-          '''SELECT id,description,business_date,amount,payment_method,version,status
+          '''SELECT id,description,business_date,created_at,amount,payment_method,version,status
          FROM expenses WHERE shop_id=?1
          AND (instr(lower(description),?2)>0 OR instr(business_date,?2)>0)
          AND (?3='' OR business_date>=?3) AND (?4='' OR business_date<=?4)
@@ -49,6 +49,7 @@ class LiteExpensesRepository {
     id: row.read<String>('id'),
     description: row.read<String>('description'),
     date: row.read<String>('business_date'),
+    createdAt: row.read<String>('created_at'),
     amount: row.read<int>('amount'),
     method: PaymentMethod.values.byName(row.read<String>('payment_method')),
     version: row.read<int>('version'),

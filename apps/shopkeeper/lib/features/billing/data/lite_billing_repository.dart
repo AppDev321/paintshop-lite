@@ -640,6 +640,7 @@ class LiteBillingRepository {
             recovery ? '$method - Purana udhar' : amount<0?'$method - Correction refund':method,
             amount,
             status,
+            createdAt: payment.read<String>('created_at'),
           ),
         );
       }
@@ -668,7 +669,7 @@ class LiteBillingRepository {
       final corrections = await compute(_decodeCorrections,
         auditRows.map((r) => r.data).toList());
       final returnRows = await _db.customSelect(
-        '''SELECT r.id,r.business_date,r.total,r.credit_offset,r.notes,
+        '''SELECT r.id,r.business_date,r.created_at,r.total,r.credit_offset,r.notes,
            coalesce((SELECT sum(f.amount) FROM refunds f
              WHERE f.shop_id=r.shop_id AND f.return_id=r.id AND f.status='confirmed'),0) AS refunded
            FROM returns r WHERE r.shop_id=?1 AND r.bill_id=?2 AND r.status='confirmed'
@@ -699,7 +700,8 @@ class LiteBillingRepository {
         final date = r.read<String>('business_date');
         return ReceiptReturn(
           reference: 'WAP-${date.replaceAll('-', '')}-${id.replaceAll('-', '').substring(0,6).toUpperCase()}',
-          date: date, reason: r.readNullable<String>('notes') ?? '',
+          date: date, createdAt: r.read<String>('created_at'),
+          reason: r.readNullable<String>('notes') ?? '',
           total: r.read<int>('total'), credit: r.read<int>('credit_offset'),
           refund: r.read<int>('refunded'), items: returnedItems[id] ?? const [],
         );
@@ -987,7 +989,7 @@ class LiteBillingRepository {
   Future<List<BillLine>> _lines(String shop, String billId) async {
     final rows = await _db
         .customSelect(
-          '''SELECT product_variant_id,product_name,brand_name,size,color,grade,unit_name,
+          '''SELECT id,product_variant_id,product_name,brand_name,size,color,grade,unit_name,
                 quantity_milli,sale_rate FROM bill_items
          WHERE shop_id=? AND bill_id=? ORDER BY sort_order,id''',
           variables: [Variable(shop), Variable(billId)],
@@ -996,6 +998,7 @@ class LiteBillingRepository {
     return rows
         .map(
           (row) => BillLine(
+            itemId: row.read<String>('id'),
             product: ProductItem(
               id: row.readNullable<String>('product_variant_id') ?? '',
               name: row.read<String>('product_name'),

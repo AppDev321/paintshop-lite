@@ -9,7 +9,10 @@ class LiteExpense {
     required this.method,
     required this.version,
     required this.cancelled,
+    this.createdAt,
   });
+
+  final String? createdAt;
 
   final String id, description, date;
   final int amount, version;

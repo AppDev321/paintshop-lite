@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_spacing.dart';
+import '../utils/shop_date_time.dart';
 import '../widgets/app_feedback.dart';
 import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
@@ -119,7 +120,7 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
                   ),
                 if (value.lastSyncedAt != null)
                   Text(
-                    'Aakhri sync: ${_formatDate(value.lastSyncedAt!)}',
+                    'Aakhri sync: ${shopDateTime(value.lastSyncedAt)}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 if (outstanding > 0) ...[
@@ -149,9 +150,4 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
     );
   }
 
-  String _formatDate(String value) {
-    final date = DateTime.tryParse(value)?.toLocal();
-    if (date == null) return value;
-    return '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-  }
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/money.dart';
+import '../../../core/utils/shop_date_time.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/app_amount_row.dart';
@@ -264,7 +265,7 @@ class _ExpenseCard extends StatelessWidget {
               spacing: AppSpacing.md,
               runSpacing: AppSpacing.xs,
               children: [
-                Text(expense.date, style: theme.textTheme.bodySmall),
+                Text(shopDateTime(expense.createdAt, businessDate: expense.date), style: theme.textTheme.bodySmall),
                 Text(expense.method == PaymentMethod.cash ? 'Cash' : 'Online'),
                 if (expense.cancelled) const Text('Cancel'),
               ],

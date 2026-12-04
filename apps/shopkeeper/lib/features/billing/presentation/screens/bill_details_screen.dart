@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/shop_date_time.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../controllers/billing_controller.dart';
@@ -16,7 +16,7 @@ import '../../../dashboard/controllers/dashboard_controller.dart';
 import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_correction_form.dart';
 import '../../../../core/widgets/app_amount_row.dart';
-import '../../../../core/widgets/finance_metrics.dart';
+
 
 final billReceiptProvider = FutureProvider.autoDispose
     .family<BillReceipt, String>(
@@ -183,60 +183,10 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     }
   }
 
-  Widget _amount(
-    BuildContext context,
-    String label,
-    int amount, {
-    bool strong = false,
-  }) => AppAmountRow(label: label, amount: amount, strong: strong);
-
-  Widget _highlight(
-    BuildContext context,
-    String label,
-    int amount, {
-    required bool warning,
-  }) {
-    final color = amount == 0
-        ? Theme.of(context).colorScheme.primary
-        : warning
-        ? AppColors.warningText
-        : AppColors.errorText;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: amount == 0
-            ? Theme.of(context).colorScheme.primaryContainer
-            : warning
-            ? AppColors.warningSurface
-            : AppColors.errorSurface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(color: color, fontWeight: FontWeight.w600),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Flexible(
-            child: Text(
-              'Rs. ${Money.format(amount)}',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(color: color, fontWeight: FontWeight.w700),
-              textAlign: TextAlign.end,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _card(List<Widget> children) => Card(
     margin: EdgeInsets.zero,
     child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -245,29 +195,16 @@ class _ReceiptContentState extends State<_ReceiptContent> {
   );
 
   Widget _correctionItem(ReceiptCorrectionItem item) => Align(
-    alignment:Alignment.centerLeft,
-    child:Text('${item.name}: ${receiptQuantity(item.quantity)} ${item.unit} x Rs. ${Money.format(item.rate)}'),
+    alignment: Alignment.centerLeft,
+    child: Text('${item.name}: ${receiptQuantity(item.quantity)} ${item.unit} × Rs. ${Money.format(item.rate)}'),
   );
 
-  List<Widget> _returnedQuantities() {
-    final quantities = <String,int>{};
-    final items = <String,ReceiptReturnedItem>{};
-    for (final returned in bill.returns) {
-      for (final item in returned.items) {
-        items[item.id] = item;
-        quantities.update(item.id,(n)=>n+item.quantity,ifAbsent:()=>item.quantity);
-      }
-    }
-    return [
-      for (final item in items.values)
-        Padding(
-          padding:const EdgeInsets.only(bottom:AppSpacing.sm),
-          child:Text('${item.name}: ${receiptQuantity(item.sold)} ${item.unit} sale, '
-            '${receiptQuantity(quantities[item.id]!)} wapis, '
-            '${receiptQuantity(item.sold-quantities[item.id]!)} baqi'),
-        ),
-    ];
-  }
+  Widget _history(String title, List<Widget> children) => Card(
+    margin: EdgeInsets.zero,
+    child: ExpansionTile(title: Text(title), childrenPadding:
+      const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
+      children: children),
+  );
 
   Future<void> _copy(BuildContext context) async {
     try {
@@ -284,313 +221,176 @@ class _ReceiptContentState extends State<_ReceiptContent> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = bill.summary;
+    final returned = <String, int>{};
+    final returnedAmounts = <String, int>{};
+    for (final record in bill.returns) {
+      for (final item in record.items) {
+        returned.update(item.id, (n) => n + item.quantity, ifAbsent: () => item.quantity);
+        returnedAmounts.update(item.id, (n) => n + item.amount, ifAbsent: () => item.amount);
+      }
+    }
+    final due = bill.billDueAfterReturn;
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         _card([
-          Row(
-            children: [
-              Expanded(
-                child: Text(s.number, style: theme.textTheme.titleLarge),
-              ),
-              BillStatusChip(bill: s),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
+          Row(children: [
+            Expanded(child: Text(s.number, style: theme.textTheme.titleMedium)),
+            BillStatusChip(bill: s),
+          ]),
           Text(billDateTime(s), style: theme.textTheme.bodySmall),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            s.customer.isEmpty ? 'Cash customer' : s.customer,
-            style: theme.textTheme.titleMedium,
-          ),
-          if (s.customerPhone.isNotEmpty) Text(s.customerPhone),
-          Text('Worker: ${bill.worker}', style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppSpacing.sm),
+          Text(s.customer.isEmpty ? 'Cash customer' : s.customer,
+            style: theme.textTheme.titleMedium),
+          if (s.customerPhone.isNotEmpty) Text(s.customerPhone, style: theme.textTheme.bodySmall),
+          Text('Bill banane wala: ${bill.worker}', style: theme.textTheme.bodySmall),
           if (bill.returns.isNotEmpty)
-            Text('Maal wapsi darj hai', style: TextStyle(color:theme.colorScheme.primary,fontWeight:FontWeight.w600)),
+            Text('Maal wapsi darj hai', style: theme.textTheme.labelMedium),
+          const Divider(),
+          AppAmountRow(label: 'Final sale', amount: bill.finalSale, strong: true),
+          AppAmountRow(label: 'Refund ke baad wasool', amount: bill.netBillReceived,
+            color: theme.colorScheme.primary),
+          if (bill.customerCurrentDue != null)
+            AppAmountRow(label: 'Customer ka kul baqi udhar', amount: bill.customerCurrentDue!,
+              strong: true, color: theme.colorScheme.error)
+          else
+            AppAmountRow(label: 'Baqi udhar', amount: due),
+          if (bill.customerCurrentDue != null && due != bill.customerCurrentDue)
+            Text('Bill ki asal baqi: Rs. ${Money.format(due)} · Khata mein tamam bills aur alag wasooli shamil hain.',
+              style: theme.textTheme.bodySmall),
         ]),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
         _card([
-          Row(
-            children: [
-              Icon(
-                LucideIcons.package,
-                color: theme.colorScheme.primary,
-                size: 20,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Maal ki details',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
+          Text('Maal aur rate', style: theme.textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.xs),
           for (final line in bill.lines) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        line.product.name,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      Text(
-                        '${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  'Rs. ${Money.format(line.total)}',
-                  style: theme.textTheme.titleSmall,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
+            const Divider(),
+            Text(line.product.name, style: theme.textTheme.titleSmall),
+            if (line.product.details.isNotEmpty)
+              Text(line.product.details, style: theme.textTheme.bodySmall),
+            AppAmountRow(label: '${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)}',
+              amount: line.total),
+            if ((returned[line.itemId] ?? 0) > 0) ...[
+              Text('Wapis: ${receiptQuantity(returned[line.itemId]!)} ${line.product.unit} · Baqi: ${receiptQuantity(line.quantity - returned[line.itemId]!)} ${line.product.unit}',
+                style: theme.textTheme.bodySmall),
+              AppAmountRow(label: 'Wapsi ki value (discount ke baad)',
+                amount: returnedAmounts[line.itemId]!),
+            ],
           ],
-          const SizedBox(height: AppSpacing.sm),
-          const SizedBox(height: AppSpacing.sm),
-          _amount(context, 'Subtotal', bill.subtotal),
+          const Divider(),
+          AppAmountRow(label: 'Subtotal', amount: bill.subtotal),
           if (bill.discount > 0)
-            _highlight(context, 'Discount', bill.discount, warning: true),
-          _amount(context, 'Kul raqam', s.total, strong: true),
-          if (bill.returns.isNotEmpty) const Text('Yeh maal wapsi se pehle ki sale hai.'),
+            AppAmountRow(label: 'Discount', amount: -bill.discount),
+          if (bill.corrections.isNotEmpty && bill.originalTotal != null)
+            AppAmountRow(label: 'Original bill', amount: bill.originalTotal!),
+          if (bill.returns.isNotEmpty || bill.corrections.isNotEmpty)
+            AppAmountRow(label: 'Correction ke baad bill', amount: s.total),
+          if (bill.returns.isNotEmpty) ...[
+            AppAmountRow(label: 'Maal wapsi', amount: -bill.returnedValue),
+            if (bill.returnDeduction != 0)
+              AppAmountRow(label: 'Refund mein katoti', amount: bill.returnDeduction),
+            AppAmountRow(label: 'Refund diya', amount: bill.returnRefund),
+            if (bill.returnCredit > 0)
+              AppAmountRow(label: 'Udhar adjust', amount: bill.returnCredit),
+          ],
+          AppAmountRow(label: 'Final sale', amount: bill.finalSale, strong: true),
         ]),
-        if (bill.corrections.isNotEmpty || bill.returns.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          _card([
-            Text('Sale ka updated hisaab', style:theme.textTheme.titleMedium),
-            if (bill.corrections.isNotEmpty) ...[
-              if (bill.originalTotal != null)
-                _amount(context,'Original bill',bill.originalTotal!),
-              if (bill.originalTotal == null)
-                const Text('Original raqam history mein available nahi.'),
-              _amount(context,'Correction ke baad bill',s.total),
-            ] else
-              _amount(context,'Original bill',s.total),
-            if (bill.returns.isNotEmpty) ...[
-              _amount(context,'Maal wapsi',-bill.returnedValue),
-              if (bill.returnDeduction != 0)
-                _amount(context,'Refund mein katoti',bill.returnDeduction),
-              _amount(context,'Maal wapsi ka refund',bill.returnRefund),
-              if (bill.returnCredit > 0)
-                _amount(context,'Udhar mein adjust',bill.returnCredit),
-            ],
-            _amount(context,'Final sale',bill.finalSale,strong:true),
-            if (bill.returns.isNotEmpty) ...[
-              _amount(context,'Refund ke baad bill ki wasooli',bill.netBillReceived),
-              _amount(context,'Wapsi ke baad bill ka udhar',bill.billDueAfterReturn),
-              if (bill.customerCurrentDue != null)
-                const Text('Alag se ki gayi wasooli ka current balance customer khata mein dekhein.'),
-              const SizedBox(height:AppSpacing.sm),
-              ..._returnedQuantities(),
-              const Text('Maal wapsi ke baad sale correction available nahi.'),
-            ],
-          ]),
-        ],
-        if (bill.corrections.isNotEmpty) ...[
-          const SizedBox(height:AppSpacing.md),
-          _card([
-            ExpansionTile(
-              tilePadding:EdgeInsets.zero,
-              title:Text('Sale Correction History (${bill.corrections.length})'),
-              children:[
-                for (final correction in bill.corrections) ...[
-                  const Divider(),
-                  Align(alignment:Alignment.centerLeft,child:Text(correction.date)),
-                  if(correction.beforeTotal!=null)
-                    _amount(context,'Pehle',correction.beforeTotal!),
-                  if(correction.afterTotal!=null)
-                    _amount(context,'Baad mein',correction.afterTotal!),
-                  if(correction.beforeItems.isNotEmpty) ...[
-                    const Align(alignment:Alignment.centerLeft,child:Text('Pehle ka maal')),
-                    for(final item in correction.beforeItems) _correctionItem(item),
-                  ],
-                  if(correction.afterItems.isNotEmpty) ...[
-                    const Align(alignment:Alignment.centerLeft,child:Text('Updated maal')),
-                    for(final item in correction.afterItems) _correctionItem(item),
-                  ],
-                  if(correction.additional>0) _amount(context,'Mazeed wasool',correction.additional),
-                  if(correction.refund>0) _amount(context,'Correction refund',correction.refund),
-                  if(correction.reason.isNotEmpty) Text(correction.reason),
-                ],
-              ],
+        const SizedBox(height: AppSpacing.sm),
+        _history('Payment ki tafseel (${bill.payments.length})', [
+          for (final payment in bill.payments) ...[
+            AppAmountRow(
+              label: payment.status == 'confirmed' ? payment.method : '${payment.method} (${payment.status})',
+              amount: payment.amount,
             ),
-          ]),
-        ],
-        if (bill.returns.isNotEmpty) ...[
-          const SizedBox(height:AppSpacing.md),
-          _card([
-            ExpansionTile(
-              tilePadding:EdgeInsets.zero,
-              title:Text('Maal Wapsi History (${bill.returns.length})'),
-              initiallyExpanded:true,
-              children:[
-                for(final returned in bill.returns) ...[
-                  const Divider(),
-                  Align(alignment:Alignment.centerLeft,child:Text(returned.reference,style:theme.textTheme.titleSmall)),
-                  Align(alignment:Alignment.centerLeft,child:Text(returned.date)),
-                  for(final item in returned.items)
-                    ListTile(contentPadding:EdgeInsets.zero,title:Text(item.name),
-                      subtitle:Text('${receiptQuantity(item.quantity)} ${item.unit} wapis'),
-                      trailing:Text('Rs. ${Money.format(item.amount)}')),
-                  _amount(context,'Kul wapsi',returned.total),
-                  _amount(context,'Refund diya',returned.refund),
-                  if(returned.credit>0) _amount(context,'Udhar adjust',returned.credit),
-                  if(returned.deduction!=0) _amount(context,'Refund mein katoti',returned.deduction),
-                  if(returned.reason.isNotEmpty) Text(returned.reason),
-                ],
-              ],
-            ),
-          ]),
-        ],
-        const SizedBox(height: AppSpacing.md),
-        _card([
-          Row(
-            children: [
-              Icon(
-                LucideIcons.wallet,
-                color: theme.colorScheme.primary,
-                size: 20,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Payment ka hisaab',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final payment in bill.payments)
-            _amount(
-              context,
-              payment.status == 'confirmed'
-                  ? payment.method
-                  : '${payment.method} (${payment.status})',
-              payment.amount,
-            ),
-          const SizedBox(height: AppSpacing.md),
-          ReportMetrics(
-            items: [
-              ReportMetric(bill.returns.isEmpty?'Wasool':'Wapsi se pehle wasool', s.paid, color: theme.colorScheme.primary),
-              ReportMetric(
-                bill.returns.isEmpty?'Baqi udhaar':'Wapsi se pehle udhar',
-                s.due,
-                color: theme.colorScheme.error,
-              ),
-            ],
-          ),
+            if (payment.createdAt != null)
+              Align(alignment: Alignment.centerLeft,
+                child: Text(shopDateTime(payment.createdAt), style: theme.textTheme.bodySmall)),
+          ],
+          if (bill.returnRefund > 0)
+            AppAmountRow(label: 'Maal wapsi refund', amount: -bill.returnRefund),
+          AppAmountRow(label: 'Is bill ki net wasooli', amount: bill.netBillReceived, strong: true),
         ]),
         if (bill.customerCurrentDue != null) ...[
-          const SizedBox(height: AppSpacing.md),
-          _card([
-            Row(
-              children: [
-                Icon(LucideIcons.wallet, color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    'Customer Khata',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
+          _history('Customer khata', [
             if (s.previousDue != null)
-              _amount(context, 'Sale se pehle udhaar', s.previousDue!),
+              AppAmountRow(label: 'Sale se pehle udhar', amount: s.previousDue!),
             if (s.oldRecovery > 0)
-              _amount(context, 'Purana udhaar wasooli', s.oldRecovery),
-
-            const SizedBox(height: AppSpacing.sm),
-            _highlight(
-              context,
-              'Abhi kul baqi udhaar',
-              bill.customerCurrentDue!,
-              warning: false,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Customer ke tamam sales ka current hisaab',
-              style: theme.textTheme.bodySmall,
-            ),
+              AppAmountRow(label: 'Purana udhar wasooli', amount: s.oldRecovery),
+            AppAmountRow(label: 'Ab kul baqi udhar', amount: bill.customerCurrentDue!, strong: true),
           ]),
         ],
         if (bill.commissions.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          _card([
-            Row(
-              children: [
-                Icon(LucideIcons.userRound, color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    'Painter Commission',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.sm),
+          _history('Painter commission', [
             for (final commission in bill.commissions)
-              _amount(context, commission.name, commission.amount),
-            const SizedBox(height: AppSpacing.sm),
-            _amount(
-              context,
-              'Kul commission',
-              bill.commissions.fold<int>(0, (sum, c) => sum + c.amount),
-              strong: true,
-            ),
-            Text('Sirf shop record ke liye', style: theme.textTheme.bodySmall),
+              AppAmountRow(label: commission.name, amount: commission.amount),
+            AppAmountRow(label: 'Kul commission',
+              amount: bill.commissions.fold<int>(0, (sum, c) => sum + c.amount), strong: true),
           ]),
         ],
-        const SizedBox(height: AppSpacing.lg),
-        Row(
-          children: [
-            Expanded(
-              child: AppButton(
-                label: 'Print Receipt',
-                icon: LucideIcons.printer,
-                onPressed: _busy ? null : () => _export('print'),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: AppButton(
-                label: 'Share PDF',
-                icon: LucideIcons.share2,
-                style: AppButtonStyle.secondary,
-                onPressed: _busy ? null : () => _export('share'),
-              ),
-            ),
-          ],
-        ),
+        if (bill.corrections.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _history('Sale correction (${bill.corrections.length})', [
+            for (final correction in bill.corrections.reversed) ...[
+              const Divider(),
+              Align(alignment: Alignment.centerLeft, child: Text(correction.date)),
+              if (correction.beforeTotal != null)
+                AppAmountRow(label: 'Pehle', amount: correction.beforeTotal!),
+              if (correction.afterTotal != null)
+                AppAmountRow(label: 'Baad mein', amount: correction.afterTotal!),
+              if (correction.beforeItems.isNotEmpty) ...[
+                const Align(alignment: Alignment.centerLeft, child: Text('Pehle ka maal')),
+                for (final item in correction.beforeItems) _correctionItem(item),
+              ],
+              if (correction.afterItems.isNotEmpty) ...[
+                const Align(alignment: Alignment.centerLeft, child: Text('Updated maal')),
+                for (final item in correction.afterItems) _correctionItem(item),
+              ],
+              if (correction.additional > 0)
+                AppAmountRow(label: 'Mazeed wasool', amount: correction.additional),
+              if (correction.refund > 0)
+                AppAmountRow(label: 'Correction refund', amount: correction.refund),
+              if (correction.reason.isNotEmpty) Text(correction.reason),
+            ],
+          ]),
+        ],
+        if (bill.returns.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _history('Maal wapsi (${bill.returns.length})', [
+            for (final record in bill.returns.reversed) ...[
+              const Divider(),
+              Text(record.reference, style: theme.textTheme.titleSmall),
+              Text(shopDateTime(record.createdAt, businessDate: record.date),
+                style: theme.textTheme.bodySmall),
+              for (final item in record.items)
+                AppAmountRow(label: '${item.name} · ${receiptQuantity(item.quantity)} ${item.unit}',
+                  amount: item.amount),
+              AppAmountRow(label: 'Kul wapsi', amount: record.total),
+              AppAmountRow(label: 'Refund diya', amount: record.refund),
+              if (record.credit > 0) AppAmountRow(label: 'Udhar adjust', amount: record.credit),
+              if (record.deduction != 0) AppAmountRow(label: 'Katoti', amount: record.deduction),
+              if (record.reason.isNotEmpty) Text(record.reason),
+            ],
+          ]),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        LayoutBuilder(builder: (context, constraints) {
+          final print = AppButton(label: 'Print Receipt', icon: LucideIcons.printer,
+            onPressed: _busy ? null : () => _export('print'), fullWidth: true);
+          final share = AppButton(label: 'Share PDF', icon: LucideIcons.share2,
+            style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('share'), fullWidth: true);
+          return constraints.maxWidth >= 340 * MediaQuery.textScalerOf(context).scale(14) / 14
+            ? Row(children: [Expanded(child: print), const SizedBox(width: AppSpacing.sm), Expanded(child: share)])
+            : Column(children: [print, const SizedBox(height: AppSpacing.sm), share]);
+        }),
         if (defaultTargetPlatform == TargetPlatform.windows) ...[
           const SizedBox(height: AppSpacing.sm),
-          AppButton(
-            label: 'PDF Save Karein',
-            icon: LucideIcons.download,
-            style: AppButtonStyle.secondary,
-            onPressed: _busy ? null : () => _export('save'),
-          ),
+          AppButton(label: 'PDF Save Karein', icon: LucideIcons.download,
+            style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('save')),
         ],
-        const SizedBox(height: AppSpacing.sm),
-        AppButton(
-          style: AppButtonStyle.text,
-          label: 'Receipt Copy Karein',
-          icon: LucideIcons.copy,
-          fullWidth: true,
-          onPressed: () => _copy(context),
-        ),
+        AppButton(style: AppButtonStyle.text, label: 'Receipt Copy Karein', icon: LucideIcons.copy,
+          fullWidth: true, onPressed: () => _copy(context)),
       ],
     );
   }
