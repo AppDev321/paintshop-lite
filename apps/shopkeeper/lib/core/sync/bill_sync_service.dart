@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_provider.dart';
+import 'sync_status_provider.dart';
 import '../database/app_database.dart';
 import '../database/database_provider.dart';
 import '../device/device_identity_provider.dart';
@@ -41,6 +42,11 @@ final billSyncServiceProvider = Provider<BillSyncService>(
     onDataChanged: () {
       if (ref.mounted) ref.read(syncDataRevisionProvider.notifier).advance();
     },
+    onActivityChanged: (running) {
+      if (!ref.mounted) return;
+      ref.read(syncActivityProvider.notifier).syncing(running);
+      if (!running) ref.invalidate(syncStatusProvider);
+    },
   ),
 );
 
@@ -52,6 +58,7 @@ class BillSyncService {
     this._installationId,
     this._access, {
     this.onDataChanged,
+    this.onActivityChanged,
   });
   final AppDatabase _db;
   final SupabaseClient _supabase;
@@ -59,6 +66,7 @@ class BillSyncService {
   final Future<String> Function() _installationId;
   final SubscriptionAccessController _access;
   final void Function()? onDataChanged;
+  final void Function(bool running)? onActivityChanged;
   Future<int>? _inFlight;
 
   static const _sales = {
@@ -391,10 +399,15 @@ class BillSyncService {
       final count = await active;
       if (!manual) return count;
     }
-    return _inFlight ??= _sync(
-      limit,
-      manual: manual,
-    ).whenComplete(() => _inFlight = null);
+    final current = _inFlight;
+    if (current != null) return current;
+    final future = _sync(limit, manual: manual).whenComplete(() {
+      _inFlight = null;
+      onActivityChanged?.call(false);
+    });
+    _inFlight = future;
+    onActivityChanged?.call(true);
+    return future;
   }
 
   Future<int> _sync(int limit, {required bool manual}) async {

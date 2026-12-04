@@ -33,6 +33,21 @@ final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
   );
 });
 
+const autoSyncInterval = Duration(minutes: 5);
+
+final nextAutoSyncProvider = NotifierProvider<NextAutoSync, DateTime?>(
+  NextAutoSync.new,
+);
+
+class NextAutoSync extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  void update(DateTime? value) {
+    if (state != value) state = value;
+  }
+}
+
 final syncActivityProvider =
     NotifierProvider<SyncActivity, ({bool connected, bool running})>(
       SyncActivity.new,

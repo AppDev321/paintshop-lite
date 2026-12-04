@@ -25,6 +25,7 @@ class RenewalLifecycle extends ConsumerStatefulWidget {
 class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     with WidgetsBindingObserver {
   Timer? _timer;
+  Timer? _syncTimer;
   final _connectivity = Connectivity();
   StreamSubscription<List<ConnectivityResult>>? _network;
   bool _connected = false;
@@ -33,12 +34,19 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   bool _checking = false;
   bool _renewing = false;
   bool _syncing = false;
-  DateTime? _lastSyncAttempt;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(syncActivityProvider, (previous, next) {
+      if (previous?.running == next.running) return;
+      if (next.running) {
+        _cancelScheduledSync();
+      } else if (_foreground && _connected) {
+        _scheduleSync();
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _start();
     });
@@ -46,6 +54,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
 
   void _start() {
     _timer?.cancel();
+    _cancelScheduledSync();
     _foreground = true;
     _network ??= _connectivity.onConnectivityChanged.listen(
       (results) {
@@ -65,7 +74,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
       unawaited(_check());
       if (_connected) {
         unawaited(_renew());
-        unawaited(_sync());
+        if (_syncTimer == null) unawaited(_sync());
       }
     });
   }
@@ -94,18 +103,34 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     final changed = connected != _connected;
     _connected = connected;
     ref.read(syncActivityProvider.notifier).connection(connected);
+    if (!connected) _cancelScheduledSync();
     if (_foreground && connected && (changed || force)) {
+      _cancelScheduledSync();
       unawaited(_renew());
-      unawaited(_sync(force: true));
+      unawaited(_sync());
     }
   }
 
-  Future<void> _sync({bool force = false}) async {
-    if (_syncing || !mounted || !_foreground || !_connected) return;
-    final now = DateTime.now();
-    if (!force &&
-        _lastSyncAttempt != null &&
-        now.difference(_lastSyncAttempt!) < const Duration(minutes: 5)) {
+  void _cancelScheduledSync() {
+    _syncTimer?.cancel();
+    _syncTimer = null;
+    if (mounted) ref.read(nextAutoSyncProvider.notifier).update(null);
+  }
+
+  void _scheduleSync() {
+    if (!mounted || !_foreground || !_connected) return;
+    _cancelScheduledSync();
+    final next = DateTime.now().add(autoSyncInterval);
+    _syncTimer = Timer(autoSyncInterval, () {
+      _cancelScheduledSync();
+      unawaited(_sync());
+    });
+    ref.read(nextAutoSyncProvider.notifier).update(next);
+  }
+
+  Future<void> _sync() async {
+    if (_syncing || !mounted || !_foreground || !_connected ||
+        ref.read(syncActivityProvider).running || _syncTimer != null) {
       return;
     }
     _syncing = true;
@@ -118,12 +143,12 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
       if (!mounted ||
           !_foreground ||
           !_connected ||
+          _syncTimer != null ||
+          ref.read(syncActivityProvider).running ||
           !access.canWrite ||
           access.license?.connectivityMode != ConnectivityMode.onlineOffline) {
         return;
       }
-      _lastSyncAttempt = now;
-      ref.read(syncActivityProvider.notifier).syncing(true);
       await ref.read(billSyncServiceProvider).syncPendingBills();
       if (!mounted) return;
       ref.read(appRouterProvider).refresh();
@@ -131,7 +156,6 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     } finally {
       _syncing = false;
       if (mounted) {
-        ref.read(syncActivityProvider.notifier).syncing(false);
         ref.invalidate(syncStatusProvider);
       }
     }
@@ -192,12 +216,14 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
       _foreground = false;
       _generation++;
       _timer?.cancel();
+      _cancelScheduledSync();
     }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _syncTimer?.cancel();
     final network = _network;
     if (network != null) unawaited(network.cancel());
     WidgetsBinding.instance.removeObserver(this);

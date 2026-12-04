@@ -10,6 +10,7 @@ import '../widgets/app_widgets.dart';
 import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
 import 'sync_issues_screen.dart';
+import 'sync_countdown.dart';
 
 class SyncStatusCard extends ConsumerWidget {
   const SyncStatusCard({super.key, this.onSynced});
@@ -33,13 +34,17 @@ class SyncStatusCard extends ConsumerWidget {
         : status.isLoading
         ? 'Sync status check ho raha hai'
         : remaining > 0
-        ? '$remaining records sync hona baqi hain'
+        ? remaining == 1
+            ? '1 record sync hona baqi hai'
+            : '$remaining records sync hona baqi hain'
         : value?.lastSyncedAt == null
         ? 'Cloud sync'
         : 'Sab local records sync hain';
     final theme = Theme.of(context);
     final color = attention || status.hasError
         ? AppColors.errorText
+        : remaining > 0
+        ? AppColors.warningText
         : theme.colorScheme.primary;
 
     return Align(
@@ -70,8 +75,18 @@ class SyncStatusCard extends ConsumerWidget {
                     Icon(attention || status.hasError ? LucideIcons.triangleAlert : LucideIcons.cloud,
                       size: 16, color: color),
                   const SizedBox(width: AppSpacing.sm),
-                  Flexible(child: Text(label,
-                    style: theme.textTheme.bodySmall?.copyWith(color: color))),
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label,
+                          style: theme.textTheme.bodySmall?.copyWith(color: color)),
+                        if (!activity.running)
+                          const SyncCountdown(),
+                      ],
+                    ),
+                  ),
                   const SizedBox(width: AppSpacing.xs),
                   Icon(LucideIcons.chevronRight, size: 16, color: color),
                 ],
@@ -132,6 +147,8 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
             connected: activity.connected,
             running: _busy || activity.running,
           ),
+          if (activity.connected && !_busy && !activity.running)
+            const SyncCountdown(detailed: true),
           const SizedBox(height: AppSpacing.lg),
           if (value.attention > 0)
             AppButton(
