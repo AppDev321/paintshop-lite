@@ -17,6 +17,8 @@ class HistoryDayList extends StatefulWidget {
     required this.countLabel,
     this.header,
     this.extraLabel,
+    this.showRecordCount = true,
+    this.showBillCount = true,
     this.totalColor,
     this.secondaryColor,
   });
@@ -26,6 +28,7 @@ class HistoryDayList extends StatefulWidget {
   final String totalLabel, secondaryLabel, countLabel;
   final Color? totalColor, secondaryColor;
   final String? extraLabel;
+  final bool showRecordCount, showBillCount;
   final Widget? header;
 
   @override
@@ -95,7 +98,8 @@ class _HistoryDayListState extends State<HistoryDayList> {
                             children: [
                               Expanded(child: Text(shopDateTime(day.date),
                                 style: Theme.of(context).textTheme.titleSmall)),
-                              Text('${day.count} ${widget.countLabel}',
+                              if (widget.showRecordCount)
+                                Text('${day.count} ${widget.countLabel}',
                                 style: Theme.of(context).textTheme.bodySmall),
                               const SizedBox(width: AppSpacing.xs),
                               const Icon(LucideIcons.chevronRight, size: 18),
@@ -103,7 +107,7 @@ class _HistoryDayListState extends State<HistoryDayList> {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           ReportMetrics(items: [
-                            if (day.billCount != null)
+                            if (widget.showBillCount && day.billCount != null)
                               ReportMetric('Kul bills', day.billCount!, isCount: true),
                             if (day.sales != null)
                               ReportMetric('Kul sale', day.sales!),

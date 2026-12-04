@@ -8,6 +8,7 @@ Future<T?> showAppBottomSheet<T>(
   required String title,
   required WidgetBuilder builder,
   double heightFactor = .75,
+  bool scrollContent = true,
 }) => showModalBottomSheet<T>(
   context: context,
   useRootNavigator: true,
@@ -56,7 +57,7 @@ Future<T?> showAppBottomSheet<T>(
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Flexible(
-                    child: SingleChildScrollView(
+                    child: !scrollContent ? builder(sheetContext) : SingleChildScrollView(
                       padding: const EdgeInsets.only(
                         top: AppSpacing.sm,
                         bottom: AppSpacing.md,

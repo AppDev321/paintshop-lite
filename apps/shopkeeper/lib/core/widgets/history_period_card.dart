@@ -14,6 +14,8 @@ class HistoryPeriodCard extends StatelessWidget {
     required this.totalLabel,
     required this.secondaryLabel,
     this.extraLabel,
+    this.showRecordCount = true,
+    this.showBillCount = true,
     this.totalColor,
     this.secondaryColor,
     required this.onRetry,
@@ -23,6 +25,7 @@ class HistoryPeriodCard extends StatelessWidget {
   final String title, countLabel, totalLabel, secondaryLabel;
   final Color? totalColor, secondaryColor;
   final String? extraLabel;
+  final bool showRecordCount, showBillCount;
   final VoidCallback onRetry;
 
   @override
@@ -46,8 +49,9 @@ class HistoryPeriodCard extends StatelessWidget {
               Text(title, style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
               ReportMetrics(items: [
-                ReportMetric(countLabel, value.count, isCount: true),
-                if (value.billCount != null)
+                if (showRecordCount)
+                  ReportMetric(countLabel, value.count, isCount: true),
+                if (showBillCount && value.billCount != null)
                   ReportMetric('Kul bills', value.billCount!, isCount: true),
                 if (value.sales != null)
                   ReportMetric('Kul sale', value.sales!),

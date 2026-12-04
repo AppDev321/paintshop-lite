@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_dimensions.dart';
+import 'payment_checkout_summary.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
-import '../../../../core/widgets/app_amount_row.dart';
 import '../../../khata/models/khata.dart';
 import '../../../khata/presentation/widgets/khata_person_form.dart';
 import '../../models/bill.dart';
@@ -39,6 +41,8 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
   KhataPerson? _customer;
   final _commissions = <String, PainterCommissionInput>{};
   bool _percent = false;
+  bool _showDiscount = false;
+  PaymentMethod? _fullMethod = PaymentMethod.cash;
   bool _busy = false;
 
   @override
@@ -152,19 +156,48 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
     }
   }
 
-  void _fullCash() {
+  void _applyFullPayment() {
+    final method = _fullMethod;
+    if (method == null) return;
+    final total = widget.subtotal - _discountAmount;
+    _cash.text = method == PaymentMethod.cash ? Money.format(total) : '0';
+    _online.text = method == PaymentMethod.online ? Money.format(total) : '0';
+  }
+
+  void _fullPayment(PaymentMethod method) {
     try {
       final total = widget.subtotal - _discountAmount;
       setState(() {
-        _cash.text = Money.format(total);
-        _online.text = '0';
+        _fullMethod = method;
+        _cash.text = method == PaymentMethod.cash ? Money.format(total) : '0';
+        _online.text = method == PaymentMethod.online ? Money.format(total) : '0';
       });
     } catch (e) {
       _error(e);
     }
   }
 
+  void _discountChanged() {
+    setState(() {
+      try {
+        _applyFullPayment();
+      } on FormatException {
+        // Keep entered receipts while the discount input is incomplete.
+      }
+    });
+  }
+
+  void _changeDiscountMode(bool percent) {
+    if (_percent == percent) return;
+    _percent = percent;
+    _discount.text = '0';
+    _discountChanged();
+  }
+
+  void _manualPayment(String _) => setState(() => _fullMethod = null);
+
   void _save() {
+    if (_busy) return;
     try {
       _allocation();
       Navigator.pop(
@@ -188,122 +221,227 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
   Widget build(BuildContext context) {
     LitePaymentAllocation? allocation;
     int? total;
+    String? error;
     try {
       total = widget.subtotal - _discountAmount;
       allocation = _allocation();
-    } catch (_) {}
-    return Column(
+    } on FormatException catch (e) {
+      error = e.message;
+    }
+    final theme = Theme.of(context);
+    final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppAmountRow(label: 'Kul sale', amount: widget.subtotal, strong: true),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          children: [
-            ChoiceChip(
-              label: const Text('Discount Rs.'),
-              selected: !_percent,
-              onSelected: (_) => setState(() {
-                _percent = false;
-                _discount.text = '0';
-              }),
-            ),
-            ChoiceChip(
-              label: const Text('Discount %'),
-              selected: _percent,
-              onSelected: (_) => setState(() {
-                _percent = true;
-                _discount.text = '0';
-              }),
-            ),
-          ],
-        ),
-        AppTextField(
-          label: _percent ? 'Discount (%)' : 'Discount (Rs.)',
-          controller: _discount,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
-        ),
-        if (total != null)
-          AppAmountRow(label: 'Discount ke baad', amount: total, strong: true),
-        const SizedBox(height: AppSpacing.md),
-        if (_customer != null)
-          Card(
-            child: ListTile(
-              title: Text(_customer!.name),
-              subtitle: Text(
-                'Purana udhar: Rs. ${Money.format(_customer!.balance)}',
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight,
+            borderRadius: BorderRadius.circular(AppDimensions.radius),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Bill ki raqam', style: theme.textTheme.bodyMedium),
+              Text(
+                total == null ? '—' : 'Rs. ${Money.format(total)}',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              trailing: IconButton(
-                icon: const Icon(LucideIcons.x),
-                onPressed: () => setState(() => _customer = null),
-              ),
-            ),
-          )
-        else
+              if (total != null && total != widget.subtotal)
+                Text('Kul sale Rs. ${Money.format(widget.subtotal)} · Discount Rs. ${Money.format(widget.subtotal - total)}'),
+            ],
+          ),
+        ),
+        TextButton.icon(
+          onPressed: _busy ? null : () => setState(() => _showDiscount = !_showDiscount),
+          icon: Icon(_showDiscount ? LucideIcons.chevronUp : LucideIcons.chevronDown),
+          label: Text(_showDiscount ? 'Discount band karein' : 'Discount (optional)'),
+        ),
+        if (_showDiscount) ...[
           Wrap(
             spacing: AppSpacing.sm,
             children: [
-              OutlinedButton(
-                onPressed: _busy ? null : _selectCustomer,
-                child: const Text('Customer Select'),
-              ),
-              TextButton(
-                onPressed: _busy ? null : _newCustomer,
-                child: const Text('Naya Customer'),
-              ),
+              ChoiceChip(label: const Text('Rs.'), selected: !_percent,
+                onSelected: _busy ? null : (_) => _changeDiscountMode(false)),
+              ChoiceChip(label: const Text('%'), selected: _percent,
+                onSelected: _busy ? null : (_) => _changeDiscountMode(true)),
             ],
           ),
+          const SizedBox(height: AppSpacing.xs),
+          AppTextField(
+            label: _percent ? 'Discount (%)' : 'Discount (Rs.)',
+            controller: _discount,
+            enabled: !_busy,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => _discountChanged(),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        _customerSection(context),
         const SizedBox(height: AppSpacing.md),
-        AppTextField(
-          label: 'Cash (Rs.)',
-          controller: _cash,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
+        Text('Payment ka tareeqa', style: theme.textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            ChoiceChip(
+              label: const Text('Pura Cash'),
+              selected: _fullMethod == PaymentMethod.cash,
+              onSelected: _busy ? null : (_) => _fullPayment(PaymentMethod.cash),
+            ),
+            ChoiceChip(
+              label: const Text('Pura Online'),
+              selected: _fullMethod == PaymentMethod.online,
+              onSelected: _busy ? null : (_) => _fullPayment(PaymentMethod.online),
+            ),
+            ChoiceChip(
+              label: const Text('Custom / Udhar'),
+              selected: _fullMethod == null,
+              onSelected: _busy ? null : (_) => setState(() => _fullMethod = null),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.sm),
-        AppTextField(
-          label: 'Online (Rs.)',
-          controller: _online,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => setState(() {}),
-        ),
-        TextButton(onPressed: _fullCash, child: const Text('Pura bill Cash')),
-        if (allocation != null) ...[
-          AppAmountRow(label: 'Bill se wasool', amount: allocation.salePaid),
-          AppAmountRow(label: 'Purani wasooli', amount: allocation.recovered),
-          AppAmountRow(label: 'Naya udhar', amount: allocation.newDue),
-          AppAmountRow(
-            label: 'Kul baqi udhar',
-            amount: allocation.customerDue,
-            strong: true,
-          ),
-        ] else
-          const Text('Raqam aur customer selection check karein.'),
+        _paymentFields(),
         const SizedBox(height: AppSpacing.md),
-        for (final entry in _commissions.entries)
-          ListTile(
-            title: Text(entry.value.name),
-            subtitle: Text('Rs. ${Money.format(entry.value.amount)}'),
-            trailing: IconButton(
-              icon: const Icon(LucideIcons.x),
-              onPressed: () => setState(() => _commissions.remove(entry.key)),
+        PaymentCheckoutSummary(allocation: allocation, error: error),
+        const SizedBox(height: AppSpacing.sm),
+        if (_commissions.isNotEmpty)
+          for (final entry in _commissions.entries)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(entry.value.name),
+              subtitle: Text('Commission: Rs. ${Money.format(entry.value.amount)}'),
+              trailing: IconButton(
+                tooltip: 'Commission hata dein',
+                icon: const Icon(LucideIcons.x),
+                onPressed: _busy ? null : () => setState(() => _commissions.remove(entry.key)),
+              ),
             ),
-          ),
         OutlinedButton.icon(
           onPressed: _busy ? null : _addPainter,
           icon: const Icon(LucideIcons.plus),
-          label: const Text('Painter Commission'),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        AppButton(
-          label: 'Sale Save Karein',
-          icon: LucideIcons.check,
-          fullWidth: true,
-          onPressed: _busy || allocation == null ? null : _save,
+          label: const Text('Painter Commission (optional)'),
         ),
       ],
+    );
+    final save = AppButton(
+      label: 'Sale Save Karein',
+      icon: LucideIcons.check,
+      fullWidth: true,
+      onPressed: _busy || allocation == null ? null : _save,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxHeight < 180 || !constraints.hasBoundedHeight) {
+          return SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [body, const SizedBox(height: AppSpacing.sm), save],
+            ),
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                child: body,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            save,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _customerSection(BuildContext context) {
+    final customer = _customer;
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(LucideIcons.userRound, color: AppColors.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(customer?.name ?? 'Cash customer', style: theme.textTheme.titleSmall),
+                      Text(customer == null
+                          ? 'Udhar ke liye customer zaroori hai'
+                          : 'Purana udhar: Rs. ${Money.format(customer.balance)}',
+                        style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                if (customer != null)
+                  IconButton(
+                    tooltip: 'Customer hata dein',
+                    icon: const Icon(LucideIcons.x),
+                    onPressed: _busy ? null : () => setState(() => _customer = null),
+                  ),
+              ],
+            ),
+            Wrap(
+              spacing: AppSpacing.sm,
+              children: [
+                TextButton(onPressed: _busy ? null : _selectCustomer,
+                  child: Text(customer == null ? 'Customer select' : 'Customer badlein')),
+                TextButton(onPressed: _busy ? null : _newCustomer,
+                  child: const Text('Naya customer')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _paymentFields() {
+    final cash = AppTextField(
+      label: 'Cash (Rs.)',
+      controller: _cash,
+      enabled: !_busy,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: _manualPayment,
+    );
+    final online = AppTextField(
+      label: 'Online (Rs.)',
+      controller: _online,
+      enabled: !_busy,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: _manualPayment,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (constraints.maxWidth >= 300 * scale) {
+          return Row(children: [
+            Expanded(child: cash),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: online),
+          ]);
+        }
+        return Column(children: [cash, const SizedBox(height: AppSpacing.sm), online]);
+      },
     );
   }
 }
