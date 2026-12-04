@@ -86,6 +86,9 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
       builder: (_) => KhataMovementForm(
         previousDue: previousDue,
         maximum: previousDue ? null : _person.balance,
+        currentBalance: _person.balance,
+        personName: _person.name,
+        painter: widget.painter,
       ),
     );
     if (input == null || !mounted) return;
