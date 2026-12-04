@@ -7,7 +7,6 @@ import '../../features/activation/data/activation_provider.dart';
 import '../../features/subscription/data/license_lifecycle_state.dart';
 import '../../features/subscription/data/online_renewal_service.dart';
 import '../../features/subscription/data/subscription_access_provider.dart';
-import '../../core/sync/bill_sync_service.dart';
 import '../../features/subscription/domain/shop_license.dart';
 import '../router/app_router.dart';
 
@@ -24,7 +23,6 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   Timer? _timer;
   bool _checking = false;
   bool _renewing = false;
-  bool _syncing = false;
 
   @override
   void initState() {
@@ -39,24 +37,10 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     _timer?.cancel();
     unawaited(_check());
     unawaited(_renew());
-    unawaited(_syncBills());
     _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
       unawaited(_check());
       unawaited(_renew());
-      unawaited(_syncBills());
     });
-  }
-
-  Future<void> _syncBills() async {
-    if (_syncing || !mounted) return;
-    _syncing = true;
-    try {
-      await ref.read(billSyncServiceProvider).syncPendingBills();
-    } catch (_) {
-      // Offline or not yet activated: queued bills remain safely on device.
-    } finally {
-      _syncing = false;
-    }
   }
 
   Future<void> _check() async {
