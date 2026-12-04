@@ -10,6 +10,18 @@ class LiteReportsRepository {
   final AppDatabase _db;
   final ShopSetupService _setup;
 
+  static const _correctionEvents = r'''correction_events AS (
+           SELECT a.id,a.entity_id AS bill_id,
+             coalesce(date(json_extract(CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END,'$.updated_at'),'+5 hours'),date(a.created_at,'+5 hours')) AS business_date,
+             coalesce(json_extract(CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END,'$.updated_at'),a.created_at) AS created_at,
+             json_extract(CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END,'$.total') -
+               json_extract(CASE WHEN json_valid(a.before_data) THEN a.before_data ELSE '{}' END,'$.total') AS delta
+           FROM audit_history a JOIN bills b ON b.shop_id=a.shop_id AND b.id=a.entity_id
+           WHERE a.shop_id=?1 AND a.entity_type='bill' AND a.action='correct_bill' AND b.status='confirmed'
+             AND json_type(CASE WHEN json_valid(a.before_data) THEN a.before_data ELSE '{}' END,'$.total')='integer'
+             AND json_type(CASE WHEN json_valid(a.after_data) THEN a.after_data ELSE '{}' END,'$.total')='integer'
+         )''';
+
   void _validateDates(String start, String end) {
     bool valid(String date) {
       final parsed = DateTime.tryParse(date);
@@ -25,42 +37,50 @@ class LiteReportsRepository {
     _validateDates(start,end);
     final d=await _setup.details();
     final row=await _db.customSelect(
-      '''WITH period_bills AS (
-           SELECT b.id,b.customer_id,b.total,
-             max(0,b.total-coalesce((SELECT sum(p.amount) FROM bill_payments p
-               WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'
-                 AND p.business_date<=?3),0)+coalesce((SELECT sum(f.amount) FROM refunds f
-               WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'
-                 AND f.business_date<=?3),0)-coalesce((SELECT sum(r.credit_offset) FROM returns r
-               WHERE r.shop_id=b.shop_id AND r.bill_id=b.id AND r.status='confirmed'
-                 AND r.business_date<=?3),0)) AS remaining_credit
-           FROM bills b WHERE b.shop_id=?1 AND b.status='confirmed'
-             AND b.business_date BETWEEN ?2 AND ?3
+      '''WITH ${_correctionEvents}, adjustments AS (
+           SELECT bill_id,sum(delta) AS all_delta,
+             sum(CASE WHEN business_date BETWEEN ?2 AND ?3 THEN delta ELSE 0 END) AS period_delta,
+             sum(CASE WHEN business_date>?3 THEN delta ELSE 0 END) AS later_delta,
+             sum(CASE WHEN business_date>=?2 THEN delta ELSE 0 END) AS since_start_delta
+           FROM correction_events GROUP BY bill_id
+         ), dated_bills AS (
+           SELECT b.id,b.customer_id,b.business_date,b.total-coalesce(a.all_delta,0) AS original_total,
+             b.total-coalesce(a.later_delta,0) AS end_total,
+             b.total-coalesce(a.since_start_delta,0) AS start_total,
+             coalesce(a.period_delta,0) AS period_delta
+           FROM bills b LEFT JOIN adjustments a ON a.bill_id=b.id
+           WHERE b.shop_id=?1 AND b.status='confirmed' AND b.business_date<=?3
+         ), bill_movements AS (
+           SELECT bill_id,business_date,amount AS reduction FROM bill_payments WHERE shop_id=?1 AND status='confirmed' AND business_date<=?3
+           UNION ALL SELECT bill_id,business_date,-amount FROM refunds WHERE shop_id=?1 AND status='confirmed' AND return_id IS NULL AND business_date<=?3
+           UNION ALL SELECT bill_id,business_date,credit_offset FROM returns WHERE shop_id=?1 AND status='confirmed' AND business_date<=?3
+         ), bill_reductions AS (
+           SELECT bill_id,sum(reduction) AS end_reduction,
+             sum(CASE WHEN business_date<?2 THEN reduction ELSE 0 END) AS start_reduction
+           FROM bill_movements GROUP BY bill_id
+         ), balances AS (
+           SELECT b.*,b.end_total-coalesce(m.end_reduction,0) AS end_due,
+             b.start_total-coalesce(m.start_reduction,0) AS start_due
+           FROM dated_bills b LEFT JOIN bill_reductions m ON m.bill_id=b.id
          ), sales AS (
-           SELECT count(*) AS bill_count,coalesce(sum(total),0) AS sales FROM period_bills
+           SELECT count(CASE WHEN business_date>=?2 THEN 1 END) AS bill_count,
+             coalesce(sum(CASE WHEN business_date>=?2 THEN original_total ELSE 0 END),0) AS original_sales,
+             coalesce(sum(period_delta),0) AS correction_adjustment
+           FROM dated_bills
          ), new_credit AS (
-           SELECT customer_id,sum(remaining_credit) AS amount FROM period_bills
-           WHERE customer_id IS NOT NULL AND remaining_credit>0 GROUP BY customer_id
+           SELECT customer_id,sum(CASE WHEN business_date>=?2 THEN max(0,end_due)
+             ELSE max(0,end_due-max(0,start_due)) END) AS amount
+           FROM balances WHERE customer_id IS NOT NULL AND (business_date>=?2 OR period_delta>0)
+           GROUP BY customer_id
+         ), customer_bill_due AS (
+           SELECT customer_id,sum(end_due) AS due FROM balances WHERE customer_id IS NOT NULL GROUP BY customer_id
          ), new_due AS (
-           SELECT coalesce(sum(min(n.amount,max(0,
-             coalesce((SELECT sum(b.total-coalesce((SELECT sum(p.amount) FROM bill_payments p
-               WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'
-                 AND p.business_date<=?3),0)+coalesce((SELECT sum(f.amount) FROM refunds f
-               WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'
-                 AND f.business_date<=?3),0)) FROM bills b
-               WHERE b.shop_id=?1 AND b.customer_id=n.customer_id AND b.status='confirmed'
-                 AND b.business_date<=?3),0)
+           SELECT coalesce(sum(min(n.amount,max(0,coalesce(b.due,0)
              +coalesce((SELECT sum(p.amount) FROM customer_previous_dues p
-               WHERE p.shop_id=?1 AND p.customer_id=n.customer_id AND p.status='confirmed'
-                 AND p.business_date<=?3),0)
+               WHERE p.shop_id=?1 AND p.customer_id=n.customer_id AND p.status='confirmed' AND p.business_date<=?3),0)
              -coalesce((SELECT sum(p.amount) FROM customer_payments p
-               WHERE p.shop_id=?1 AND p.customer_id=n.customer_id AND p.status='confirmed'
-                 AND p.business_date<=?3),0)
-             -coalesce((SELECT sum(r.credit_offset) FROM returns r JOIN bills b
-               ON b.shop_id=r.shop_id AND b.id=r.bill_id
-               WHERE b.shop_id=?1 AND b.customer_id=n.customer_id AND b.status='confirmed'
-                 AND r.status='confirmed' AND r.business_date<=?3),0)
-           ))),0) AS new_due FROM new_credit n
+               WHERE p.shop_id=?1 AND p.customer_id=n.customer_id AND p.status='confirmed' AND p.business_date<=?3),0)
+           ))),0) AS new_due FROM new_credit n LEFT JOIN customer_bill_due b ON b.customer_id=n.customer_id
          ), movements AS (
            SELECT 'billPayment' AS kind,amount,payment_method AS method FROM bill_payments
              WHERE shop_id=?1 AND status='confirmed' AND business_date BETWEEN ?2 AND ?3
@@ -102,7 +122,9 @@ class LiteReportsRepository {
       variables:[Variable(d.shopId),Variable(start),Variable(end)],
     ).getSingle();
     return LiteReport(
-      sales:row.read<int>('sales'),billCount:row.read<int>('bill_count'),
+      sales:row.read<int>('original_sales')+row.read<int>('correction_adjustment'),
+      correctionAdjustment:row.read<int>('correction_adjustment'),
+      billCount:row.read<int>('bill_count'),
       billReceived:row.read<int>('bill_received'),recovery:row.read<int>('recovery'),
       newDue:row.read<int>('new_due'),previousDueAdded:row.read<int>('previous_due'),
       returns:row.read<int>('returns_total'),returnCredit:row.read<int>('return_credit'),
@@ -120,10 +142,17 @@ class LiteReportsRepository {
     _validateDates(start,end);
     final d=await _setup.details();
     final rows=await _db.customSelect(
-      '''SELECT * FROM (
+      '''WITH ${_correctionEvents}, all_adjustments AS (
+           SELECT bill_id,sum(delta) AS delta FROM correction_events GROUP BY bill_id
+         ) SELECT * FROM (
            SELECT b.id,'sale' AS kind,'Bill '||b.bill_number AS description,
-             b.business_date,b.created_at,b.total AS amount,NULL AS method,b.id AS bill_id
-           FROM bills b WHERE b.shop_id=?1 AND b.status='confirmed' AND b.business_date BETWEEN ?2 AND ?3
+             b.business_date,b.created_at,b.total-coalesce(a.delta,0) AS amount,NULL AS method,b.id AS bill_id
+           FROM bills b LEFT JOIN all_adjustments a ON a.bill_id=b.id
+           WHERE b.shop_id=?1 AND b.status='confirmed' AND b.business_date BETWEEN ?2 AND ?3
+           UNION ALL
+           SELECT a.id,'sale','Sale correction - '||b.bill_number,a.business_date,a.created_at,a.delta,NULL,b.id
+           FROM correction_events a JOIN bills b ON b.shop_id=?1 AND b.id=a.bill_id
+           WHERE a.business_date BETWEEN ?2 AND ?3 AND a.delta<>0
            UNION ALL
            SELECT p.id,'billPayment','Bill payment - '||b.bill_number,p.business_date,p.created_at,p.amount,p.payment_method,b.id
            FROM bill_payments p JOIN bills b ON b.shop_id=p.shop_id AND b.id=p.bill_id
