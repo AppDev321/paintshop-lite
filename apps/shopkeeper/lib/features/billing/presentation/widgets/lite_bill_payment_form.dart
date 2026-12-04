@@ -193,6 +193,20 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
     _discountChanged();
   }
 
+  void _selectCustomPayment() {
+    if (_fullMethod == null) return;
+    try {
+      final total = widget.subtotal - _discountAmount;
+      setState(() {
+        _fullMethod = null;
+        _cash.text = Money.format(total);
+        _online.text = '0';
+      });
+    } catch (e) {
+      _error(e);
+    }
+  }
+
   void _manualPayment(String _) => setState(() => _fullMethod = null);
 
   void _save() {
@@ -287,7 +301,7 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
             ChoiceChip(
               label: const Text('Custom / Udhar'),
               selected: _fullMethod == null,
-              onSelected: _busy ? null : (_) => setState(() => _fullMethod = null),
+              onSelected: _busy ? null : (_) => _selectCustomPayment(),
             ),
           ],
         ),
