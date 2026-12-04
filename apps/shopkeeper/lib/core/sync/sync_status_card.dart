@@ -8,7 +8,8 @@ import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
 
 class SyncStatusCard extends ConsumerStatefulWidget {
-  const SyncStatusCard({super.key});
+  const SyncStatusCard({super.key, this.onSynced});
+  final VoidCallback? onSynced;
 
   @override
   ConsumerState<SyncStatusCard> createState() => _SyncStatusCardState();
@@ -24,9 +25,11 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
     setState(() => _syncing = true);
     try {
       await ref.read(billSyncServiceProvider).syncPendingBills();
+      if (!mounted) return;
       ref.invalidate(syncStatusProvider);
+      widget.onSynced?.call();
       if (mounted) {
-        showAppMessage(context, 'Sync check complete.');
+        showAppMessage(context, 'Sync check mukammal. Baqi records ka status neeche dekhein.');
       }
     } catch (error) {
       if (mounted) {
@@ -38,6 +41,7 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
       }
     } finally {
       if (mounted) {
+        ref.invalidate(syncStatusProvider);
         setState(() => _syncing = false);
       }
     }
@@ -107,7 +111,7 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(LucideIcons.refreshCw, size: 16),
-                      label: const Text('Sync Now'),
+                      label: const Text('Ab sync karein'),
                     ),
                   ],
                 ),
@@ -116,9 +120,9 @@ class _SyncStatusCardState extends ConsumerState<SyncStatusCard> {
                   spacing: AppSpacing.lg,
                   runSpacing: AppSpacing.sm,
                   children: [
-                    _Count(label: 'Pending', count: value.pending),
+                    _Count(label: 'Baqi', count: value.pending),
                     _Count(label: 'Synced', count: value.synced),
-                    _Count(label: 'Failed', count: value.failed),
+                    _Count(label: 'Retry', count: value.failed),
                     _Count(label: 'Conflicts', count: value.conflicts),
                   ],
                 ),

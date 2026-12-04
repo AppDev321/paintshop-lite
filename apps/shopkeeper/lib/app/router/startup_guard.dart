@@ -9,6 +9,8 @@ import '../../features/activation/presentation/screens/activation_screen.dart';
 import '../../features/subscription/data/subscription_access_provider.dart';
 
 import '../startup/startup_screen.dart';
+import '../../core/sync/bill_sync_service.dart';
+import '../../core/sync/sync_status_provider.dart';
 import '../../features/subscription/domain/shop_license.dart';
 import '../../features/subscription/presentation/screens/subscription_screen.dart';
 import '../../features/subscription/presentation/screens/offline_license_import_screen.dart';
@@ -106,12 +108,7 @@ class StartupGuard {
     ),
     GoRoute(
       path: restorePath,
-      builder: (context, state) => const _StartupMessage(
-        icon: Icons.sync_problem,
-        title: 'Shop data restore karein',
-        message: 'Is device ke liye existing shop data restore ya sync karna zaroori hai. Admin se rabta karein.',
-        retry: true,
-      ),
+      builder: (context, state) => const _RestoreScreen(),
     ),
     GoRoute(
       path: restrictedPath,
@@ -120,59 +117,74 @@ class StartupGuard {
   ];
 }
 
-class _StartupMessage extends StatelessWidget {
-  const _StartupMessage({
-    required this.icon,
-    required this.title,
-    required this.message,
-    this.retry = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-  final bool retry;
+class _RestoreScreen extends ConsumerStatefulWidget {
+  const _RestoreScreen();
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: 44,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(message, textAlign: TextAlign.center),
-                  if (retry) ...[
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: () => context.go(StartupGuard.startupPath),
-                      child: const Text('Dobara check karein'),
-                    ),
-                  ],
+  ConsumerState<_RestoreScreen> createState() => _RestoreScreenState();
+}
+
+class _RestoreScreenState extends ConsumerState<_RestoreScreen> {
+  bool _busy = false;
+  String? _message;
+
+  Future<void> _restore() async {
+    if (_busy) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      final details = await ref.read(activationStorageProvider).read();
+      if (details == null) throw StateError('Activation required');
+      final access = await ref.read(subscriptionAccessProvider).check(
+        shopId: details.shopId, deviceId: details.deviceId,
+      );
+      if (!access.canWrite || access.license?.connectivityMode != ConnectivityMode.onlineOffline) {
+        throw StateError('Online restore unavailable');
+      }
+      await ref.read(billSyncServiceProvider).syncPendingBills();
+      if (!mounted) return;
+      ref.invalidate(syncStatusProvider);
+      final setup = ref.read(shopSetupProvider);
+      if (await setup.state(details) == ShopSetupState.ready) {
+        if (mounted) context.go(StartupGuard.startupPath);
+        return;
+      }
+      if (mounted) setState(() => _message = 'Restore abhi mukammal nahi hua. Dobara koshish karein.');
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Data restore nahi ho saka. Internet, license aur shop access check karein.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.sync_problem, size:44, color:Theme.of(context).colorScheme.primary),
+                const SizedBox(height:16),
+                Text('Shop data restore karein', style:Theme.of(context).textTheme.headlineSmall, textAlign:TextAlign.center),
+                const SizedBox(height:12),
+                const Text('Internet se connect ho kar shop ka data hasil karein. Offline-only device ke liye admin se rabta karein.', textAlign:TextAlign.center),
+                if (_message != null) ...[
+                  const SizedBox(height:12),
+                  Text(_message!, textAlign:TextAlign.center),
                 ],
-              ),
+                const SizedBox(height:24),
+                FilledButton(onPressed:_busy?null:_restore, child:Text(_busy?'Restore ho raha hai...':'Data restore karein')),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _StartupLoader extends StatefulWidget {

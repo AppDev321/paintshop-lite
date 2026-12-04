@@ -53,7 +53,9 @@ class ShopSetupService {
       final existing = await _db
           .customSelect('SELECT id FROM shops LIMIT 1')
           .getSingleOrNull();
-      return existing != null || details.deviceCode != 'PC01'
+      final access = await _access.check(shopId: details.shopId, deviceId: details.deviceId);
+      return existing != null || details.deviceCode != 'PC01' ||
+          access.license?.connectivityMode == ConnectivityMode.onlineOffline
           ? ShopSetupState.needsRestore
           : ShopSetupState.needsSetup;
     }

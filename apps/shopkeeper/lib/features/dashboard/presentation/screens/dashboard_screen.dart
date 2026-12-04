@@ -11,6 +11,8 @@ import '../../controllers/dashboard_controller.dart';
 import '../widgets/dashboard_summary.dart';
 import '../widgets/dashboard_actions.dart';
 import '../../../subscription/data/license_lifecycle_state.dart';
+import '../../../subscription/domain/shop_license.dart';
+import '../../../../core/sync/sync_status_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -51,7 +53,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dashboardProvider);
-    final blocked = ref.watch(licenseLifecycleProvider)?.canWrite == false;
+    final license = ref.watch(licenseLifecycleProvider);
+    final blocked = license?.canWrite == false;
     final theme = Theme.of(context);
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -115,6 +118,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 summary,
                 const SizedBox(height: AppSpacing.md),
                 actions,
+              ],
+              if (license?.license?.connectivityMode == ConnectivityMode.onlineOffline) ...[
+                const SizedBox(height: AppSpacing.md),
+                SyncStatusCard(onSynced: () => ref.invalidate(dashboardProvider)),
               ],
             ],
           );

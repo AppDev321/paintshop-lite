@@ -9,6 +9,9 @@ import '../../features/subscription/data/online_renewal_service.dart';
 import '../../features/subscription/data/subscription_access_provider.dart';
 import '../../features/subscription/domain/shop_license.dart';
 import '../router/app_router.dart';
+import '../../core/sync/bill_sync_service.dart';
+import '../../core/sync/sync_status_provider.dart';
+import '../../features/dashboard/controllers/dashboard_controller.dart';
 
 class RenewalLifecycle extends ConsumerStatefulWidget {
   const RenewalLifecycle({super.key, required this.child});
@@ -23,6 +26,8 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   Timer? _timer;
   bool _checking = false;
   bool _renewing = false;
+  bool _syncing = false;
+  DateTime? _lastSyncAttempt;
 
   @override
   void initState() {
@@ -37,10 +42,38 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     _timer?.cancel();
     unawaited(_check());
     unawaited(_renew());
+    unawaited(_sync(force: true));
     _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
       unawaited(_check());
       unawaited(_renew());
+      unawaited(_sync());
     });
+  }
+
+  Future<void> _sync({bool force = false}) async {
+    if (_syncing || !mounted) return;
+    final now = DateTime.now();
+    if (!force && _lastSyncAttempt != null &&
+        now.difference(_lastSyncAttempt!) < const Duration(minutes: 5)) return;
+    _syncing = true;
+    try {
+      final details = await ref.read(activationStorageProvider).read();
+      if (!mounted || details == null || !details.welcomeConfirmed) return;
+      final access = await ref.read(subscriptionAccessProvider).check(
+        shopId: details.shopId, deviceId: details.deviceId,
+      );
+      if (!mounted || !access.canWrite ||
+          access.license?.connectivityMode != ConnectivityMode.onlineOffline) return;
+      _lastSyncAttempt = now;
+      await ref.read(billSyncServiceProvider).syncPendingBills();
+      if (!mounted) return;
+      ref.invalidate(dashboardProvider);
+      ref.read(appRouterProvider).refresh();
+    } catch (_) {
+    } finally {
+      _syncing = false;
+      if (mounted) ref.invalidate(syncStatusProvider);
+    }
   }
 
   Future<void> _check() async {
