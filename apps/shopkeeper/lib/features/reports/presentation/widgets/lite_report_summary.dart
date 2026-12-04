@@ -6,8 +6,15 @@ import '../../../../core/widgets/finance_metrics.dart';
 import '../../models/lite_report.dart';
 
 class LiteReportSummary extends StatelessWidget {
-  const LiteReportSummary({super.key, required this.report});
+  const LiteReportSummary({
+    super.key,
+    required this.report,
+    this.showBreakdown = true,
+    this.heading = 'Hisaab ek nazar mein',
+  });
   final LiteReport report;
+  final bool showBreakdown;
+  final String heading;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +31,7 @@ class LiteReportSummary extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Hisaab ek nazar mein', style: theme.textTheme.titleMedium),
+                Text(heading, style: theme.textTheme.titleMedium),
                 const SizedBox(height: AppSpacing.sm),
                 ReportMetrics(items: [
                   ReportMetric('Kul sale', r.sales),
@@ -41,6 +48,7 @@ class LiteReportSummary extends StatelessWidget {
             ),
           ),
         ),
+        if (showBreakdown) ...[
         _section('Sales ki tafseel', [
           AppAmountRow(label: 'Original sales', amount: r.originalSales),
           if (r.correctionAdjustment != 0)
@@ -73,6 +81,7 @@ class LiteReportSummary extends StatelessWidget {
           AppAmountRow(label: 'Commission bani', amount: r.commissionEarned),
           AppAmountRow(label: 'Commission ada ki', amount: r.commissionPaid),
         ]),
+        ],
       ],
     );
   }

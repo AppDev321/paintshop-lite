@@ -14,6 +14,8 @@ import '../models/lite_report.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../data/report_export.dart';
 import 'widgets/lite_report_summary.dart';
+import 'widgets/report_period_history.dart';
+import 'report_range_details_screen.dart';
 import 'widgets/lite_transaction_history.dart';
 import 'widgets/transaction_filters.dart';
 import 'widgets/transaction_days.dart';
@@ -37,6 +39,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   Future<List<LiteTransaction>>? _history;
   Future<List<LiteTransactionDay>>? _days;
   Future<HistoryDaySummary>? _period;
+  int _reportGeneration = 0;
   bool get _showSales => _method == null && (_type == null || _type == LiteTransactionType.sale);
 
   String get _start=>_dates.start.isEmpty?'2000-01-01':_dates.start;
@@ -55,6 +58,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
   void _reload() => setState(() {
     _report = null;
+    _reportGeneration++;
     _history = null;
     _days = null;
     _period = null;
@@ -77,6 +81,31 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
       ),
     );
     if (mounted) _reload();
+  }
+
+  Future<void> _openReport(String start, String end) async {
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ReportRangeDetailsScreen(start: start, end: end),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Widget _reportBody(LiteReport report) {
+    final start = _start, end = _end;
+    if (start == end) {
+      return ListView(children: [LiteReportSummary(report: report)]);
+    }
+    return ReportPeriodHistory(
+      key: ValueKey(_reportGeneration),
+      report: report,
+      heading: '${_dates.label} ka kul hisaab',
+      load: (before) => ref.read(liteReportsRepositoryProvider)
+          .historyDays(start, end, before: before),
+      onOpenDay: (day) => _openReport(day, day),
+      onOpenPeriod: () => _openReport(start, end),
+    );
   }
 
   Widget _periodCard() => HistoryPeriodCard(
@@ -223,8 +252,10 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
       ]else
         Expanded(child:FutureBuilder<LiteReport>(future:_report ??= _load(),builder:(context,snapshot){
           if(snapshot.hasError)return AppErrorState(message:'Report load nahi hui.',onRetry:_reload);
-          if(!snapshot.hasData)return const AppLoading();
-          return ListView(children:[LiteReportSummary(report:snapshot.data!)]);
+          if(snapshot.connectionState != ConnectionState.done || !snapshot.hasData) {
+            return const AppLoading();
+          }
+          return _reportBody(snapshot.data!);
         })),
     ]),
   );

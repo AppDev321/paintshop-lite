@@ -69,17 +69,18 @@ class _HistoryDayListState extends State<HistoryDayList> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Din select karein', style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: AppSpacing.xs),
           Expanded(
             child: ListView.separated(
               key: ValueKey(_page),
-              itemCount: headerCount + (rows.isEmpty ? 1 : rows.length),
+              itemCount: headerCount + 1 + (rows.isEmpty ? 1 : rows.length),
               separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, index) {
                 if (headerCount == 1 && index == 0) return widget.header!;
+                if (index == headerCount) {
+                  return Text('Din select karein', style: Theme.of(context).textTheme.labelLarge);
+                }
                 if (rows.isEmpty) return const AppEmptyState(message: 'Koi record nahi mila.');
-                final day = rows[index - headerCount];
+                final day = rows[index - headerCount - 1];
                 return Card(
                   margin: EdgeInsets.zero,
                   clipBehavior: Clip.antiAlias,
