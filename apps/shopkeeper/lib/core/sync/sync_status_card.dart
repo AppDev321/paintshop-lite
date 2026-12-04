@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_colors.dart';
+import '../theme/app_dimensions.dart';
 import '../theme/app_spacing.dart';
 import '../utils/shop_date_time.dart';
 import '../widgets/app_widgets.dart';
@@ -21,21 +23,23 @@ class SyncStatusCard extends ConsumerWidget {
     final status = ref.watch(syncStatusProvider);
     final value = status.asData?.value;
     final remaining = (value?.pending ?? 0) + (value?.attention ?? 0);
-    final conflict = (value?.conflicts ?? 0) > 0;
+    final attention = (value?.attention ?? 0) > 0;
     final label = activity.running
         ? 'Sync ho rahi hai'
         : status.hasError
         ? 'Sync status check karein'
-        : conflict
+        : attention
         ? 'Sync record check karein'
+        : status.isLoading
+        ? 'Sync status check ho raha hai'
         : remaining > 0
         ? '$remaining records sync hona baqi hain'
         : value?.lastSyncedAt == null
         ? 'Cloud sync'
         : 'Sab local records sync hain';
     final theme = Theme.of(context);
-    final color = conflict || status.hasError
-        ? theme.colorScheme.error
+    final color = attention || status.hasError
+        ? AppColors.errorText
         : theme.colorScheme.primary;
 
     return Align(
@@ -63,7 +67,7 @@ class SyncStatusCard extends ConsumerWidget {
                     SizedBox(width: 14, height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2, color: color))
                   else
-                    Icon(conflict ? LucideIcons.triangleAlert : LucideIcons.cloud,
+                    Icon(attention || status.hasError ? LucideIcons.triangleAlert : LucideIcons.cloud,
                       size: 16, color: color),
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(child: Text(label,
@@ -123,31 +127,12 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
       data: (value) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(activity.connected
-              ? 'Records internet par khud sync hote hain.'
-              : 'Network nahi hai. Local records mehfooz hain.'),
-          const SizedBox(height: AppSpacing.md),
-          Table(
-            columnWidths: const {0: FlexColumnWidth(), 1: IntrinsicColumnWidth()},
-            children: [
-              for (final entry in [
-                ('Sync ho chuke', value.synced),
-                ('Baqi', value.pending),
-                ('Dobara koshish', value.failed),
-                ('Record check karein', value.conflicts),
-              ])
-                TableRow(children: [
-                  Padding(padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    child: Text(entry.$1)),
-                  Padding(padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    child: Text('${entry.$2}', textAlign: TextAlign.end)),
-                ]),
-            ],
+          _SyncOverview(
+            value: value,
+            connected: activity.connected,
+            running: _busy || activity.running,
           ),
-          if (value.lastSyncedAt != null)
-            Text('Aakhri sync: ${shopDateTime(value.lastSyncedAt)}',
-              style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.lg),
           if (value.attention > 0)
             AppButton(
               label: 'Sync masail dekhein',
@@ -166,11 +151,229 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
           if (activity.connected) ...[
             const SizedBox(height: AppSpacing.sm),
             AppButton(
-              label: _busy || activity.running ? 'Sync ho rahi hai...' : 'Ab sync karein',
+              label: _busy || activity.running
+                  ? 'Sync ho rahi hai...'
+                  : 'Ab sync karein',
+              icon: LucideIcons.refreshCw,
+              loading: _busy || activity.running,
+              style: value.attention == 0 && value.pending == 0
+                  ? AppButtonStyle.secondary
+                  : AppButtonStyle.primary,
               fullWidth: true,
               onPressed: _busy || activity.running ? null : _syncNow,
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncOverview extends StatelessWidget {
+  const _SyncOverview({
+    required this.value,
+    required this.connected,
+    required this.running,
+  });
+
+  final SyncStatus value;
+  final bool connected, running;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasIssues = value.attention > 0;
+    final complete = !running &&
+        !hasIssues &&
+        value.pending == 0 &&
+        value.lastSyncedAt != null;
+    final (label, description, icon, color, background) = !connected
+        ? (
+            'Internet band hai',
+            'Local records mehfooz hain.',
+            LucideIcons.cloud,
+            AppColors.textSecondary,
+            AppColors.background,
+          )
+        : running
+        ? (
+            'Sync ho rahi hai',
+            'Records cloud par bheje ja rahe hain.',
+            LucideIcons.refreshCw,
+            AppColors.primary,
+            AppColors.primaryLight,
+          )
+        : hasIssues
+        ? (
+            'Sync record check karein',
+            'Local records mehfooz hain. Masail neeche dekhein.',
+            LucideIcons.triangleAlert,
+            AppColors.errorText,
+            AppColors.errorSurface,
+          )
+        : complete
+        ? (
+            'Sab local records sync hain',
+            'Naye records internet par khud sync honge.',
+            LucideIcons.check,
+            AppColors.successText,
+            AppColors.successSurface,
+          )
+        : (
+            value.pending > 0 ? 'Sync hona baqi hai' : 'Cloud sync',
+            'Internet par records khud sync hote hain.',
+            LucideIcons.cloud,
+            AppColors.warningText,
+            AppColors.warningSurface,
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(AppDimensions.radius),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: color, size: AppDimensions.iconSize),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.titleSmall?.copyWith(color: color),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(description, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (running) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const LinearProgressIndicator(),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: _SyncMetric(
+                label: 'Sync ho chuke',
+                count: value.synced,
+                color: AppColors.successText,
+                background: AppColors.successSurface,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _SyncMetric(
+                label: 'Sync hona baqi',
+                count: value.pending,
+                color: value.pending > 0
+                    ? AppColors.warningText
+                    : AppColors.textSecondary,
+                background: value.pending > 0
+                    ? AppColors.warningSurface
+                    : AppColors.background,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: _SyncMetric(
+                label: 'Dobara koshish',
+                count: value.failed,
+                color: value.failed > 0
+                    ? AppColors.warningText
+                    : AppColors.textSecondary,
+                background: value.failed > 0
+                    ? AppColors.warningSurface
+                    : AppColors.background,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _SyncMetric(
+                label: 'Record masail',
+                count: value.conflicts,
+                color: value.conflicts > 0
+                    ? AppColors.errorText
+                    : AppColors.textSecondary,
+                background: value.conflicts > 0
+                    ? AppColors.errorSurface
+                    : AppColors.background,
+              ),
+            ),
+          ],
+        ),
+        if (value.lastSyncedAt != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              const Icon(
+                LucideIcons.clock,
+                size: AppDimensions.smallIconSize,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Aakhri sync: ${shopDateTime(value.lastSyncedAt)}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SyncMetric extends StatelessWidget {
+  const _SyncMetric({
+    required this.label,
+    required this.count,
+    required this.color,
+    required this.background,
+  });
+
+  final String label;
+  final int count;
+  final Color color, background;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppDimensions.inputRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.bodySmall),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '$count',
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
