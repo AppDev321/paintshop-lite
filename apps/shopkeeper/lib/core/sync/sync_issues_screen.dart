@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../database/database_provider.dart';
 import '../../features/activation/data/shop_setup_service.dart';
 import '../theme/app_spacing.dart';
@@ -40,10 +41,13 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     try {
       final details = await ref.read(shopSetupProvider).details();
       if (!mounted) return;
-      final rows = await ref.read(databaseProvider).customSelect(
-        "SELECT o.id,o.operation_type,o.entity_id,o.status,o.last_error,o.attempt_count,o.created_at FROM sync_outbox o WHERE o.shop_id=? AND o.status IN ('failed','conflict') ORDER BY o.rowid LIMIT 30 OFFSET ?",
-        variables: [Variable(details.shopId), Variable(_rows.length)],
-      ).get();
+      final rows = await ref
+          .read(databaseProvider)
+          .customSelect(
+            "SELECT o.id,o.operation_type,o.entity_id,o.status,o.last_error,o.attempt_count,o.created_at FROM sync_outbox o WHERE o.shop_id=? AND o.status IN ('failed','conflict') ORDER BY o.rowid LIMIT 30 OFFSET ?",
+            variables: [Variable(details.shopId), Variable(_rows.length)],
+          )
+          .get();
       if (!mounted) return;
       setState(() {
         _rows.addAll(rows.map((r) => r.data));
@@ -65,7 +69,7 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
       final db = ref.read(databaseProvider);
       await db.customStatement(
         "UPDATE sync_outbox SET next_retry_at=NULL WHERE shop_id=? AND id=? AND status='failed'",
-        [details.shopId,row['id']],
+        [details.shopId, row['id']],
       );
       if (!mounted) return;
       await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
@@ -82,12 +86,27 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
 
   String _reason(Map<String, Object?> row) {
     final error = row['last_error']?.toString() ?? '';
-    if (error.contains('VERSION_CONFLICT')) return 'Record doosri device par badal chuka hai.';
-    if (error.contains('BALANCE_CONFLICT')) return 'Baqaya raqam cloud se match nahi karti.';
-    if (error.contains('DUPLICATE')) return 'Is jaisa record pehle se mojood hai.';
+    if (error.startsWith('PAYLOAD_')) {
+      return 'Sync record ki format durust nahi. Admin se rabta karein.';
+    }
+    if (error.contains('VERSION_CONFLICT')) {
+      return 'Record doosri device par badal chuka hai.';
+    }
+    if (error.contains('BALANCE_CONFLICT')) {
+      return 'Baqaya raqam cloud se match nahi karti.';
+    }
+    if (error.contains('DUPLICATE')) {
+      return 'Is jaisa record pehle se mojood hai.';
+    }
     if (row['status'] == 'failed') {
-      final valid = error.length <= 40 &&
-          ['SERVER_', 'PAYLOAD_', 'REQUEST_', 'RESPONSE_'].any(error.startsWith) &&
+      final valid =
+          error.length <= 40 &&
+          [
+            'SERVER_',
+            'PAYLOAD_',
+            'REQUEST_',
+            'RESPONSE_',
+          ].any(error.startsWith) &&
           !RegExp(r'[^A-Za-z0-9_]').hasMatch(error);
       final diagnostic = valid ? ' ($error)' : '';
       return 'Sync request fail hui.$diagnostic';
@@ -106,26 +125,50 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
           if (index == 0) {
             return const Padding(
               padding: EdgeInsets.only(bottom: AppSpacing.md),
-              child: Text('Local data mehfooz hai. Conflict record ko delete ya overwrite na karein. Admin se rabta karein.'),
+              child: Text(
+                'Local data mehfooz hai. Conflict record ko delete ya overwrite na karein. Admin se rabta karein.',
+              ),
             );
           }
           if (index == _rows.length + 1) {
-            if (_loading) return const Center(child: CircularProgressIndicator());
-            if (_error) return TextButton(onPressed: () => _load(reset: true), child: const Text('Dobara koshish karein'));
-            if (_rows.isEmpty) return const Center(child: Text('Koi sync masla nahi.'));
+            if (_loading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (_error) {
+              return TextButton(
+                onPressed: () => _load(reset: true),
+                child: const Text('Dobara koshish karein'),
+              );
+            }
+            if (_rows.isEmpty) {
+              return const Center(child: Text('Koi sync masla nahi.'));
+            }
             return _more
-              ? TextButton(onPressed: _load, child: const Text('Mazeed dekhein'))
-              : TextButton(onPressed: () => _load(reset: true), child: const Text('Dobara load karein'));
+                ? TextButton(
+                    onPressed: _load,
+                    child: const Text('Mazeed dekhein'),
+                  )
+                : TextButton(
+                    onPressed: () => _load(reset: true),
+                    child: const Text('Dobara load karein'),
+                  );
           }
           final row = _rows[index - 1];
           return Card(
             child: ListTile(
-              title: Text(row['operation_type'].toString().replaceAll('_', ' ')),
-              subtitle: Text("${_reason(row)}\n${row['created_at']}\nRef: ${row['entity_id']}"),
+              title: Text(
+                row['operation_type'].toString().replaceAll('_', ' '),
+              ),
+              subtitle: Text(
+                "${_reason(row)}\n${row['created_at']}\nRef: ${row['entity_id']}",
+              ),
               isThreeLine: true,
               trailing: row['status'] == 'failed'
-                ? TextButton(onPressed: _loading ? null : () => _retry(row), child: const Text('Retry'))
-                : null,
+                  ? TextButton(
+                      onPressed: _loading ? null : () => _retry(row),
+                      child: const Text('Retry'),
+                    )
+                  : null,
             ),
           );
         },

@@ -40,13 +40,18 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const signal = AbortSignal.timeout(8_000);
     const auth = await fetch(`${url}/auth/v1/user`, {
+      signal,
       headers: {
         apikey: anonKey,
         Authorization: authorization,
       },
     });
 
+    if (auth.status >= 500 || auth.status === 429) {
+      return response(503, { error: 'ISSUANCE_UNAVAILABLE' });
+    }
     if (!auth.ok) {
       return response(401, { error: 'UNAUTHORIZED' });
     }
@@ -127,6 +132,7 @@ Deno.serve(async (req) => {
     const rpc = await fetch(
       `${url}/rest/v1/rpc/issue_offline_license`,
       {
+        signal,
         method: 'POST',
         headers: {
           apikey: serviceKey,
@@ -163,7 +169,8 @@ Deno.serve(async (req) => {
         'Cache-Control': 'no-store',
       },
     });
-  } catch {
+  } catch (error) {
+    console.error('License issuance failed', error instanceof Error ? error.name : 'UnknownError');
     return response(503, { error: 'ISSUANCE_UNAVAILABLE' });
   }
 });

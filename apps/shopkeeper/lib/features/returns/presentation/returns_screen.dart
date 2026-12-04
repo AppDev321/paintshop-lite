@@ -69,6 +69,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     final generation = _generation;
     try {
       final rows = await _future;
+      if (!mounted || generation != _generation) return;
       final next = await ref
           .read(returnsControllerProvider)
           .list(
@@ -134,7 +135,11 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       await ref.read(returnsControllerProvider).printReceipt(record);
     } catch (e) {
       if (mounted) {
-        showAppMessage(context, 'Receipt print nahi hui (${e.runtimeType}).', isError: true);
+        showAppMessage(
+          context,
+          'Receipt print nahi hui (${e.runtimeType}).',
+          isError: true,
+        );
       }
     }
   }

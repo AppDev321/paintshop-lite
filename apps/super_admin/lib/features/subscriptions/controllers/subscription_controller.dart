@@ -9,9 +9,10 @@ import '../domain/subscription_summary.dart';
 final summaryProvider = FutureProvider.autoDispose<List<SubscriptionSummary>>((
   ref,
 ) async {
-  final shops = await ref.watch(shopsProvider.future);
-  final subscriptions = await ref.watch(subscriptionsProvider.future);
-  return summarize(shops, subscriptions, DateTime.now());
+  final shops = ref.watch(shopsProvider.future);
+  final subscriptions = ref.watch(subscriptionsProvider.future);
+  final rows = await Future.wait([shops, subscriptions]);
+  return summarize(rows[0], rows[1], DateTime.now());
 });
 
 String paymentOperationId() {

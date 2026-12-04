@@ -375,8 +375,10 @@ class BillSyncService {
       final count = await active;
       if (!manual) return count;
     }
-    return _inFlight ??= _sync(limit, manual: manual)
-        .whenComplete(() => _inFlight = null);
+    return _inFlight ??= _sync(
+      limit,
+      manual: manual,
+    ).whenComplete(() => _inFlight = null);
   }
 
   Future<int> _sync(int limit, {required bool manual}) async {
@@ -410,7 +412,8 @@ class BillSyncService {
       final retry = DateTime.tryParse(
         row.readNullable<String>('next_retry_at') ?? '',
       );
-      if (retry != null && retry.isAfter(DateTime.now().toUtc()) &&
+      if (retry != null &&
+          retry.isAfter(DateTime.now().toUtc()) &&
           !(manual && row.read<String>('status') == 'failed')) {
         return uploaded;
       }
@@ -420,10 +423,19 @@ class BillSyncService {
       final entity = row.read<String>('entity_id');
       final attempts = row.read<int>('attempt_count') + 1;
       final now = DateTime.now().toUtc();
-      await _db.customStatement(
-        "UPDATE sync_outbox SET status='processing',attempt_count=?,next_retry_at=? WHERE id=?",
-        [attempts, now.add(const Duration(minutes: 2)).toIso8601String(), id],
+      final claimed = await _db.customUpdate(
+        "UPDATE sync_outbox SET status='processing',attempt_count=?,next_retry_at=? "
+        "WHERE shop_id=? AND id=? AND status=? AND attempt_count=?",
+        variables: [
+          Variable(attempts),
+          Variable(now.add(const Duration(minutes: 2)).toIso8601String()),
+          Variable(d.shopId),
+          Variable(id),
+          Variable(row.read<String>('status')),
+          Variable(attempts - 1),
+        ],
       );
+      if (claimed != 1) return uploaded;
       var stage = 'PAYLOAD';
       try {
         final payload = await compute(_decodeSyncPayload, raw);
@@ -445,24 +457,15 @@ class BillSyncService {
         if (result['status'] == 'conflict' ||
             result['status'] == 'unsupported') {
           final reason = (result['reason'] ?? 'SYNC_CONFLICT').toString();
-          await _db.transaction(() async {
-            await _db.customStatement(
-              "UPDATE sync_outbox SET status='conflict',last_error=?,next_retry_at=NULL WHERE id=?",
-              [reason, id],
-            );
-            await _db.customStatement(
-              "INSERT INTO sync_conflicts(id,shop_id,operation_id,local_payload,server_payload,reason,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
-              [
-                id,
-                d.shopId,
-                id,
-                raw,
-                jsonEncode(result),
-                reason,
-                now.toIso8601String(),
-              ],
-            );
-          });
+          await _recordConflict(
+            d.shopId,
+            id,
+            attempts,
+            raw,
+            reason,
+            now,
+            result,
+          );
           return uploaded;
         }
         if (result['status'] != 'synced' ||
@@ -470,18 +473,21 @@ class BillSyncService {
             result['entity_id'] != entity) {
           throw StateError('Unexpected sync response');
         }
-        await _db.customStatement(
-          "UPDATE sync_outbox SET status='synced',last_error=NULL,next_retry_at=NULL WHERE id=?",
-          [id],
+        uploaded += await _db.customUpdate(
+          "UPDATE sync_outbox SET status='synced',last_error=NULL,next_retry_at=NULL "
+          "WHERE shop_id=? AND id=? AND status='processing' AND attempt_count=?",
+          variables: [Variable(d.shopId), Variable(id), Variable(attempts)],
         );
-        uploaded++;
       } catch (error) {
         final String reason;
         if (error is PostgrestException) {
           final code = error.code ?? 'UNKNOWN';
-          final safeCode = code.isNotEmpty && code.length <= 20 &&
+          final safeCode =
+              code.isNotEmpty &&
+                  code.length <= 20 &&
                   !RegExp(r'[^A-Za-z0-9_]').hasMatch(code)
-              ? code : 'UNKNOWN';
+              ? code
+              : 'UNKNOWN';
           reason = 'SERVER_$safeCode';
         } else if (error is TimeoutException) {
           reason = '${stage}_TIMEOUT';
@@ -494,16 +500,24 @@ class BillSyncService {
         } else {
           reason = '${stage}_FAILED';
         }
+        if (stage == 'PAYLOAD' &&
+            (error is FormatException || error is TypeError)) {
+          await _recordConflict(d.shopId, id, attempts, raw, reason, now);
+          return uploaded;
+        }
         final delay = (1 << attempts.clamp(1, 4).toInt());
         await _db.customStatement(
-          "UPDATE sync_outbox SET status='failed',next_retry_at=?,last_error=? WHERE id=?",
+          "UPDATE sync_outbox SET status='failed',next_retry_at=?,last_error=? "
+          "WHERE shop_id=? AND id=? AND status='processing' AND attempt_count=?",
           [
             DateTime.now()
                 .toUtc()
                 .add(Duration(minutes: delay))
                 .toIso8601String(),
             reason,
+            d.shopId,
             id,
+            attempts,
           ],
         );
         return uploaded;
@@ -552,6 +566,13 @@ class BillSyncService {
       }
       final applied = await _db.transaction(() async {
         if (await _hasPending(d.shopId)) return false;
+        final current = await _db
+            .customSelect(
+              'SELECT last_cursor FROM sync_state WHERE shop_id=?',
+              variables: [Variable(d.shopId)],
+            )
+            .getSingleOrNull();
+        if ((current?.read<int>('last_cursor') ?? 0) != cursor) return false;
         await _apply(
           'shops',
           Map<String, dynamic>.from(response['shop'] as Map),
@@ -619,6 +640,40 @@ class BillSyncService {
     }
     return uploaded;
   }
+
+  Future<void> _recordConflict(
+    String shopId,
+    String id,
+    int attempts,
+    String payload,
+    String reason,
+    DateTime now, [
+    Map<String, dynamic>? response,
+  ]) => _db.transaction(() async {
+    final updated = await _db.customUpdate(
+      "UPDATE sync_outbox SET status='conflict',last_error=?,next_retry_at=NULL "
+      "WHERE shop_id=? AND id=? AND status='processing' AND attempt_count=?",
+      variables: [
+        Variable(reason),
+        Variable(shopId),
+        Variable(id),
+        Variable(attempts),
+      ],
+    );
+    if (updated != 1) return;
+    await _db.customStatement(
+      'INSERT INTO sync_conflicts(id,shop_id,operation_id,local_payload,server_payload,reason,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
+      [
+        id,
+        shopId,
+        id,
+        payload,
+        response == null ? null : jsonEncode(response),
+        reason,
+        now.toIso8601String(),
+      ],
+    );
+  });
 
   Future<bool> _hasPending(String shop) async =>
       await _db

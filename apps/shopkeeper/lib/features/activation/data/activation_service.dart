@@ -23,6 +23,7 @@ class ActivationService {
   final ActivationStorage _storage;
   final SubscriptionAccessController _access;
   bool _busy = false;
+  static const _requestTimeout = Duration(seconds: 15);
 
   Future<ActivationDetails> activate({
     required String activationCode,
@@ -90,16 +91,18 @@ class ActivationService {
       // Bind the identity before any request can consume the activation code.
       final authUserId = session.user.id;
       await _storage.saveAuthUserId(authUserId);
-      final result = await _client.functions.invoke(
-        'activate-device',
-        body: {
-          'activation_code': code,
-          'installation_id': installationId,
-          'device_name': name,
-          'platform': platform,
-          'app_version': appVersion,
-        },
-      );
+      final result = await _client.functions
+          .invoke(
+            'activate-device',
+            body: {
+              'activation_code': code,
+              'installation_id': installationId,
+              'device_name': name,
+              'platform': platform,
+              'app_version': appVersion,
+            },
+          )
+          .timeout(_requestTimeout);
       final data = result.data is String
           ? jsonDecode(result.data as String)
           : result.data;
@@ -173,13 +176,15 @@ class ActivationService {
         'Device session durust nahi. Admin se rabta karein.',
       );
     }
-    final result = await _client.functions.invoke(
-      'activate-device',
-      body: {
-        'action': 'shop_profile',
-        'installation_id': await _identity.getInstallationId(),
-      },
-    );
+    final result = await _client.functions
+        .invoke(
+          'activate-device',
+          body: {
+            'action': 'shop_profile',
+            'installation_id': await _identity.getInstallationId(),
+          },
+        )
+        .timeout(_requestTimeout);
     final raw = result.data;
     final data = raw is String ? jsonDecode(raw) : raw;
     if (result.status != 200 ||

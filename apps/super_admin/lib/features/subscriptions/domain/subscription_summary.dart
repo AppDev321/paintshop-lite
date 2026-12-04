@@ -4,14 +4,19 @@ DateTime pakistanDay(DateTime time) {
 }
 
 String billingDate(Object? value) {
-  final date = DateTime.tryParse(value?.toString() ?? '');
+  final raw = value?.toString() ?? '';
+  final date = DateTime.tryParse(raw);
   if (date == null) return 'Not recorded';
-  final d = pakistanDay(date);
+  final d = raw.length == 10 ? date : pakistanDay(date);
   return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 }
 
-String rupees(Object? amount) =>
-    'Rs. ${((amount as num? ?? 0) / 100).toStringAsFixed(2)}';
+String rupees(Object? amount) {
+  final paisa = (amount as num?)?.toInt() ?? 0;
+  final magnitude = paisa.abs();
+  final fraction = (magnitude % 100).toString().padLeft(2, '0');
+  return 'Rs. ${paisa < 0 ? '-' : ''}${magnitude ~/ 100}.$fraction';
+}
 
 class SubscriptionSummary {
   SubscriptionSummary(this.shop, this.subscription, this.today);
@@ -50,9 +55,15 @@ List<SubscriptionSummary> summarize(
     if (row['status'] != 'active') continue;
     final id = row['shop_id'].toString();
     final previous = latest[id];
-    if (previous == null ||
-        DateTime.parse(row['created_at'].toString())
-            .isAfter(DateTime.parse(previous['created_at'].toString()))) {
+    if (previous == null) {
+      latest[id] = row;
+      continue;
+    }
+    final dateOrder = DateTime.parse(row['created_at'].toString())
+        .compareTo(DateTime.parse(previous['created_at'].toString()));
+    if (dateOrder > 0 ||
+        (dateOrder == 0 &&
+            row['id'].toString().compareTo(previous['id'].toString()) > 0)) {
       latest[id] = row;
     }
   }

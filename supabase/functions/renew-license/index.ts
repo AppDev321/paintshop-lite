@@ -15,7 +15,9 @@ Deno.serve(async (req: Request) => {
   const privateKey = Deno.env.get('LICENSE_PRIVATE_KEY');
   if (!url || !anonKey || !serviceKey || !privateKey) return response(503, {error: 'SERVER_NOT_READY'});
   try {
-    const auth = await fetch(`${url}/auth/v1/user`, {headers: {apikey: anonKey, Authorization: authorization}});
+    const signal = AbortSignal.timeout(8_000);
+    const auth = await fetch(`${url}/auth/v1/user`, {signal, headers: {apikey: anonKey, Authorization: authorization}});
+    if (auth.status >= 500 || auth.status === 429) return response(503, {error: 'RENEWAL_UNAVAILABLE'});
     if (!auth.ok) return response(401, {error: 'UNAUTHORIZED'});
     const user = await auth.json();
     if (!uuid.test(user.id) || user.is_anonymous !== true) return response(403, {error: 'INVALID_IDENTITY'});
@@ -39,7 +41,7 @@ Deno.serve(async (req: Request) => {
     }
     await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(privateKey), c => c.charCodeAt(0)), 'Ed25519', false, ['sign']);
     const rpc = await fetch(`${url}/rest/v1/rpc/request_device_license_renewal`, {
-      method: 'POST', headers: {apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json'},
+      signal, method: 'POST', headers: {apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json'},
       body: JSON.stringify({p_auth_user_id: user.id, p_installation_id: body.installation_id}),
     });
     if (!rpc.ok) {

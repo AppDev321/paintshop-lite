@@ -15,8 +15,10 @@ Deno.serve(async (req) => {
   const privateKey = Deno.env.get('LICENSE_PRIVATE_KEY');
   if (!url || !anonKey || !serviceKey || !privateKey) return response(503, {error: 'SERVER_NOT_READY'});
   try {
+    const signal = AbortSignal.timeout(8_000);
     // Auth verifies the bearer token, not a client-supplied user ID.
-    const auth = await fetch(`${url}/auth/v1/user`, {headers: {apikey: anonKey, Authorization: authorization}});
+    const auth = await fetch(`${url}/auth/v1/user`, {signal, headers: {apikey: anonKey, Authorization: authorization}});
+    if (auth.status >= 500 || auth.status === 429) return response(503, {error: 'ACTIVATION_UNAVAILABLE'});
     if (!auth.ok) return response(401, {error: 'UNAUTHORIZED'});
     const user = await auth.json();
     if (!uuid.test(user.id) || user.is_anonymous !== true) return response(403, {error: 'INVALID_IDENTITY'});
@@ -38,7 +40,7 @@ Deno.serve(async (req) => {
     // Recover profile for an already activated installation without consuming another code.
     const headers = {apikey: serviceKey, Authorization: `Bearer ${serviceKey}`};
     const profile = async (shopId: string) => {
-      const res = await fetch(`${url}/rest/v1/shops?select=id,name,owner_name,phone,address&id=eq.${shopId}&status=eq.active`, {headers});
+      const res = await fetch(`${url}/rest/v1/shops?select=id,name,owner_name,phone,address&id=eq.${shopId}&status=eq.active`, {signal, headers});
       if (!res.ok) throw new Error('Profile unavailable');
       const rows = await res.json();
       if (!Array.isArray(rows) || rows.length !== 1) throw new Error('Profile unavailable');
@@ -48,7 +50,7 @@ Deno.serve(async (req) => {
       if (typeof body.installation_id !== 'string' || !uuid.test(body.installation_id)) {
         return response(400, {error: 'INVALID_REQUEST'});
       }
-      const res = await fetch(`${url}/rest/v1/shop_devices?select=id,shop_id,device_code&auth_user_id=eq.${user.id}&installation_id=eq.${body.installation_id}&status=eq.active`, {headers});
+      const res = await fetch(`${url}/rest/v1/shop_devices?select=id,shop_id,device_code&auth_user_id=eq.${user.id}&installation_id=eq.${body.installation_id}&status=eq.active`, {signal, headers});
       if (!res.ok) return response(503, {error: 'ACTIVATION_UNAVAILABLE'});
       const rows = await res.json();
       if (!Array.isArray(rows) || rows.length !== 1) return response(403, {error: 'ACTIVATION_DENIED'});
@@ -71,7 +73,7 @@ Deno.serve(async (req) => {
     // Check signing key before consuming an activation code.
     await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(privateKey), c => c.charCodeAt(0)), 'Ed25519', false, ['sign']);
     const rpc = await fetch(`${url}/rest/v1/rpc/activate_shop_device`, {
-      method: 'POST', headers: {apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json'},
+      signal, method: 'POST', headers: {apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json'},
       body: JSON.stringify({p_auth_user_id: user.id, p_installation_id: body.installation_id, p_code_hash: hash,
         p_device_name: body.device_name.trim(), p_platform: body.platform, p_app_version: body.app_version ?? null}),
     });
@@ -84,8 +86,8 @@ Deno.serve(async (req) => {
     return response(200, {shop_id: grant.shop_id, device_id: grant.device_id, device_code: result.device_code,
       shop_name: shop.name, owner_name: shop.owner_name, phone: shop.phone, address: shop.address,
       signed_license: signedLicense});
-  } catch {
-    // Never log credentials, codes, license keys or request bodies.
+  } catch (error) {
+    console.error('Activation failed', error instanceof Error ? error.name : 'UnknownError');
     return response(503, {error: 'ACTIVATION_UNAVAILABLE'});
   }
 });
