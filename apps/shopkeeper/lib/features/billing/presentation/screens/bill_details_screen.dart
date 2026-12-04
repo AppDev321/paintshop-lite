@@ -16,7 +16,7 @@ import '../../../dashboard/controllers/dashboard_controller.dart';
 import '../widgets/bill_status_chip.dart';
 import '../widgets/bill_correction_form.dart';
 import '../../../../core/widgets/app_amount_row.dart';
-
+import '../../../../core/widgets/finance_metrics.dart';
 
 final billReceiptProvider = FutureProvider.autoDispose
     .family<BillReceipt, String>(
@@ -194,6 +194,40 @@ class _ReceiptContentState extends State<_ReceiptContent> {
     ),
   );
 
+  Widget _detailChip(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary)),
+    );
+  }
+
+  Widget _amountTable(BuildContext context, List<(String, int)> entries) {
+    final theme = Theme.of(context);
+    return Table(
+      columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(2)},
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: [
+        for (final entry in entries)
+          TableRow(children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Text(entry.$1, style: theme.textTheme.bodySmall),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: AppSpacing.sm, top: AppSpacing.xs, bottom: AppSpacing.xs),
+              child: Text('Rs. ${Money.format(entry.$2)}',
+                textAlign: TextAlign.end, style: theme.textTheme.titleSmall),
+            ),
+          ]),
+      ],
+    );
+  }
+
   Widget _correctionItem(ReceiptCorrectionItem item) => Align(
     alignment: Alignment.centerLeft,
     child: Text('${item.name}: ${receiptQuantity(item.quantity)} ${item.unit} × Rs. ${Money.format(item.rate)}'),
@@ -234,66 +268,129 @@ class _ReceiptContentState extends State<_ReceiptContent> {
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         _card([
-          Row(children: [
-            Expanded(child: Text(s.number, style: theme.textTheme.titleMedium)),
-            BillStatusChip(bill: s),
-          ]),
+          Row(
+            children: [
+              Expanded(child: Text(s.number, style: theme.textTheme.titleMedium)),
+              BillStatusChip(bill: s),
+            ],
+          ),
           Text(billDateTime(s), style: theme.textTheme.bodySmall),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           Text(s.customer.isEmpty ? 'Cash customer' : s.customer,
             style: theme.textTheme.titleMedium),
-          if (s.customerPhone.isNotEmpty) Text(s.customerPhone, style: theme.textTheme.bodySmall),
+          if (s.customerPhone.isNotEmpty)
+            Text(s.customerPhone, style: theme.textTheme.bodySmall),
           Text('Bill banane wala: ${bill.worker}', style: theme.textTheme.bodySmall),
-          if (bill.returns.isNotEmpty)
-            Text('Maal wapsi darj hai', style: theme.textTheme.labelMedium),
-          const Divider(),
-          AppAmountRow(label: 'Final sale', amount: bill.finalSale, strong: true),
-          AppAmountRow(label: 'Refund ke baad wasool', amount: bill.netBillReceived,
-            color: theme.colorScheme.primary),
-          if (bill.customerCurrentDue != null)
-            AppAmountRow(label: 'Customer ka kul baqi udhar', amount: bill.customerCurrentDue!,
-              strong: true, color: theme.colorScheme.error)
-          else
-            AppAmountRow(label: 'Baqi udhar', amount: due),
-          if (bill.customerCurrentDue != null && due != bill.customerCurrentDue)
-            Text('Bill ki asal baqi: Rs. ${Money.format(due)} · Khata mein tamam bills aur alag wasooli shamil hain.',
-              style: theme.textTheme.bodySmall),
+          if (bill.returns.isNotEmpty || bill.corrections.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (bill.corrections.isNotEmpty)
+                  _detailChip(context, 'Correction: ${bill.corrections.length}'),
+                if (bill.returns.isNotEmpty)
+                  _detailChip(context, 'Maal wapsi: ${bill.returns.length}'),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Final sale'),
+                const SizedBox(height: AppSpacing.xs),
+                Text('Rs. ${Money.format(bill.finalSale)}',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  )),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ReportMetrics(items: [
+            ReportMetric('Net bill wasooli', bill.netBillReceived,
+              color: theme.colorScheme.primary),
+            ReportMetric('Bill ka baqi udhar', due, color: theme.colorScheme.error),
+          ]),
+          if (bill.customerCurrentDue != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _amountTable(context, [('Customer ka kul udhar', bill.customerCurrentDue!)]),
+            if (due != bill.customerCurrentDue)
+              Text('Khata mein tamam bills aur alag wasooli shamil hain.',
+                style: theme.textTheme.bodySmall),
+          ],
         ]),
         const SizedBox(height: AppSpacing.sm),
         _card([
-          Text('Maal aur rate', style: theme.textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.xs),
+          Row(children: [
+            Expanded(child: Text('Maal aur rate', style: theme.textTheme.titleMedium)),
+            _detailChip(context, '${bill.lines.length} items'),
+          ]),
+          const SizedBox(height: AppSpacing.sm),
           for (final line in bill.lines) ...[
-            const Divider(),
-            Text(line.product.name, style: theme.textTheme.titleSmall),
-            if (line.product.details.isNotEmpty)
-              Text(line.product.details, style: theme.textTheme.bodySmall),
-            AppAmountRow(label: '${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)}',
-              amount: line.total),
-            if ((returned[line.itemId] ?? 0) > 0) ...[
-              Text('Wapis: ${receiptQuantity(returned[line.itemId]!)} ${line.product.unit} · Baqi: ${receiptQuantity(line.quantity - returned[line.itemId]!)} ${line.product.unit}',
-                style: theme.textTheme.bodySmall),
-              AppAmountRow(label: 'Wapsi ki value (discount ke baad)',
-                amount: returnedAmounts[line.itemId]!),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: Text(line.product.name, style: theme.textTheme.titleSmall)),
+                      const SizedBox(width: AppSpacing.sm),
+                      Flexible(child: Text('Rs. ${Money.format(line.total)}',
+                        textAlign: TextAlign.end, style: theme.textTheme.titleSmall)),
+                    ],
+                  ),
+                  if (line.product.details.isNotEmpty)
+                    Text(line.product.details, style: theme.textTheme.bodySmall),
+                  Text('${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)}',
+                    style: theme.textTheme.bodySmall),
+                  if ((returned[line.itemId] ?? 0) > 0) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(spacing: AppSpacing.xs, runSpacing: AppSpacing.xs, children: [
+                      _detailChip(context, 'Wapis: ${receiptQuantity(returned[line.itemId]!)} ${line.product.unit}'),
+                      _detailChip(context, 'Baqi: ${receiptQuantity(line.quantity - returned[line.itemId]!)} ${line.product.unit}'),
+                    ]),
+                    _amountTable(context, [
+                      ('Wapsi (discount ke baad)', returnedAmounts[line.itemId]!),
+                    ]),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          _amountTable(context, [
+            ('Subtotal', bill.subtotal),
+            if (bill.discount > 0) ('Discount', -bill.discount),
+            if (bill.corrections.isNotEmpty && bill.originalTotal != null)
+              ('Original bill', bill.originalTotal!),
+            if (bill.corrections.isNotEmpty)
+              ('Correction ke baad bill', s.total)
+            else if (bill.returns.isNotEmpty)
+              ('Wapsi se pehle bill', s.total),
+            if (bill.returns.isNotEmpty) ...[
+              ('Maal wapsi', -bill.returnedValue),
+              if (bill.returnDeduction != 0)
+                ('Refund mein katoti', bill.returnDeduction),
+              if (bill.returnCredit > 0) ('Udhar adjust', bill.returnCredit),
             ],
-          ],
-          const Divider(),
-          AppAmountRow(label: 'Subtotal', amount: bill.subtotal),
-          if (bill.discount > 0)
-            AppAmountRow(label: 'Discount', amount: -bill.discount),
-          if (bill.corrections.isNotEmpty && bill.originalTotal != null)
-            AppAmountRow(label: 'Original bill', amount: bill.originalTotal!),
-          if (bill.returns.isNotEmpty || bill.corrections.isNotEmpty)
-            AppAmountRow(label: 'Correction ke baad bill', amount: s.total),
-          if (bill.returns.isNotEmpty) ...[
-            AppAmountRow(label: 'Maal wapsi', amount: -bill.returnedValue),
-            if (bill.returnDeduction != 0)
-              AppAmountRow(label: 'Refund mein katoti', amount: bill.returnDeduction),
-            AppAmountRow(label: 'Refund diya', amount: bill.returnRefund),
-            if (bill.returnCredit > 0)
-              AppAmountRow(label: 'Udhar adjust', amount: bill.returnCredit),
-          ],
-          AppAmountRow(label: 'Final sale', amount: bill.finalSale, strong: true),
+          ]),
+          if (bill.returns.isNotEmpty)
+            _amountTable(context, [('Refund diya', bill.returnRefund)]),
         ]),
         const SizedBox(height: AppSpacing.sm),
         _history('Payment ki tafseel (${bill.payments.length})', () => [
@@ -333,8 +430,8 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           const SizedBox(height: AppSpacing.sm),
           _history('Sale correction (${bill.corrections.length})', () => [
             for (final correction in bill.corrections.reversed) ...[
-              const Divider(),
-              Align(alignment: Alignment.centerLeft, child: Text(correction.date)),
+              const SizedBox(height: AppSpacing.sm),
+              Align(alignment: Alignment.centerLeft, child: Text(correction.date, style: theme.textTheme.titleSmall)),
               if (correction.beforeTotal != null)
                 AppAmountRow(label: 'Pehle', amount: correction.beforeTotal!),
               if (correction.afterTotal != null)
@@ -359,7 +456,7 @@ class _ReceiptContentState extends State<_ReceiptContent> {
           const SizedBox(height: AppSpacing.sm),
           _history('Maal wapsi (${bill.returns.length})', () => [
             for (final record in bill.returns.reversed) ...[
-              const Divider(),
+              const SizedBox(height: AppSpacing.sm),
               Text(record.reference, style: theme.textTheme.titleSmall),
               Text(shopDateTime(record.createdAt, businessDate: record.date),
                 style: theme.textTheme.bodySmall),
@@ -418,6 +515,8 @@ class _ReceiptHistorySectionState extends State<_ReceiptHistorySection> {
     margin: EdgeInsets.zero,
     child: ExpansionTile(
       title: Text(widget.title),
+      shape: const Border(),
+      collapsedShape: const Border(),
       onExpansionChanged: (value) => setState(() => _expanded = value),
       childrenPadding: const EdgeInsets.fromLTRB(
         AppSpacing.md, 0, AppSpacing.md, AppSpacing.md,

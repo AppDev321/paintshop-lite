@@ -5,8 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_spacing.dart';
 import '../utils/shop_date_time.dart';
 import '../widgets/app_widgets.dart';
-import '../widgets/app_feedback.dart';
-import '../widgets/app_bottom_sheet.dart';
 import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
 import 'sync_issues_screen.dart';
