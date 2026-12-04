@@ -139,6 +139,7 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     final expense = _value(row, 'expense_description');
     final operation = _operationLabel(row['operation_type']);
     final isConflict = row['status'] == 'conflict';
+    final hasCloudBill = isConflict && row['cloud_bill_total'] is int;
     final details = <String?>[
       if (bill != null) operation,
       if (name != null) 'Naam: $name',
@@ -148,8 +149,16 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
       _amount(row, 'bill_discount', 'Discount'),
       _amount(row, 'bill_paid', 'Is device par wasooli'),
       _reason(row),
-      if (isConflict && bill != null)
-        'Cloud ki raqam yahan available nahi. Admin se bill check karwayein.',
+      if (hasCloudBill) ...[
+        'Cloud se mili aakhri mehfooz bill ki tafseel:',
+        _amount(row, 'cloud_bill_total', 'Cloud ka bill'),
+        _amount(row, 'cloud_bill_discount', 'Cloud discount'),
+        _amount(row, 'bill_difference', 'Local aur cloud bill ka farq'),
+        'Local version: ${row['bill_version']} | Cloud version: ${row['cloud_bill_version']}',
+        if (row['cloud_bill_status'] == 'cancelled') 'Cloud par bill cancel hai.',
+        'Yeh cloud ka hold par rakha record hai. Asal wasooli ka hisaab check karna baqi hai.',
+      ] else if (isConflict && bill != null)
+        'Cloud ki raqam abhi available nahi. Admin se bill check karwayein.',
       shopDateTime(row['created_at']?.toString()),
     ].whereType<String>();
     return Card(

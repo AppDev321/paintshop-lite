@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,9 +24,21 @@ class SyncIssueRepository {
     final details = await _setup.details();
     final rows = await _database
         .customSelect(
-          '''SELECT o.id,o.operation_type,o.entity_id,o.status,o.last_error,
+          r'''SELECT o.id,o.operation_type,o.entity_id,o.status,o.last_error,
             o.attempt_count,o.created_at,b.bill_number,b.customer_name,
             b.total AS bill_total,b.discount AS bill_discount,
+            b.version AS bill_version,
+            CASE WHEN o.status='conflict' AND b.id IS NOT NULL THEN (
+              SELECT json_extract(j.value,'$.row')
+              FROM sync_deferred_groups dg CROSS JOIN json_each(dg.changes) j
+              WHERE dg.shop_id=o.shop_id
+                AND json_extract(j.value,'$.entity_type')='bills'
+                AND json_extract(j.value,'$.action')='upsert'
+                AND json_extract(j.value,'$.entity_id')=b.id
+                AND json_extract(j.value,'$.row.shop_id')=o.shop_id
+                AND json_extract(j.value,'$.row.id')=b.id
+              ORDER BY json_extract(j.value,'$.sequence') DESC LIMIT 1
+            ) END AS held_cloud_bill,
             CASE WHEN b.id IS NOT NULL THEN (
               SELECT coalesce(sum(bp.amount),0) FROM bill_payments bp
               WHERE bp.shop_id=o.shop_id AND bp.bill_id=b.id
@@ -66,7 +80,31 @@ class SyncIssueRepository {
           variables: [Variable(details.shopId), Variable(offset)],
         )
         .get();
-    return rows.map((row) => row.data).toList();
+    return rows.map((row) {
+      final result = Map<String, Object?>.of(row.data);
+      final raw = result.remove('held_cloud_bill');
+      if (raw is String) {
+        try {
+          final cloud = jsonDecode(raw);
+          if (cloud is Map &&
+              cloud['total'] is int &&
+              cloud['discount'] is int &&
+              cloud['version'] is int) {
+            result['cloud_bill_total'] = cloud['total'];
+            result['cloud_bill_discount'] = cloud['discount'];
+            result['cloud_bill_version'] = cloud['version'];
+            result['cloud_bill_status'] = cloud['status'];
+            final localTotal = result['bill_total'];
+            if (localTotal is int) {
+              result['bill_difference'] = localTotal - (cloud['total'] as int);
+            }
+          }
+        } on FormatException {
+          return result;
+        }
+      }
+      return result;
+    }).toList();
   }
 
   Future<void> makeRetryable(Object? id) async {
