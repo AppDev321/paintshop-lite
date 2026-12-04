@@ -46,7 +46,7 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
     text: Money.format(widget.bill.summary.due.clamp(0, 99999999999).toInt()),
   );
 
-   void _suggestPayment() {
+  void _suggestPayment() {
     try {
       final discount = Money.parse(_discount.text);
       final subtotal = _lines.fold<int>(0, (sum, line) => sum + line.total);
@@ -162,23 +162,53 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(b.summary.number, style: Theme.of(context).textTheme.titleMedium),
-        Row(children:[
-          Expanded(child:TextButton.icon(onPressed:_lines.length>=1000?null:()=>_add(),
-            icon:const Icon(LucideIcons.plus),label:const Text('Maal Add'))),
-          Expanded(child:TextButton(onPressed:_lines.length>=1000?null:()=>_add(custom:true),
-            child:const Text('Custom Maal'))),
-        ]),
-        for(var i=0;i<_lines.length;i++) ListTile(
-          contentPadding:EdgeInsets.zero,
-          title:Text(_lines[i].product.name),
-          subtitle:Text('${_lines[i].quantityText} ${_lines[i].product.unit} x Rs. ${Money.format(_lines[i].rate)}'),
-          trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-            IconButton(tooltip:'Edit',icon:const Icon(LucideIcons.pencil),onPressed:()=>_edit(i)),
-            IconButton(tooltip:'Remove',icon:const Icon(LucideIcons.trash2),
-              onPressed:()=>setState((){_lines.removeAt(i);_changed=true;_suggestPayment();})),
-          ]),
+        Row(
+          children: [
+            Expanded(
+              child: TextButton.icon(
+                onPressed: _lines.length >= 1000 ? null : () => _add(),
+                icon: const Icon(LucideIcons.plus),
+                label: const Text('Maal Add'),
+              ),
+            ),
+            Expanded(
+              child: TextButton(
+                onPressed: _lines.length >= 1000
+                    ? null
+                    : () => _add(custom: true),
+                child: const Text('Custom Maal'),
+              ),
+            ),
+          ],
         ),
-        if(!linesValid || subtotal>99999999999)
+        for (var i = 0; i < _lines.length; i++)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(_lines[i].product.name),
+            subtitle: Text(
+              '${_lines[i].quantityText} ${_lines[i].product.unit} x Rs. ${Money.format(_lines[i].rate)}',
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Edit',
+                  icon: const Icon(LucideIcons.pencil),
+                  onPressed: () => _edit(i),
+                ),
+                IconButton(
+                  tooltip: 'Remove',
+                  icon: const Icon(LucideIcons.trash2),
+                  onPressed: () => setState(() {
+                    _lines.removeAt(i);
+                    _changed = true;
+                    _suggestPayment();
+                  }),
+                ),
+              ],
+            ),
+          ),
+        if (!linesValid || subtotal > 99999999999)
           const Text('Maal, quantity aur rate check karein.'),
         AppAmountRow(label: 'Subtotal', amount: subtotal),
         AppAmountRow(label: 'Pehle se wasool', amount: b.summary.paid),
@@ -190,43 +220,69 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
         ),
         if (total != null)
           AppAmountRow(label: 'Naya total', amount: total, strong: true),
-        if(refund>0)
-          AppAmountRow(label:'Refund dena hai',amount:refund,strong:true),
-        if(gap>0 || refund>0) ...[
-          const SizedBox(height:AppSpacing.sm),
-          Text(refund>0?'Refund ka tareeqa':'Mazeed payment ka tareeqa'),
-          Wrap(spacing:AppSpacing.sm,children:[
-            for(final method in PaymentMethod.values)
-              ChoiceChip(label:Text(method==PaymentMethod.cash?'Cash':'Online'),
-                selected:(refund>0 || !_onCredit) && _method==method,
-                onSelected:(_)=>setState((){_method=method;_onCredit=false;})),
-            if(gap>0 && b.customerCurrentDue!=null)
-              ChoiceChip(label:const Text('Udhar'),selected:_onCredit,
-                onSelected:(_)=>setState(()=>_onCredit=true)),
-          ]),
-          if(gap>0) ...[
-            AppAmountRow(label:'Ada karne wali raqam',amount:gap),
-            if(!_onCredit)
+        if (refund > 0)
+          AppAmountRow(label: 'Refund dena hai', amount: refund, strong: true),
+        if (gap > 0 || refund > 0) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(refund > 0 ? 'Refund ka tareeqa' : 'Mazeed payment ka tareeqa'),
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final method in PaymentMethod.values)
+                ChoiceChip(
+                  label: Text(method == PaymentMethod.cash ? 'Cash' : 'Online'),
+                  selected: (refund > 0 || !_onCredit) && _method == method,
+                  onSelected: (_) => setState(() {
+                    _method = method;
+                    _onCredit = false;
+                  }),
+                ),
+              if (gap > 0 && b.customerCurrentDue != null)
+                ChoiceChip(
+                  label: const Text('Udhar'),
+                  selected: _onCredit,
+                  onSelected: (_) => setState(() => _onCredit = true),
+                ),
+            ],
+          ),
+          if (gap > 0) ...[
+            AppAmountRow(label: 'Ada karne wali raqam', amount: gap),
+            if (!_onCredit)
               AppTextField(
-                label:'Ab wasool karein (Rs.)',
-                controller:_additional,
-                keyboardType:const TextInputType.numberWithOptions(decimal:true),
-                onChanged:(_)=>setState((){}),
+                label: 'Ab wasool karein (Rs.)',
+                controller: _additional,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: (_) => setState(() {}),
               ),
-            if(!paymentValid)
-              const Text('Sahi payment likhein. Zero payment ke liye Udhar select karein.'),
-            if(paymentValid)
-              AppAmountRow(label:'Ab kul wasool (refund ke baad)',amount:adjustedPaid,strong:true),
+            if (!paymentValid)
+              const Text(
+                'Sahi payment likhein. Zero payment ke liye Udhar select karein.',
+              ),
+            if (paymentValid)
+              AppAmountRow(
+                label: 'Ab kul wasool (refund ke baad)',
+                amount: adjustedPaid,
+                strong: true,
+              ),
           ],
         ],
-        if(total!=null && paymentValid && b.customerCurrentDue!=null)
-          AppAmountRow(label:'Bill ka baqi udhar',amount:remainingDue),
-        if(total!=null && paymentValid && b.customerCurrentDue==null && remainingDue>0)
+        if (total != null && paymentValid && b.customerCurrentDue != null)
+          AppAmountRow(label: 'Bill ka baqi udhar', amount: remainingDue),
+        if (total != null &&
+            paymentValid &&
+            b.customerCurrentDue == null &&
+            remainingDue > 0)
           const Text('Cash customer ka bill poora ada karein.'),
-        if(total!=null && !valid && b.customerCurrentDue!=null &&
-          b.customerCurrentDue!+remainingDue-b.summary.due<0)
-          const Text('Pehle ki wasooli ki wajah se customer ka balance negative ho jayega.'),
-        if(b.commissions.isNotEmpty)
+        if (total != null &&
+            !valid &&
+            b.customerCurrentDue != null &&
+            b.customerCurrentDue! + remainingDue - b.summary.due < 0)
+          const Text(
+            'Pehle ki wasooli ki wajah se customer ka balance negative ho jayega.',
+          ),
+        if (b.commissions.isNotEmpty)
           const Text('Painter commission aur uski payment unchanged rahegi.'),
         const SizedBox(height: AppSpacing.md),
         AppTextField(label: 'Wajah (optional)', controller: _reason),
@@ -239,23 +295,35 @@ class _BillCorrectionFormState extends State<BillCorrectionForm> {
               ? () async {
                   final amount = additional ?? 0;
                   if (refund > 0 || amount > 0) {
-                    final confirmed = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-                      title:const Text('Payment confirm karein'),
-                      content:Text(refund>0
-                        ? 'Customer ko Rs. ${Money.format(refund)} refund de diya hai?'
-                        : 'Customer se Rs. ${Money.format(amount)} wasool kar liye hain?'),
-                      actions:[
-                        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Wapas')),
-                        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Confirm')),
-                      ],
-                    ));
-                    if(confirmed!=true || !mounted)return;
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Payment confirm karein'),
+                        content: Text(
+                          refund > 0
+                              ? 'Customer ko Rs. ${Money.format(refund)} refund de diya hai?'
+                              : 'Customer se Rs. ${Money.format(amount)} wasool kar liye hain?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: const Text('Wapas'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('Confirm'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !mounted) return;
                   }
                   Navigator.pop<BillDiscountCorrection>(context, (
-                    discount:discount!,reason:_reason.text.trim(),
-                    lines:_changed?List<BillLine>.of(_lines):null,
-                    additional:amount>0?LitePayment(_method,amount):null,
-                    refund:refund>0?LitePayment(_method,refund):null,
+                    discount: discount!,
+                    reason: _reason.text.trim(),
+                    lines: _changed ? List<BillLine>.of(_lines) : null,
+                    additional: amount > 0 ? LitePayment(_method, amount) : null,
+                    refund: refund > 0 ? LitePayment(_method, refund) : null,
                   ));
                 }
               : null,
