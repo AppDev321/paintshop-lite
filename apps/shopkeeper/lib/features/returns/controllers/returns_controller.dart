@@ -15,8 +15,8 @@ class ReturnsController {
   final LiteReturnsRepository _repo;
   final LiteBillingRepository _billing;
 
-  Future<List<ReturnRecord>> list(String search,{int offset=0,String startDate='',String endDate=''})=>
-      _repo.list(search:search,offset:offset,startDate:startDate,endDate:endDate);
+  Future<List<ReturnRecord>> list(String search,{int offset=0,int limit=40,String startDate='',String endDate=''})=>
+      _repo.list(search:search,offset:offset,limit:limit,startDate:startDate,endDate:endDate);
 
   Future<List<BillSummary>> searchBills(String search) async =>
       (await _billing.recent(search:search)).where((b)=>!b.cancelled).toList();

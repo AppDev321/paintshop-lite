@@ -44,7 +44,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
 
   Future<List<ReturnRecord>> _load(int offset) =>
       ref.read(returnsControllerProvider).list(
-        _query, offset: offset,
+        _query, offset: offset, limit: 41,
         startDate: _day ?? _dates.start,
         endDate: _day ?? _dates.end,
       );

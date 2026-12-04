@@ -43,7 +43,9 @@ class _HistoryPagedListState<T> extends State<HistoryPagedList<T>> {
         return AppErrorState(message: 'Records load nahi huay.',
           onRetry: () => _go(_page));
       }
-      final rows = snapshot.data ?? <T>[];
+      final fetched = snapshot.data ?? <T>[];
+      final more = fetched.length > widget.pageSize;
+      final rows = fetched.take(widget.pageSize).toList(growable: false);
       final headerCount = widget.header == null ? 0 : 1;
       return Column(
         children: [
@@ -60,7 +62,7 @@ class _HistoryPagedListState<T> extends State<HistoryPagedList<T>> {
               },
             ),
           ),
-          if (_page > 0 || rows.length == widget.pageSize)
+          if (_page > 0 || more)
             Row(
               children: [
                 Expanded(child: TextButton(
@@ -69,7 +71,7 @@ class _HistoryPagedListState<T> extends State<HistoryPagedList<T>> {
                 )),
                 Text('${_page + 1}'),
                 Expanded(child: TextButton(
-                  onPressed: rows.length == widget.pageSize ? () => _go(_page + 1) : null,
+                  onPressed: more ? () => _go(_page + 1) : null,
                   child: const Text('Agla page'),
                 )),
               ],

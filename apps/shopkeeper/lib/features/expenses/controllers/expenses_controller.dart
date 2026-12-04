@@ -14,8 +14,8 @@ class ExpensesController {
   final LiteExpensesRepository _repo;
 
   Future<List<LiteExpense>> list(String search, {
-    int offset = 0, String startDate = '', String endDate = '',
-  }) => _repo.list(search: search, offset: offset, startDate: startDate, endDate: endDate);
+    int offset = 0, int limit = 40, String startDate = '', String endDate = '',
+  }) => _repo.list(search: search, offset: offset, limit: limit, startDate: startDate, endDate: endDate);
 
   Future<List<String>> recentDescriptions() async {
     try {

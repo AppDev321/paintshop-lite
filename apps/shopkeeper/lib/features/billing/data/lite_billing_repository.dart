@@ -581,6 +581,7 @@ class LiteBillingRepository {
   Future<List<BillSummary>> recent({
     String search = '',
     int offset = 0,
+    int limit = 30,
     String startDate = '',
     String endDate = '',
     String status = 'all',
@@ -589,7 +590,7 @@ class LiteBillingRepository {
     final rows = await _db
         .customSelect(
           '''$_historyRows
-      ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT 30 OFFSET ?6''',
+      ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT ?7 OFFSET ?6''',
           variables: [
             Variable(d.shopId),
             Variable(search.trim().toLowerCase()),
@@ -597,6 +598,7 @@ class LiteBillingRepository {
             Variable(endDate),
             Variable(status),
             Variable(offset < 0 ? 0 : offset),
+            Variable(limit.clamp(1, 31).toInt()),
           ],
         )
         .get();

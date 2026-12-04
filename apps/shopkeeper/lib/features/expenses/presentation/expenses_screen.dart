@@ -45,6 +45,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   Future<List<LiteExpense>> _load(int offset) => _controller.list(
     _query,
     offset: offset,
+    limit: 41,
     startDate: _day ?? _dates.start,
     endDate: _day ?? _dates.end,
   );

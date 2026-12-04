@@ -255,14 +255,14 @@ class LiteReturnsRepository {
     )).toList(growable: false);
   }
 
-  Future<List<ReturnRecord>> list({String search='',int offset=0,String startDate='',String endDate=''}) async {
+  Future<List<ReturnRecord>> list({String search='',int offset=0,int limit=40,String startDate='',String endDate=''}) async {
     final d = await _setup.details();
     final rows = await _db.customSelect(
       '''$_historyRows
-         ORDER BY r.business_date DESC,r.created_at DESC,r.id LIMIT 40 OFFSET ?7''',
+         ORDER BY r.business_date DESC,r.created_at DESC,r.id LIMIT ?8 OFFSET ?7''',
       variables:[Variable(d.shopId),Variable(search.trim().toLowerCase()),
         Variable(search.trim().toLowerCase()),Variable(search.trim().toLowerCase()),
-        Variable(startDate),Variable(endDate),Variable(offset<0?0:offset)],
+        Variable(startDate),Variable(endDate),Variable(offset<0?0:offset),Variable(limit.clamp(1,41).toInt())],
     ).get();
     return rows.map((r)=>ReturnRecord(r.read<String>('id'),r.read<String>('bill_id'),
       r.read<String>('bill_number'),r.read<String>('business_date'),

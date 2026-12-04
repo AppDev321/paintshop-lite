@@ -153,7 +153,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                       pageSize: 30,
                       emptyMessage: 'Koi sale nahi mili.',
                       load: (offset) => ref.read(billRecordsControllerProvider)
-                          .recent(search: _query, offset: offset,
+                          .recent(search: _query, offset: offset, limit: 31,
                             startDate: _day ?? _dates.start,
                             endDate: _day ?? _dates.end, status: _status),
                       itemBuilder: (context, bill, previous) => AppDateGroup(

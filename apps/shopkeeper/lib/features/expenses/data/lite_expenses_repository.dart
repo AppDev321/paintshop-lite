@@ -53,19 +53,21 @@ class LiteExpensesRepository {
     String startDate = '',
     String endDate = '',
     int offset = 0,
+    int limit = 40,
   }) async {
     final d = await _setup.details();
     final term = search.trim().toLowerCase();
     final rows = await _db
         .customSelect(
           '''$_historyRows
-         ORDER BY business_date DESC,created_at DESC,id DESC LIMIT 40 OFFSET ?5''',
+         ORDER BY business_date DESC,created_at DESC,id DESC LIMIT ?6 OFFSET ?5''',
           variables: [
             Variable(d.shopId),
             Variable(term),
             Variable(startDate),
             Variable(endDate),
             Variable(offset < 0 ? 0 : offset),
+            Variable(limit.clamp(1, 41).toInt()),
           ],
         )
         .get();
