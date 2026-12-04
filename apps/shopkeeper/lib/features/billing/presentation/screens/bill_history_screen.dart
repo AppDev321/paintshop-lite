@@ -11,6 +11,8 @@ import '../../../../core/widgets/app_date_group.dart';
 import '../../../../core/widgets/app_history_dates.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/history_day_list.dart';
+import '../../../../core/widgets/history_day_summary.dart';
+import '../../../../core/widgets/history_period_card.dart';
 import '../../../../core/widgets/history_paged_list.dart';
 import '../../../../core/widgets/history_selected_day.dart';
 import '../../controllers/billing_controller.dart';
@@ -34,6 +36,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
   String? _day;
   late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
   int _generation = 0;
+  Future<HistoryDaySummary>? _consolidated;
 
   bool get _grouped => _day == null &&
       (_dates.start.isEmpty || _dates.start != _dates.end);
@@ -44,6 +47,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
       _query = _search.text.trim();
       if (resetDay) _day = null;
       _generation++;
+      _consolidated = null;
     });
   }
 
@@ -51,6 +55,7 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
     setState(() {
       _day = day;
       _generation++;
+      _consolidated = null;
     });
   }
 
@@ -60,6 +65,17 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
     _search.dispose();
     super.dispose();
   }
+
+  Widget _periodHeader() => HistoryPeriodCard(
+    future: _consolidated ??= ref.read(liteBillingRepositoryProvider)
+        .historyPeriod(search: _query, startDate: _day ?? _dates.start, endDate: _day ?? _dates.end, status: _status),
+    title: _day != null ? 'Din ka kul hisaab' : '${_dates.label} ka kul hisaab',
+    countLabel: 'Kul bills',
+    totalLabel: 'Bill ki raqam',
+    secondaryLabel: 'Bill ki wasooli',
+    secondaryColor: AppColors.successText,
+    onRetry: _reload,
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -146,12 +162,14 @@ class _BillHistoryScreenState extends ConsumerState<BillHistoryScreen> {
                       totalLabel: 'Bill ki raqam',
                       secondaryLabel: 'Bill ki wasooli',
                       countLabel: 'bills',
+                      header: _periodHeader(),
                       secondaryColor: AppColors.successText,
                     )
                   : HistoryPagedList<BillSummary>(
                       key: ValueKey(_generation),
                       pageSize: 30,
                       emptyMessage: 'Koi sale nahi mili.',
+                      header: _periodHeader(),
                       load: (offset) => ref.read(billRecordsControllerProvider)
                           .recent(search: _query, offset: offset, limit: 31,
                             startDate: _day ?? _dates.start,

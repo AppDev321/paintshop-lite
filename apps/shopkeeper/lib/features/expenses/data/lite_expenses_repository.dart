@@ -24,6 +24,28 @@ class LiteExpensesRepository {
          AND (instr(lower(description),?2)>0 OR instr(business_date,?2)>0)
          AND business_date>=coalesce(nullif(?3,''),'0000-01-01') AND business_date<=coalesce(nullif(?4,''),'9999-12-31')''';
 
+  Future<HistoryDaySummary> historyPeriod({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+  }) async {
+    final d = await _setup.details();
+    final row = await _db.customSelect(
+      '''SELECT count(*) AS entry_count,
+          coalesce(sum(CASE WHEN status='confirmed' THEN amount ELSE 0 END),0) AS total,
+          coalesce(sum(CASE WHEN status='confirmed' AND payment_method='cash' THEN amount ELSE 0 END),0) AS secondary
+        FROM ($_historyRows)
+''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate)],
+    ).getSingle();
+    return HistoryDaySummary(
+      date: '',
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    );
+  }
+
   Future<List<HistoryDaySummary>> historyDays({
     String search = '',
     String startDate = '',

@@ -553,6 +553,29 @@ class LiteBillingRepository {
       ) WHERE (?5='all' OR (?5='cancelled' AND status='cancelled') OR
         (status='confirmed' AND ((?5='paid' AND paid>=total) OR (?5='due' AND paid<total))))''';
 
+  Future<HistoryDaySummary> historyPeriod({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
+  }) async {
+    final d = await _setup.details();
+    final row = await _db.customSelect(
+      '''SELECT count(*) AS entry_count,
+          coalesce(sum(CASE WHEN status='confirmed' THEN total ELSE 0 END),0) AS total,
+          coalesce(sum(CASE WHEN status='confirmed' THEN paid ELSE 0 END),0) AS secondary
+        FROM ($_historyRows)
+''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate), Variable(status)],
+    ).getSingle();
+    return HistoryDaySummary(
+      date: '',
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    );
+  }
+
   Future<List<HistoryDaySummary>> historyDays({
     String search = '',
     String startDate = '',

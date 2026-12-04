@@ -11,6 +11,8 @@ import '../../../core/widgets/app_date_group.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/history_day_list.dart';
+import '../../../core/widgets/history_day_summary.dart';
+import '../../../core/widgets/history_period_card.dart';
 import '../../../core/widgets/history_paged_list.dart';
 import '../../../core/widgets/history_selected_day.dart';
 import '../controllers/expenses_controller.dart';
@@ -33,6 +35,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   Timer? _debounce;
   bool _busy = false;
   int _generation = 0;
+  Future<HistoryDaySummary>? _consolidated;
   String _query = '';
   String? _day;
   Future<LiteExpensePeriod>? _period;
@@ -59,6 +62,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       _query = _search.text.trim();
       if (resetDay) _day = null;
       _generation++;
+      _consolidated = null;
       _period = null;
     });
   }
@@ -67,6 +71,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     setState(() {
       _day = day;
       _generation++;
+      _consolidated = null;
       _period = null;
     });
   }
@@ -118,6 +123,17 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     }
   }
 
+  Widget _periodHeader() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [HistoryPeriodCard(
+    future: _consolidated ??= ref.read(liteExpensesRepositoryProvider)
+        .historyPeriod(search: _query, startDate: _day ?? _dates.start, endDate: _day ?? _dates.end),
+    title: _day != null ? 'Din ka kul hisaab' : '${_dates.label} ka kul hisaab',
+    countLabel: 'Kul kharchay',
+    totalLabel: 'Kul kharcha',
+    secondaryLabel: 'Cash kharcha',
+    totalColor: AppColors.errorText,
+    onRetry: _reload,
+  ), const SizedBox(height: AppSpacing.sm), _summary()]);
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(AppSpacing.md),
@@ -164,14 +180,14 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   secondaryLabel: 'Cash kharcha',
                   countLabel: 'kharchay',
                   totalColor: AppColors.errorText,
-                  header: _summary(),
+                  header: _periodHeader(),
                 )
               : HistoryPagedList<LiteExpense>(
                   key: ValueKey(_generation),
                   pageSize: 40,
                   emptyMessage: 'Koi kharcha nahi.',
                   load: _load,
-                  header: _summary(),
+                  header: _periodHeader(),
                   itemBuilder: (context, expense, previous) => AppDateGroup(
                     date: expense.date,
                     previous: previous?.date,

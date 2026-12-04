@@ -231,6 +231,28 @@ class LiteReturnsRepository {
            AND (instr(lower(b.bill_number),?2)>0 OR instr(lower(coalesce(r.notes,'')),?3)>0 OR (instr(lower(r.id),?4)>0 OR instr(lower('WAP-'||replace(r.business_date,'-','')||'-'||substr(replace(r.id,'-',''),1,6)),?4)>0))
            AND r.business_date>=coalesce(nullif(?5,''),'0000-01-01') AND r.business_date<=coalesce(nullif(?6,''),'9999-12-31')''';
 
+  Future<HistoryDaySummary> historyPeriod({
+    String search = '',
+    String startDate = '',
+    String endDate = '',
+  }) async {
+    final d = await _setup.details();
+    final row = await _db.customSelect(
+      '''SELECT count(*) AS entry_count,
+          coalesce(sum(total),0) AS total,
+          coalesce(sum(refunded),0) AS secondary
+        FROM ($_historyRows)
+''',
+      variables: [Variable(d.shopId), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(search.trim().toLowerCase()), Variable(startDate), Variable(endDate)],
+    ).getSingle();
+    return HistoryDaySummary(
+      date: '',
+      count: row.read<int>('entry_count'),
+      total: row.read<int>('total'),
+      secondary: row.read<int>('secondary'),
+    );
+  }
+
   Future<List<HistoryDaySummary>> historyDays({
     String search = '',
     String startDate = '',

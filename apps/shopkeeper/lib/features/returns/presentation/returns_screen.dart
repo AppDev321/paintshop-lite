@@ -12,6 +12,8 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/history_day_list.dart';
+import '../../../core/widgets/history_day_summary.dart';
+import '../../../core/widgets/history_period_card.dart';
 import '../../../core/widgets/history_paged_list.dart';
 import '../../../core/widgets/history_selected_day.dart';
 import '../../billing/models/bill.dart';
@@ -35,6 +37,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   late HistoryDates _dates = widget.initialDates ?? HistoryDates.period('Aaj');
   Timer? _debounce;
   int _generation = 0;
+  Future<HistoryDaySummary>? _consolidated;
   bool _busy = false;
   String _query = '';
   String? _day;
@@ -62,6 +65,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       _query = _search.text.trim();
       if (resetDay) _day = null;
       _generation++;
+      _consolidated = null;
     });
   }
 
@@ -69,6 +73,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     setState(() {
       _day = day;
       _generation++;
+      _consolidated = null;
     });
   }
 
@@ -129,6 +134,17 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     }
   }
 
+  Widget _periodHeader() => HistoryPeriodCard(
+    future: _consolidated ??= ref.read(liteReturnsRepositoryProvider)
+        .historyPeriod(search: _query, startDate: _day ?? _dates.start, endDate: _day ?? _dates.end),
+    title: _day != null ? 'Din ka kul hisaab' : '${_dates.label} ka kul hisaab',
+    countLabel: 'Kul wapsiyan',
+    totalLabel: 'Kul wapsi',
+    secondaryLabel: 'Refund diya',
+    secondaryColor: AppColors.errorText,
+    onRetry: _reload,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -175,12 +191,14 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                     totalLabel: 'Kul wapsi',
                     secondaryLabel: 'Refund diya',
                     countLabel: 'wapsi',
+                      header: _periodHeader(),
                     secondaryColor: AppColors.errorText,
                   )
                 : HistoryPagedList<ReturnRecord>(
                     key: ValueKey(_generation),
                     pageSize: 40,
                     emptyMessage: 'Abhi koi maal wapsi nahi.',
+                      header: _periodHeader(),
                     load: _load,
                     itemBuilder: (context, record, previous) => AppDateGroup(
                       date: record.date,
