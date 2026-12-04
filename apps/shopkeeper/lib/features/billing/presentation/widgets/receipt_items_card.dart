@@ -23,67 +23,67 @@ class ReceiptItemsCard extends StatelessWidget {
       }
     }
     return receiptCard([
-          Row(children: [
-            Expanded(child: Text('Maal aur rate', style: theme.textTheme.titleMedium)),
-            receiptChip(context, '${bill.lines.length} items'),
-          ]),
-          const SizedBox(height: AppSpacing.sm),
-          for (final line in bill.lines) ...[
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      Row(children: [
+        Expanded(child: Text('Maal aur rate', style: theme.textTheme.titleMedium)),
+        receiptChip(context, '${bill.lines.length} items'),
+      ]),
+      const SizedBox(height: AppSpacing.sm),
+      for (final line in bill.lines) ...[
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: Text(line.product.name, style: theme.textTheme.titleSmall)),
-                      const SizedBox(width: AppSpacing.sm),
-                      Flexible(child: Text('Rs. ${Money.format(line.total)}',
-                        textAlign: TextAlign.end, style: theme.textTheme.titleSmall)),
-                    ],
-                  ),
-                  if (line.product.details.isNotEmpty)
-                    Text(line.product.details, style: theme.textTheme.bodySmall),
-                  Text('${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)}',
-                    style: theme.textTheme.bodySmall),
-                  if ((returned[line.itemId] ?? 0) > 0) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Wrap(spacing: AppSpacing.xs, runSpacing: AppSpacing.xs, children: [
-                      receiptChip(context, 'Wapis: ${receiptQuantity(returned[line.itemId]!)} ${line.product.unit}'),
-                      receiptChip(context, 'Baqi: ${receiptQuantity(line.quantity - returned[line.itemId]!)} ${line.product.unit}'),
-                    ]),
-                    receiptAmountTable(context, [
-                      ('Wapsi (discount ke baad)', returnedAmounts[line.itemId]!),
-                    ]),
-                  ],
+                  Expanded(child: Text(line.product.name, style: theme.textTheme.titleSmall)),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(child: Text('Rs. ${Money.format(line.total)}',
+                    textAlign: TextAlign.end, style: theme.textTheme.titleSmall)),
                 ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          receiptAmountTable(context, [
-            ('Subtotal', bill.subtotal),
-            if (bill.discount > 0) ('Discount', -bill.discount),
-            if (bill.corrections.isNotEmpty && bill.originalTotal != null)
-              ('Original bill', bill.originalTotal!),
-            if (bill.corrections.isNotEmpty)
-              ('Correction ke baad bill', s.total)
-            else if (bill.returns.isNotEmpty)
-              ('Wapsi se pehle bill', s.total),
-            if (bill.returns.isNotEmpty) ...[
-              ('Maal wapsi', -bill.returnedValue),
-              if (bill.returnDeduction != 0)
-                ('Refund mein katoti', bill.returnDeduction),
-              if (bill.returnCredit > 0) ('Udhar adjust', bill.returnCredit),
+              if (line.product.details.isNotEmpty)
+                Text(line.product.details, style: theme.textTheme.bodySmall),
+              Text('${line.quantityText} ${line.product.unit} × Rs. ${Money.format(line.rate)}',
+                style: theme.textTheme.bodySmall),
+              if ((returned[line.itemId] ?? 0) > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(spacing: AppSpacing.xs, runSpacing: AppSpacing.xs, children: [
+                  receiptChip(context, 'Wapis: ${receiptQuantity(returned[line.itemId]!)} ${line.product.unit}'),
+                  receiptChip(context, 'Baqi: ${receiptQuantity(line.quantity - returned[line.itemId]!)} ${line.product.unit}'),
+                ]),
+                receiptAmountTable(context, [
+                  ('Wapsi (discount ke baad)', returnedAmounts[line.itemId]!),
+                ]),
+              ],
             ],
-          ]),
-          if (bill.returns.isNotEmpty)
-            receiptAmountTable(context, [('Refund diya', bill.returnRefund)]),
-        ]);
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+      ],
+      receiptAmountTable(context, [
+        ('Subtotal', bill.subtotal),
+        if (bill.discount > 0) ('Discount', -bill.discount),
+        if (bill.corrections.isNotEmpty && bill.originalTotal != null)
+          ('Original bill', bill.originalTotal!),
+        if (bill.corrections.isNotEmpty)
+          ('Correction ke baad bill', s.total)
+        else if (bill.returns.isNotEmpty)
+          ('Wapsi se pehle bill', s.total),
+        if (bill.returns.isNotEmpty) ...[
+          ('Maal wapsi', -bill.returnedValue),
+          if (bill.returnDeduction != 0)
+            ('Refund mein katoti', bill.returnDeduction),
+          if (bill.returnCredit > 0) ('Udhar adjust', bill.returnCredit),
+        ],
+      ]),
+      if (bill.returns.isNotEmpty)
+        receiptAmountTable(context, [('Refund diya', bill.returnRefund)]),
+    ]);
   }
 }

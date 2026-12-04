@@ -59,10 +59,10 @@ class ReceiptHistorySection extends StatefulWidget {
   final List<Widget> Function() children;
 
   @override
-  State<ReceiptHistorySection> createState() => ReceiptHistorySectionState();
+  State<ReceiptHistorySection> createState() => _ReceiptHistorySectionState();
 }
 
-class ReceiptHistorySectionState extends State<ReceiptHistorySection> {
+class _ReceiptHistorySectionState extends State<ReceiptHistorySection> {
   bool _expanded = false;
 
   @override
@@ -80,4 +80,3 @@ class ReceiptHistorySectionState extends State<ReceiptHistorySection> {
     ),
   );
 }
-

@@ -56,22 +56,22 @@ class _ReceiptExportActionsState extends State<ReceiptExportActions> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-        LayoutBuilder(builder: (context, constraints) {
-          final print = AppButton(label: 'Print Receipt', icon: LucideIcons.printer,
-            onPressed: _busy ? null : () => _export('print'), fullWidth: true);
-          final share = AppButton(label: 'Share PDF', icon: LucideIcons.share2,
-            style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('share'), fullWidth: true);
-          return constraints.maxWidth >= 340 * MediaQuery.textScalerOf(context).scale(14) / 14
-            ? Row(children: [Expanded(child: print), const SizedBox(width: AppSpacing.sm), Expanded(child: share)])
-            : Column(children: [print, const SizedBox(height: AppSpacing.sm), share]);
-        }),
-        if (defaultTargetPlatform == TargetPlatform.windows) ...[
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(label: 'PDF Save Karein', icon: LucideIcons.download,
-            style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('save')),
-        ],
-        AppButton(style: AppButtonStyle.text, label: 'Receipt Copy Karein', icon: LucideIcons.copy,
-          fullWidth: true, onPressed: () => _copy(context)),
+      LayoutBuilder(builder: (context, constraints) {
+        final print = AppButton(label: 'Print Receipt', icon: LucideIcons.printer,
+          onPressed: _busy ? null : () => _export('print'), fullWidth: true);
+        final share = AppButton(label: 'Share PDF', icon: LucideIcons.share2,
+          style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('share'), fullWidth: true);
+        return constraints.maxWidth >= 340 * MediaQuery.textScalerOf(context).scale(14) / 14
+          ? Row(children: [Expanded(child: print), const SizedBox(width: AppSpacing.sm), Expanded(child: share)])
+          : Column(children: [print, const SizedBox(height: AppSpacing.sm), share]);
+      }),
+      if (defaultTargetPlatform == TargetPlatform.windows) ...[
+        const SizedBox(height: AppSpacing.sm),
+        AppButton(label: 'PDF Save Karein', icon: LucideIcons.download,
+          style: AppButtonStyle.secondary, onPressed: _busy ? null : () => _export('save')),
+      ],
+      AppButton(style: AppButtonStyle.text, label: 'Receipt Copy Karein', icon: LucideIcons.copy,
+        fullWidth: true, onPressed: () => _copy(context)),
     ],
   );
 }
