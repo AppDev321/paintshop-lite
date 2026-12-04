@@ -53,17 +53,23 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   Future<void> _sync({bool force = false}) async {
     if (_syncing || !mounted) return;
     final now = DateTime.now();
-    if (!force && _lastSyncAttempt != null &&
-        now.difference(_lastSyncAttempt!) < const Duration(minutes: 5)) return;
+    if (!force &&
+        _lastSyncAttempt != null &&
+        now.difference(_lastSyncAttempt!) < const Duration(minutes: 5)) {
+      return;
+    }
     _syncing = true;
     try {
       final details = await ref.read(activationStorageProvider).read();
       if (!mounted || details == null || !details.welcomeConfirmed) return;
-      final access = await ref.read(subscriptionAccessProvider).check(
-        shopId: details.shopId, deviceId: details.deviceId,
-      );
-      if (!mounted || !access.canWrite ||
-          access.license?.connectivityMode != ConnectivityMode.onlineOffline) return;
+      final access = await ref
+          .read(subscriptionAccessProvider)
+          .check(shopId: details.shopId, deviceId: details.deviceId);
+      if (!mounted ||
+          !access.canWrite ||
+          access.license?.connectivityMode != ConnectivityMode.onlineOffline) {
+        return;
+      }
       _lastSyncAttempt = now;
       await ref.read(billSyncServiceProvider).syncPendingBills();
       if (!mounted) return;

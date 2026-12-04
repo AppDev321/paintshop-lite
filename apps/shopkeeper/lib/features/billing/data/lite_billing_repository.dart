@@ -35,17 +35,30 @@ class LiteBillingRepository {
     final device = details.deviceId;
     final now = DateTime.now().toUtc();
     final timestamp = now.toIso8601String();
-    final date = now.add(const Duration(hours: 5)).toIso8601String().substring(0, 10);
+    final date = now
+        .add(const Duration(hours: 5))
+        .toIso8601String()
+        .substring(0, 10);
     final snapshots = List<BillLine>.of(lines);
     final payments = List<LitePayment>.of(receipts);
     final painterAmounts = Map<String, int>.of(commissions);
     const maxAmount = 99999999999;
-    if (snapshots.isEmpty || discount < 0 ||
-        snapshots.any((line) => line.quantity <= 0 ||
-            line.quantity > 999999999 || line.rate <= 0 ||
-            line.rate > maxAmount ~/ 100 ||
-            line.product.name.trim().isEmpty || line.product.unit.trim().isEmpty) ||
-        painterAmounts.values.any((amount) => amount <= 0 || amount > maxAmount)) {
+    if (snapshots.isEmpty ||
+        snapshots.length > 1000 ||
+        painterAmounts.length > 100 ||
+        discount < 0 ||
+        snapshots.any(
+          (line) =>
+              line.quantity <= 0 ||
+              line.quantity > 999999999 ||
+              line.rate <= 0 ||
+              line.rate > maxAmount ~/ 100 ||
+              line.product.name.trim().isEmpty ||
+              line.product.unit.trim().isEmpty,
+        ) ||
+        painterAmounts.values.any(
+          (amount) => amount <= 0 || amount > maxAmount,
+        )) {
       throw const FormatException('Bill ki tafseel sahi likhein.');
     }
     final subtotal = await Isolate.run(() {
@@ -63,8 +76,9 @@ class LiteBillingRepository {
     }
     final total = subtotal - discount;
     return _db.transaction(() async {
-      final actor = await _db.customSelect(
-        '''SELECT w.id,w.name,s.next_bill_sequence,d.device_code,
+      final actor = await _db
+          .customSelect(
+            '''SELECT w.id,w.name,s.next_bill_sequence,d.device_code,
                   sh.connectivity_mode
            FROM local_device_state s
            JOIN shop_devices d ON d.id=s.device_id
@@ -72,98 +86,158 @@ class LiteBillingRepository {
            JOIN workers w ON w.id=s.last_selected_worker_id AND w.shop_id=d.shop_id
            WHERE d.id=? AND d.shop_id=? AND d.auth_user_id=?
              AND d.status='active' AND sh.status='active' AND w.status='active' ''',
-        variables: [Variable(device), Variable(shop), Variable(details.authUserId)],
-      ).getSingleOrNull();
+            variables: [
+              Variable(device),
+              Variable(shop),
+              Variable(details.authUserId),
+            ],
+          )
+          .getSingleOrNull();
       if (actor == null) throw StateError('Worker dobara select karein.');
       final worker = actor.read<String>('id');
       final workerName = actor.read<String>('name');
       final sequence = actor.read<int>('next_bill_sequence');
-      final number = '${actor.read<String>('device_code')}-${sequence.toString().padLeft(6, '0')}';
+      final number =
+          '${actor.read<String>('device_code')}-${sequence.toString().padLeft(6, '0')}';
       String? customerName;
       String? customerPhone;
       var previousDue = 0;
       if (customerId != null) {
-        final customer = await _db.customSelect(
-          '''SELECT name,phone FROM customers
+        final customer = await _db
+            .customSelect(
+              '''SELECT name,phone FROM customers
              WHERE shop_id=? AND id=? AND is_active=1''',
-          variables: [Variable(shop), Variable(customerId)],
-        ).getSingleOrNull();
-        if (customer == null) throw StateError('Customer dobara select karein.');
+              variables: [Variable(shop), Variable(customerId)],
+            )
+            .getSingleOrNull();
+        if (customer == null) {
+          throw StateError('Customer dobara select karein.');
+        }
         customerName = customer.read<String>('name');
         customerPhone = customer.read<String>('phone');
-        final due = await _db.customSelect(
-          "SELECT ${customerDueSql('?1', '?2')} AS due",
-          variables: [Variable(shop), Variable(customerId)],
-        ).getSingle();
+        final due = await _db
+            .customSelect(
+              "SELECT ${customerDueSql('?1', '?2')} AS due",
+              variables: [Variable(shop), Variable(customerId)],
+            )
+            .getSingle();
         previousDue = due.read<int>('due');
-        if (previousDue < 0) throw StateError('Customer ka baqaya check karein.');
+        if (previousDue < 0) {
+          throw StateError('Customer ka baqaya check karein.');
+        }
       }
-      final allocation = allocatePayment(total: total, previousDue: previousDue,
-        registeredCustomer: customerId != null, receipts: payments);
+      final allocation = allocatePayment(
+        total: total,
+        previousDue: previousDue,
+        registeredCustomer: customerId != null,
+        receipts: payments,
+      );
       final billId = heldId ?? _uuid.v4();
       if (heldId != null) {
-        final held = await _db.customSelect(
-          "SELECT id FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
-          variables: [Variable(shop), Variable(device), Variable(heldId)],
-        ).getSingleOrNull();
+        final held = await _db
+            .customSelect(
+              "SELECT id FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
+              variables: [Variable(shop), Variable(device), Variable(heldId)],
+            )
+            .getSingleOrNull();
         if (held == null) throw StateError('Held bill nahi mila.');
       }
       final bill = <String, Object?>{
-        'id': billId, 'shop_id': shop, 'worker_id': worker,
-        'worker_name': workerName, 'device_id': device,
-        'business_date': date, 'bill_number': number,
-        'customer_id': customerId, 'customer_name': customerName,
-        'customer_phone': customerPhone, 'status': 'confirmed',
-        'confirmed_at': timestamp, 'subtotal': subtotal,
-        'discount': discount, 'total': total, 'previous_due': previousDue,
-        'created_at': timestamp, 'updated_at': timestamp,
+        'id': billId,
+        'shop_id': shop,
+        'worker_id': worker,
+        'worker_name': workerName,
+        'device_id': device,
+        'business_date': date,
+        'bill_number': number,
+        'customer_id': customerId,
+        'customer_name': customerName,
+        'customer_phone': customerPhone,
+        'status': 'confirmed',
+        'confirmed_at': timestamp,
+        'subtotal': subtotal,
+        'discount': discount,
+        'total': total,
+        'previous_due': previousDue,
+        'created_at': timestamp,
+        'updated_at': timestamp,
       };
       final items = <Map<String, Object?>>[];
       final sale = <Map<String, Object?>>[];
       final recovery = <Map<String, Object?>>[];
       final earned = <Map<String, Object?>>[];
       Map<String, Object?> transactionRow() => {
-        'id': _uuid.v4(), 'shop_id': shop, 'device_id': device,
-        'business_date': date, 'created_at': timestamp,
+        'id': _uuid.v4(),
+        'shop_id': shop,
+        'device_id': device,
+        'business_date': date,
+        'created_at': timestamp,
         'updated_at': timestamp,
       };
       for (var i = 0; i < snapshots.length; i++) {
         final line = snapshots[i];
         final product = line.product;
         if (product.id.isNotEmpty) {
-          final variant = await _db.customSelect(
-            'SELECT id FROM product_variants WHERE shop_id=? AND id=? AND is_active=1',
-            variables: [Variable(shop), Variable(product.id)],
-          ).getSingleOrNull();
-          if (variant == null) throw StateError('Product dobara select karein.');
+          final variant = await _db
+              .customSelect(
+                'SELECT id FROM product_variants WHERE shop_id=? AND id=? AND is_active=1',
+                variables: [Variable(shop), Variable(product.id)],
+              )
+              .getSingleOrNull();
+          if (variant == null) {
+            throw StateError('Product dobara select karein.');
+          }
         }
         items.add({
-          'id': _uuid.v4(), 'shop_id': shop, 'bill_id': billId,
-          'product_variant_id': product.id.isEmpty ? null : product.id, 'product_name': product.name,
-          'brand_name': product.brand, 'size': product.size,
-          'color': product.color, 'grade': product.grade,
-          'unit_name': product.unit, 'quantity_milli': line.quantity,
-          'sale_rate': line.rate, 'total_amount': line.total, 'sort_order': i,
-          'created_at': timestamp, 'updated_at': timestamp,
+          'id': _uuid.v4(),
+          'shop_id': shop,
+          'bill_id': billId,
+          'product_variant_id': product.id.isEmpty ? null : product.id,
+          'product_name': product.name,
+          'brand_name': product.brand,
+          'size': product.size,
+          'color': product.color,
+          'grade': product.grade,
+          'unit_name': product.unit,
+          'quantity_milli': line.quantity,
+          'sale_rate': line.rate,
+          'total_amount': line.total,
+          'sort_order': i,
+          'created_at': timestamp,
+          'updated_at': timestamp,
         });
       }
       for (final payment in allocation.sale) {
-        sale.add({...transactionRow(), 'bill_id': billId,
-          'amount': payment.amount, 'payment_method': payment.method.name});
+        sale.add({
+          ...transactionRow(),
+          'bill_id': billId,
+          'amount': payment.amount,
+          'payment_method': payment.method.name,
+        });
       }
       for (final payment in allocation.recovery) {
-        recovery.add({...transactionRow(), 'customer_id': customerId,
-          'amount': payment.amount, 'payment_method': payment.method.name,
-          'source_bill_id': billId});
+        recovery.add({
+          ...transactionRow(),
+          'customer_id': customerId,
+          'amount': payment.amount,
+          'payment_method': payment.method.name,
+          'source_bill_id': billId,
+        });
       }
       for (final entry in painterAmounts.entries) {
-        final painter = await _db.customSelect(
-          'SELECT id FROM painters WHERE shop_id=? AND id=? AND is_active=1',
-          variables: [Variable(shop), Variable(entry.key)],
-        ).getSingleOrNull();
+        final painter = await _db
+            .customSelect(
+              'SELECT id FROM painters WHERE shop_id=? AND id=? AND is_active=1',
+              variables: [Variable(shop), Variable(entry.key)],
+            )
+            .getSingleOrNull();
         if (painter == null) throw StateError('Painter dobara select karein.');
-        earned.add({...transactionRow(), 'bill_id': billId,
-          'painter_id': entry.key, 'amount': entry.value});
+        earned.add({
+          ...transactionRow(),
+          'bill_id': billId,
+          'painter_id': entry.key,
+          'amount': entry.value,
+        });
       }
       if (heldId == null) {
         await _insert('bills', bill);
@@ -181,28 +255,53 @@ class LiteBillingRepository {
           [shop, heldId],
         );
       }
-      for (final row in items) { await _insert('bill_items', row); }
-      for (final row in sale) { await _insert('bill_payments', row); }
-      for (final row in recovery) { await _insert('customer_payments', row); }
-      for (final row in earned) { await _insert('painter_commissions', row); }
+      for (final row in items) {
+        await _insert('bill_items', row);
+      }
+      for (final row in sale) {
+        await _insert('bill_payments', row);
+      }
+      for (final row in recovery) {
+        await _insert('customer_payments', row);
+      }
+      for (final row in earned) {
+        await _insert('painter_commissions', row);
+      }
       await _db.customStatement(
         'UPDATE local_device_state SET next_bill_sequence=? WHERE device_id=?',
         [sequence + 1, device],
       );
       if (actor.read<String>('connectivity_mode') == 'online_offline') {
-        final payload = await Isolate.run(() => jsonEncode({
-          'bill': bill, 'items': items, 'payments': sale,
-          'recoveries': recovery, 'commissions': earned,
-        }));
+        final payload = await Isolate.run(
+          () => jsonEncode({
+            'bill': bill,
+            'items': items,
+            'payments': sale,
+            'recoveries': recovery,
+            'commissions': earned,
+          }),
+        );
         await _insert('sync_outbox', {
-          'id': _uuid.v4(), 'shop_id': shop, 'operation_type': 'confirm_bill',
-          'entity_id': billId, 'payload': payload, 'created_at': timestamp,
+          'id': _uuid.v4(),
+          'shop_id': shop,
+          'operation_type': 'confirm_bill',
+          'entity_id': billId,
+          'payload': payload,
+          'created_at': timestamp,
         });
       }
-      return BillSummary(id: billId, number: number, date: date,
-        customer: customerName ?? '', total: total, paid: allocation.salePaid,
-        confirmedAt: now, customerPhone: customerPhone ?? '',
-        previousDue: customerId==null?null:previousDue, oldRecovery: allocation.recovered);
+      return BillSummary(
+        id: billId,
+        number: number,
+        date: date,
+        customer: customerName ?? '',
+        total: total,
+        paid: allocation.salePaid,
+        confirmedAt: now,
+        customerPhone: customerPhone ?? '',
+        previousDue: customerId == null ? null : previousDue,
+        oldRecovery: allocation.recovered,
+      );
     });
   }
 
@@ -210,10 +309,16 @@ class LiteBillingRepository {
     final d = await _setup.details();
     await _guard.requireWrite(shopId: d.shopId);
     final snapshots = List<BillLine>.of(lines);
-    if (snapshots.isEmpty || snapshots.any((line) =>
-        line.quantity <= 0 || line.quantity > 999999999 ||
-        line.rate <= 0 || line.rate > 999999999 ||
-        line.product.name.trim().isEmpty || line.product.unit.trim().isEmpty)) {
+    if (snapshots.isEmpty ||
+        snapshots.any(
+          (line) =>
+              line.quantity <= 0 ||
+              line.quantity > 999999999 ||
+              line.rate <= 0 ||
+              line.rate > 999999999 ||
+              line.product.name.trim().isEmpty ||
+              line.product.unit.trim().isEmpty,
+        )) {
       throw const FormatException('Bill ki tafseel sahi likhein.');
     }
     final subtotal = await Isolate.run(() {
@@ -228,57 +333,94 @@ class LiteBillingRepository {
     });
     final now = DateTime.now().toUtc();
     final timestamp = now.toIso8601String();
-    final date = now.add(const Duration(hours: 5)).toIso8601String().substring(0, 10);
+    final date = now
+        .add(const Duration(hours: 5))
+        .toIso8601String()
+        .substring(0, 10);
     await _db.transaction(() async {
-      final actor = await _db.customSelect(
-        '''SELECT w.id,w.name FROM local_device_state s
+      final actor = await _db
+          .customSelect(
+            '''SELECT w.id,w.name FROM local_device_state s
            JOIN shop_devices d ON d.id=s.device_id
            JOIN shops sh ON sh.id=d.shop_id
            JOIN workers w ON w.id=s.last_selected_worker_id AND w.shop_id=d.shop_id
            WHERE d.id=? AND d.shop_id=? AND d.auth_user_id=?
              AND d.status='active' AND sh.status='active' AND w.status='active' ''',
-        variables: [Variable(d.deviceId), Variable(d.shopId), Variable(d.authUserId)],
-      ).getSingleOrNull();
+            variables: [
+              Variable(d.deviceId),
+              Variable(d.shopId),
+              Variable(d.authUserId),
+            ],
+          )
+          .getSingleOrNull();
       if (actor == null) throw StateError('Worker dobara select karein.');
       final id = heldId ?? _uuid.v4();
       if (heldId == null) {
         await _insert('bills', {
-          'id': id, 'shop_id': d.shopId, 'device_id': d.deviceId,
-          'worker_id': actor.read<String>('id'), 'worker_name': actor.read<String>('name'),
-          'business_date': date, 'status': 'held', 'subtotal': subtotal,
-          'total': subtotal, 'created_at': timestamp, 'updated_at': timestamp,
+          'id': id,
+          'shop_id': d.shopId,
+          'device_id': d.deviceId,
+          'worker_id': actor.read<String>('id'),
+          'worker_name': actor.read<String>('name'),
+          'business_date': date,
+          'status': 'held',
+          'subtotal': subtotal,
+          'total': subtotal,
+          'created_at': timestamp,
+          'updated_at': timestamp,
         });
       } else {
-        final existing = await _db.customSelect(
-          "SELECT id FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
-          variables: [Variable(d.shopId), Variable(d.deviceId), Variable(id)],
-        ).getSingleOrNull();
+        final existing = await _db
+            .customSelect(
+              "SELECT id FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
+              variables: [
+                Variable(d.shopId),
+                Variable(d.deviceId),
+                Variable(id),
+              ],
+            )
+            .getSingleOrNull();
         if (existing == null) throw StateError('Held bill nahi mila.');
         await _db.customStatement(
           "UPDATE bills SET subtotal=?,total=?,updated_at=?,version=version+1 WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
           [subtotal, subtotal, timestamp, d.shopId, d.deviceId, id],
         );
-        await _db.customStatement('DELETE FROM bill_items WHERE shop_id=? AND bill_id=?',
-          [d.shopId, id]);
+        await _db.customStatement(
+          'DELETE FROM bill_items WHERE shop_id=? AND bill_id=?',
+          [d.shopId, id],
+        );
       }
-      for (var i=0; i<snapshots.length; i++) {
+      for (var i = 0; i < snapshots.length; i++) {
         final line = snapshots[i];
         final product = line.product;
         if (product.id.isNotEmpty) {
-          final variant = await _db.customSelect(
-            'SELECT id FROM product_variants WHERE shop_id=? AND id=? AND is_active=1',
-            variables: [Variable(d.shopId), Variable(product.id)],
-          ).getSingleOrNull();
-          if (variant == null) throw StateError('Product dobara select karein.');
+          final variant = await _db
+              .customSelect(
+                'SELECT id FROM product_variants WHERE shop_id=? AND id=? AND is_active=1',
+                variables: [Variable(d.shopId), Variable(product.id)],
+              )
+              .getSingleOrNull();
+          if (variant == null) {
+            throw StateError('Product dobara select karein.');
+          }
         }
         await _insert('bill_items', {
-          'id': _uuid.v4(), 'shop_id': d.shopId, 'bill_id': id,
-          'product_variant_id': product.id.isEmpty ? null : product.id, 'product_name': product.name,
-          'brand_name': product.brand, 'size': product.size, 'color': product.color,
-          'grade': product.grade, 'unit_name': product.unit,
-          'quantity_milli': line.quantity, 'sale_rate': line.rate,
-          'total_amount': line.total, 'sort_order': i,
-          'created_at': timestamp, 'updated_at': timestamp,
+          'id': _uuid.v4(),
+          'shop_id': d.shopId,
+          'bill_id': id,
+          'product_variant_id': product.id.isEmpty ? null : product.id,
+          'product_name': product.name,
+          'brand_name': product.brand,
+          'size': product.size,
+          'color': product.color,
+          'grade': product.grade,
+          'unit_name': product.unit,
+          'quantity_milli': line.quantity,
+          'sale_rate': line.rate,
+          'total_amount': line.total,
+          'sort_order': i,
+          'created_at': timestamp,
+          'updated_at': timestamp,
         });
       }
     });
@@ -286,31 +428,49 @@ class LiteBillingRepository {
 
   Future<List<HeldBillSummary>> heldBills({int offset = 0}) async {
     final d = await _setup.details();
-    final rows = await _db.customSelect(
-      '''SELECT b.id,b.updated_at,b.total,
+    final rows = await _db
+        .customSelect(
+          '''SELECT b.id,b.updated_at,b.total,
            (SELECT count(*) FROM bill_items i WHERE i.shop_id=b.shop_id AND i.bill_id=b.id) AS item_count,
            (SELECT product_name FROM bill_items i WHERE i.shop_id=b.shop_id AND i.bill_id=b.id ORDER BY sort_order,id LIMIT 1) AS first_item
          FROM bills b WHERE b.shop_id=? AND b.device_id=? AND b.status='held'
          ORDER BY b.updated_at DESC,b.id LIMIT 50 OFFSET ?''',
-      variables: [Variable(d.shopId), Variable(d.deviceId), Variable(offset < 0 ? 0 : offset)],
-    ).get();
-    return rows.map((row) => HeldBillSummary(
-      id: row.read<String>('id'), updatedAt: DateTime.parse(row.read<String>('updated_at')),
-      total: row.read<int>('total'), itemCount: row.read<int>('item_count'),
-      firstItem: row.readNullable<String>('first_item') ?? '',
-    )).toList();
+          variables: [
+            Variable(d.shopId),
+            Variable(d.deviceId),
+            Variable(offset < 0 ? 0 : offset),
+          ],
+        )
+        .get();
+    return rows
+        .map(
+          (row) => HeldBillSummary(
+            id: row.read<String>('id'),
+            updatedAt: DateTime.parse(row.read<String>('updated_at')),
+            total: row.read<int>('total'),
+            itemCount: row.read<int>('item_count'),
+            firstItem: row.readNullable<String>('first_item') ?? '',
+          ),
+        )
+        .toList();
   }
 
   Future<HeldBill> loadHeld(String id) async {
     final d = await _setup.details();
     return _db.transaction(() async {
-      final row = await _db.customSelect(
-        "SELECT id,business_date,total FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
-        variables: [Variable(d.shopId), Variable(d.deviceId), Variable(id)],
-      ).getSingleOrNull();
+      final row = await _db
+          .customSelect(
+            "SELECT id,business_date,total FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
+            variables: [Variable(d.shopId), Variable(d.deviceId), Variable(id)],
+          )
+          .getSingleOrNull();
       if (row == null) throw StateError('Held bill nahi mila.');
-      return HeldBill(id,row.read<String>('business_date'),row.read<int>('total'),
-        await _lines(d.shopId,id));
+      return HeldBill(
+        id,
+        row.read<String>('business_date'),
+        row.read<int>('total'),
+        await _lines(d.shopId, id),
+      );
     });
   }
 
@@ -318,24 +478,35 @@ class LiteBillingRepository {
     final d = await _setup.details();
     await _guard.requireWrite(shopId: d.shopId);
     await _db.transaction(() async {
-      final row = await _db.customSelect(
-        "SELECT id FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
-        variables: [Variable(d.shopId), Variable(d.deviceId), Variable(id)],
-      ).getSingleOrNull();
+      final row = await _db
+          .customSelect(
+            "SELECT id FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
+            variables: [Variable(d.shopId), Variable(d.deviceId), Variable(id)],
+          )
+          .getSingleOrNull();
       if (row == null) throw StateError('Held bill nahi mila.');
-      await _db.customStatement('DELETE FROM bill_items WHERE shop_id=? AND bill_id=?',
-        [d.shopId,id]);
-      await _db.customStatement("DELETE FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
-        [d.shopId,d.deviceId,id]);
+      await _db.customStatement(
+        'DELETE FROM bill_items WHERE shop_id=? AND bill_id=?',
+        [d.shopId, id],
+      );
+      await _db.customStatement(
+        "DELETE FROM bills WHERE shop_id=? AND device_id=? AND id=? AND status='held'",
+        [d.shopId, d.deviceId, id],
+      );
     });
   }
 
   Future<List<BillSummary>> recent({
-    String search='',int offset=0,String startDate='',String endDate='',String status='all',
+    String search = '',
+    int offset = 0,
+    String startDate = '',
+    String endDate = '',
+    String status = 'all',
   }) async {
-    final d=await _setup.details();
-    final rows=await _db.customSelect(
-      '''SELECT * FROM (
+    final d = await _setup.details();
+    final rows = await _db
+        .customSelect(
+          '''SELECT * FROM (
         SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.total,
           b.status,b.confirmed_at,b.previous_due,
           coalesce((SELECT sum(p.amount) FROM bill_payments p
@@ -349,23 +520,43 @@ class LiteBillingRepository {
       ) WHERE (?5='all' OR (?5='cancelled' AND status='cancelled') OR
         (status='confirmed' AND ((?5='paid' AND paid>=total) OR (?5='due' AND paid<total))))
       ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT 30 OFFSET ?6''',
-      variables:[Variable(d.shopId),Variable(search.trim().toLowerCase()),Variable(startDate),
-        Variable(endDate),Variable(status),Variable(offset<0?0:offset)],
-    ).get();
-    return rows.map((r)=>BillSummary(
-      id:r.read<String>('id'),number:r.read<String>('bill_number'),date:r.read<String>('business_date'),
-      customer:r.readNullable<String>('customer_name')??'',customerPhone:r.readNullable<String>('customer_phone')??'',
-      total:r.read<int>('total'),paid:r.read<int>('paid'),oldRecovery:r.read<int>('recovery'),
-      previousDue:r.readNullable<String>('customer_name')==null?null:r.read<int>('previous_due'),
-      confirmedAt:DateTime.tryParse(r.readNullable<String>('confirmed_at')??''),
-      cancelled:r.read<String>('status')=='cancelled',
-    )).toList();
+          variables: [
+            Variable(d.shopId),
+            Variable(search.trim().toLowerCase()),
+            Variable(startDate),
+            Variable(endDate),
+            Variable(status),
+            Variable(offset < 0 ? 0 : offset),
+          ],
+        )
+        .get();
+    return rows
+        .map(
+          (r) => BillSummary(
+            id: r.read<String>('id'),
+            number: r.read<String>('bill_number'),
+            date: r.read<String>('business_date'),
+            customer: r.readNullable<String>('customer_name') ?? '',
+            customerPhone: r.readNullable<String>('customer_phone') ?? '',
+            total: r.read<int>('total'),
+            paid: r.read<int>('paid'),
+            oldRecovery: r.read<int>('recovery'),
+            previousDue: r.readNullable<String>('customer_name') == null
+                ? null
+                : r.read<int>('previous_due'),
+            confirmedAt: DateTime.tryParse(
+              r.readNullable<String>('confirmed_at') ?? '',
+            ),
+            cancelled: r.read<String>('status') == 'cancelled',
+          ),
+        )
+        .toList();
   }
 
   Future<BillReceipt> receipt(String id) async {
     final d = await _setup.details();
     return _db.transaction(() async {
-      final args = [Variable(d.shopId),Variable(id)];
+      final args = [Variable(d.shopId), Variable(id)];
       final row = await _db.customSelect(
         '''SELECT b.*,s.name AS shop_name,s.phone AS shop_phone
            FROM bills b JOIN shops s ON s.id=b.shop_id
@@ -390,10 +581,22 @@ class LiteBillingRepository {
         final recovery = payment.read<int>('recovery') == 1;
         final status = payment.read<String>('status');
         if (status == 'confirmed') {
-          if (recovery) { recovered += amount; } else { paid += amount; }
+          if (recovery) {
+            recovered += amount;
+          } else {
+            paid += amount;
+          }
         }
-        final method = payment.read<String>('payment_method') == 'cash' ? 'Cash' : 'Online';
-        payments.add(ReceiptPayment(recovery ? '$method - Purana udhar' : method, amount, status));
+        final method = payment.read<String>('payment_method') == 'cash'
+            ? 'Cash'
+            : 'Online';
+        payments.add(
+          ReceiptPayment(
+            recovery ? '$method - Purana udhar' : method,
+            amount,
+            status,
+          ),
+        );
       }
       final earned = await _db.customSelect(
         '''SELECT p.name,c.amount FROM painter_commissions c
@@ -401,28 +604,51 @@ class LiteBillingRepository {
            WHERE c.shop_id=? AND c.bill_id=? AND c.status='confirmed' ORDER BY c.id''',
         variables: args,
       ).get();
-      final customerId=row.readNullable<String>('customer_id');
-      final currentDue=customerId==null?null:(await _db.customSelect(
-        "SELECT ${customerDueSql('?1','?2')} AS due",
-        variables:[Variable(d.shopId),Variable(customerId)],
-      ).getSingle()).read<int>('due');
+      final customerId = row.readNullable<String>('customer_id');
+      final currentDue = customerId == null
+          ? null
+          : (await _db
+                    .customSelect(
+                      "SELECT ${customerDueSql('?1', '?2')} AS due",
+                      variables: [Variable(d.shopId), Variable(customerId)],
+                    )
+                    .getSingle())
+                .read<int>('due');
       return BillReceipt(
-        customerCurrentDue:currentDue,
+        customerCurrentDue: currentDue,
         summary: BillSummary(
-          id: id, number: row.read<String>('bill_number'),
+          id: id,
+          number: row.read<String>('bill_number'),
           date: row.read<String>('business_date'),
           customer: row.readNullable<String>('customer_name') ?? '',
           customerPhone: row.readNullable<String>('customer_phone') ?? '',
-          total: row.read<int>('total'), paid: paid, oldRecovery: recovered,
-          previousDue: customerId==null?null:row.read<int>('previous_due'),
-          cancelled: row.read<String>('status')=='cancelled',
-          confirmedAt: DateTime.tryParse(row.readNullable<String>('confirmed_at') ?? ''),
+          total: row.read<int>('total'),
+          paid: paid,
+          oldRecovery: recovered,
+          previousDue: customerId == null
+              ? null
+              : row.read<int>('previous_due'),
+          cancelled: row.read<String>('status') == 'cancelled',
+          confirmedAt: DateTime.tryParse(
+            row.readNullable<String>('confirmed_at') ?? '',
+          ),
         ),
-        shop: row.read<String>('shop_name'), worker: row.read<String>('worker_name'),
-        phone: row.read<String>('shop_phone'), lines: await _lines(d.shopId,id),
-        payments: payments, subtotal: row.read<int>('subtotal'),
-        discount: row.read<int>('discount'), version: row.read<int>('version'),
-        commissions: earned.map((r) => ReceiptCommission(r.read<String>('name'),r.read<int>('amount'))).toList(),
+        shop: row.read<String>('shop_name'),
+        worker: row.read<String>('worker_name'),
+        phone: row.read<String>('shop_phone'),
+        lines: await _lines(d.shopId, id),
+        payments: payments,
+        subtotal: row.read<int>('subtotal'),
+        discount: row.read<int>('discount'),
+        version: row.read<int>('version'),
+        commissions: earned
+            .map(
+              (r) => ReceiptCommission(
+                r.read<String>('name'),
+                r.read<int>('amount'),
+              ),
+            )
+            .toList(),
       );
     });
   }
@@ -455,19 +681,27 @@ class LiteBillingRepository {
     }
     final now = DateTime.now().toUtc().toIso8601String();
     await _db.transaction(() async {
-      final shop = await _db.customSelect(
-        '''SELECT s.connectivity_mode FROM shops s
+      final shop = await _db
+          .customSelect(
+            '''SELECT s.connectivity_mode FROM shops s
            JOIN shop_devices d ON d.shop_id=s.id
            WHERE s.id=? AND d.id=? AND d.auth_user_id=?
              AND s.status='active' AND d.status='active' ''',
-        variables: [Variable(d.shopId), Variable(d.deviceId), Variable(d.authUserId)],
-      ).getSingleOrNull();
+            variables: [
+              Variable(d.shopId),
+              Variable(d.deviceId),
+              Variable(d.authUserId),
+            ],
+          )
+          .getSingleOrNull();
       if (shop == null) throw StateError('Shop ya device verify nahi hui.');
       final args = [Variable(d.shopId), Variable(id)];
-      final bill = await _db.customSelect(
-        "SELECT * FROM bills WHERE shop_id=? AND id=? AND status='confirmed'",
-        variables: args,
-      ).getSingleOrNull();
+      final bill = await _db
+          .customSelect(
+            "SELECT * FROM bills WHERE shop_id=? AND id=? AND status='confirmed'",
+            variables: args,
+          )
+          .getSingleOrNull();
       if (bill == null || bill.read<int>('version') != version) {
         throw StateError('Bill dobara load karein.');
       }
@@ -486,7 +720,9 @@ class LiteBillingRepository {
       if (linked.read<int>('returned') != 0 ||
           linked.read<int>('refunded') != 0 ||
           linked.read<int>('commissions') != 0) {
-        throw StateError('Return ya commission wale bill ki correction abhi available nahi.');
+        throw StateError(
+          'Return ya commission wale bill ki correction abhi available nahi.',
+        );
       }
       final paid = linked.read<int>('paid');
       final oldTotal = bill.read<int>('total');
@@ -494,7 +730,7 @@ class LiteBillingRepository {
       if (discount != null && (discount < 0 || discount > subtotal)) {
         throw const FormatException('Discount sahi likhein.');
       }
-      final newTotal = cancel ? 0 : subtotal - discount!;
+      final newTotal = cancel ? 0 : subtotal - discount;
       if (newTotal < paid) {
         throw StateError('Pehle actual refund darj karna zaroori hai.');
       }
@@ -503,10 +739,12 @@ class LiteBillingRepository {
         throw StateError('Udhar ke liye customer zaroori hai.');
       }
       if (customer != null && newTotal < oldTotal) {
-        final due = await _db.customSelect(
-          "SELECT ${customerDueSql('?1', '?2')} AS due",
-          variables: [Variable(d.shopId), Variable(customer)],
-        ).getSingle();
+        final due = await _db
+            .customSelect(
+              "SELECT ${customerDueSql('?1', '?2')} AS due",
+              variables: [Variable(d.shopId), Variable(customer)],
+            )
+            .getSingle();
         if (due.read<int>('due') < oldTotal - newTotal) {
           throw StateError('Customer ki wasooli pehle check karein.');
         }
@@ -514,36 +752,54 @@ class LiteBillingRepository {
       if (!cancel && discount == bill.read<int>('discount')) return;
       final changes = <String, Object?>{
         if (cancel) ...{
-          'status': 'cancelled', 'cancelled_at': now,
+          'status': 'cancelled',
+          'cancelled_at': now,
           'cancellation_reason': note,
         } else ...{
-          'discount': discount, 'total': newTotal,
+          'discount': discount,
+          'total': newTotal,
         },
-        'updated_at': now, 'version': version + 1,
+        'updated_at': now,
+        'version': version + 1,
       };
       await _db.customStatement(
         "UPDATE bills SET ${changes.keys.map((key) => '$key=?').join(',')} WHERE shop_id=? AND id=? AND version=? AND status='confirmed'",
         [...changes.values, d.shopId, id, version],
       );
       final before = <String, Object?>{
-        'status': 'confirmed', 'discount': bill.read<int>('discount'),
-        'total': oldTotal, 'version': version,
+        'status': 'confirmed',
+        'discount': bill.read<int>('discount'),
+        'total': oldTotal,
+        'version': version,
       };
       final action = cancel ? 'cancel_bill' : 'correct_bill';
       final auditId = _uuid.v4();
       await _insert('audit_history', {
-        'id': auditId, 'shop_id': d.shopId, 'device_id': d.deviceId,
-        'entity_type': 'bill', 'entity_id': id, 'action': action,
-        'before_data': jsonEncode(before), 'after_data': jsonEncode(changes),
-        'reason': note, 'created_at': now, 'updated_at': now,
+        'id': auditId,
+        'shop_id': d.shopId,
+        'device_id': d.deviceId,
+        'entity_type': 'bill',
+        'entity_id': id,
+        'action': action,
+        'before_data': jsonEncode(before),
+        'after_data': jsonEncode(changes),
+        'reason': note,
+        'created_at': now,
+        'updated_at': now,
       });
       if (shop.read<String>('connectivity_mode') == 'online_offline') {
         await _insert('sync_outbox', {
-          'id': _uuid.v4(), 'shop_id': d.shopId, 'operation_type': action,
-          'entity_id': id, 'created_at': now,
+          'id': _uuid.v4(),
+          'shop_id': d.shopId,
+          'operation_type': action,
+          'entity_id': id,
+          'created_at': now,
           'payload': jsonEncode({
-            'bill_id': id, 'expected_version': version,
-            'changes': changes, 'reason': note, 'audit_id': auditId,
+            'bill_id': id,
+            'expected_version': version,
+            'changes': changes,
+            'reason': note,
+            'audit_id': auditId,
           }),
         });
       }
@@ -551,29 +807,40 @@ class LiteBillingRepository {
   }
 
   Future<List<BillLine>> _lines(String shop, String billId) async {
-    final rows = await _db.customSelect(
-      '''SELECT product_variant_id,product_name,brand_name,size,color,grade,unit_name,
+    final rows = await _db
+        .customSelect(
+          '''SELECT product_variant_id,product_name,brand_name,size,color,grade,unit_name,
                 quantity_milli,sale_rate FROM bill_items
          WHERE shop_id=? AND bill_id=? ORDER BY sort_order,id''',
-      variables: [Variable(shop),Variable(billId)],
-    ).get();
-    return rows.map((row) => BillLine(
-      product: ProductItem(
-        id: row.readNullable<String>('product_variant_id') ?? '',
-        name: row.read<String>('product_name'), unit: row.read<String>('unit_name'),
-        rate: row.read<int>('sale_rate'), active: true,
-        brand: row.readNullable<String>('brand_name') ?? '',
-        size: row.readNullable<String>('size') ?? '',
-        color: row.readNullable<String>('color') ?? '',
-        grade: row.readNullable<String>('grade') ?? '',
-      ),
-      quantity: row.read<int>('quantity_milli'), rate: row.read<int>('sale_rate'),
-    )).toList();
+          variables: [Variable(shop), Variable(billId)],
+        )
+        .get();
+    return rows
+        .map(
+          (row) => BillLine(
+            product: ProductItem(
+              id: row.readNullable<String>('product_variant_id') ?? '',
+              name: row.read<String>('product_name'),
+              unit: row.read<String>('unit_name'),
+              rate: row.read<int>('sale_rate'),
+              active: true,
+              brand: row.readNullable<String>('brand_name') ?? '',
+              size: row.readNullable<String>('size') ?? '',
+              color: row.readNullable<String>('color') ?? '',
+              grade: row.readNullable<String>('grade') ?? '',
+            ),
+            quantity: row.read<int>('quantity_milli'),
+            rate: row.read<int>('sale_rate'),
+          ),
+        )
+        .toList();
   }
 
-  Future<void> _insert(String table, Map<String, Object?> row) =>
-      _db.customStatement(
-        'INSERT INTO $table (${row.keys.join(',')}) VALUES (${List.filled(row.length, '?').join(',')})',
-        row.values.toList(),
-      );
+  Future<void> _insert(
+    String table,
+    Map<String, Object?> row,
+  ) => _db.customStatement(
+    'INSERT INTO $table (${row.keys.join(',')}) VALUES (${List.filled(row.length, '?').join(',')})',
+    row.values.toList(),
+  );
 }

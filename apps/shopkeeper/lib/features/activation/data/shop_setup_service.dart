@@ -53,9 +53,14 @@ class ShopSetupService {
       final existing = await _db
           .customSelect('SELECT id FROM shops LIMIT 1')
           .getSingleOrNull();
-      final access = await _access.check(shopId: details.shopId, deviceId: details.deviceId);
-      return existing != null || details.deviceCode != 'PC01' ||
-          access.license?.connectivityMode == ConnectivityMode.onlineOffline
+      final access = await _access.check(
+        shopId: details.shopId,
+        deviceId: details.deviceId,
+      );
+      return existing != null ||
+              details.welcomeConfirmed ||
+              details.deviceCode != 'PC01' ||
+              access.license?.connectivityMode == ConnectivityMode.onlineOffline
           ? ShopSetupState.needsRestore
           : ShopSetupState.needsSetup;
     }
@@ -73,11 +78,13 @@ class ShopSetupService {
         )
         .getSingleOrNull();
     if (device == null) return ShopSetupState.needsRestore;
-    final workers = await activeWorkers(details);
-    if (!workers.any((worker) => worker.role == 'owner')) {
-      return ShopSetupState.needsRestore;
-    }
-    return ShopSetupState.ready;
+    final owner = await _db
+        .customSelect(
+          "SELECT 1 FROM workers WHERE shop_id=? AND role='owner' AND status='active' LIMIT 1",
+          variables: [Variable(details.shopId)],
+        )
+        .getSingleOrNull();
+    return owner == null ? ShopSetupState.needsRestore : ShopSetupState.ready;
   }
 
   Future<void> confirmWelcome() async {
@@ -208,16 +215,28 @@ class ShopSetupService {
       activeWorkers(await details());
 
   Future<ShopWorker?> selectedWorker() async {
-    final d=await details();
-    final row=await _db.customSelect(
-      '''SELECT w.id,w.name,w.role FROM local_device_state s
+    final d = await details();
+    final row = await _db
+        .customSelect(
+          '''SELECT w.id,w.name,w.role FROM local_device_state s
          JOIN shop_devices d ON d.id=s.device_id
          JOIN workers w ON w.shop_id=d.shop_id AND w.id=s.last_selected_worker_id
          WHERE d.id=? AND d.shop_id=? AND d.auth_user_id=?
            AND d.status='active' AND w.status='active' ''',
-      variables:[Variable(d.deviceId),Variable(d.shopId),Variable(d.authUserId)],
-    ).getSingleOrNull();
-    return row==null?null:ShopWorker(row.read<String>('id'),row.read<String>('name'),row.read<String>('role'));
+          variables: [
+            Variable(d.deviceId),
+            Variable(d.shopId),
+            Variable(d.authUserId),
+          ],
+        )
+        .getSingleOrNull();
+    return row == null
+        ? null
+        : ShopWorker(
+            row.read<String>('id'),
+            row.read<String>('name'),
+            row.read<String>('role'),
+          );
   }
 
   Future<void> selectWorker(String workerId) async {
@@ -234,10 +253,13 @@ class ShopSetupService {
       if (status != ShopSetupState.ready) {
         throw StateError('Setup required');
       }
-      final workers = await activeWorkers(details);
-      if (!workers.any((worker) => worker.id == workerId)) {
-        throw StateError('Invalid worker');
-      }
+      final worker = await _db
+          .customSelect(
+            "SELECT 1 FROM workers WHERE shop_id=? AND id=? AND status='active'",
+            variables: [Variable(details.shopId), Variable(workerId)],
+          )
+          .getSingleOrNull();
+      if (worker == null) throw StateError('Invalid worker');
       await _db.customStatement(
         'UPDATE local_device_state SET last_selected_worker_id = ? WHERE device_id = ?',
         [workerId, details.deviceId],

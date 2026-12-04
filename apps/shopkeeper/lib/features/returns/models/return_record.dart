@@ -13,8 +13,13 @@ class ReturnableItem {
   final int quantity, rate, remainingAmount;
 
   int amountFor(int value) {
-    if(value<=0 || value>quantity)throw const FormatException('Wapsi ki tadaad check karein.');
-    return (BigInt.from(remainingAmount)*BigInt.from(value)~/BigInt.from(quantity)).toInt();
+    if (value <= 0 || value > quantity) {
+      throw const FormatException('Wapsi ki tadaad check karein.');
+    }
+    return (BigInt.from(remainingAmount) *
+            BigInt.from(value) ~/
+            BigInt.from(quantity))
+        .toInt();
   }
 }
 
@@ -31,23 +36,6 @@ class ReturnLine {
   final String name, unit;
   final int quantity, amount;
   final bool partial;
-}
-
-class ReturnInput {
-  const ReturnInput(
-    this.billId,
-    this.lines,
-    this.reason,
-    this.offset,
-    this.refund,
-    this.account, {
-    this.commissions = const {},
-  });
-  final Map<String, int> commissions;
-  final String? billId, account;
-  final List<ReturnLine> lines;
-  final String reason;
-  final int offset, refund;
 }
 
 class ReturnRecord {
@@ -70,16 +58,16 @@ class ReturnRecord {
       'WAP-${date.replaceAll('-', '')}-${id.replaceAll('-', '').substring(0, 6).toUpperCase()}';
 }
 
-class ReturnCommission {
-  const ReturnCommission(this.id, this.name, this.available);
-  final String id, name;
-  final int available;
-}
-
 class LiteReturnInput {
-  const LiteReturnInput(this.billId,this.quantities,this.creditOffset,this.refunds,this.reason);
-  final String billId,reason;
-  final Map<String,int> quantities;
+  const LiteReturnInput(
+    this.billId,
+    this.quantities,
+    this.creditOffset,
+    this.refunds,
+    this.reason,
+  );
+  final String billId, reason;
+  final Map<String, int> quantities;
   final int creditOffset;
   final List<LitePayment> refunds;
 }

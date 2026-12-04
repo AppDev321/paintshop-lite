@@ -33,14 +33,6 @@ class KhataEntry {
   final int? billPaid;
 }
 
-class KhataMovement {
-  const KhataMovement(this.account, this.amount, this.advance, this.notes);
-  final String account;
-  final int amount;
-  final bool advance;
-  final String notes;
-}
-
 class PainterBalance {
   const PainterBalance({
     required this.id,

@@ -15,7 +15,6 @@ class OperationRecorder {
 
   Future<void> record(
     ActivationDetails d,
-    String? workerId,
     String now,
     String op,
     String type,
@@ -25,7 +24,9 @@ class OperationRecorder {
     String? reason,
   }) async {
     final encoded = await Isolate.run(() => jsonEncode(payload));
-    final previous = before == null ? null : await Isolate.run(() => jsonEncode(before));
+    final previous = before == null
+        ? null
+        : await Isolate.run(() => jsonEncode(before));
     await db.customStatement(
       '''INSERT INTO audit_history
       (id,shop_id,device_id,entity_type,entity_id,action,before_data,after_data,reason,created_at,updated_at)

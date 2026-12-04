@@ -36,77 +36,6 @@ class BillLine {
   }
 }
 
-class BillAccount {
-  const BillAccount(
-    this.id,
-    this.name,
-    this.defaultCash, {
-    this.openingBalance = 0,
-    this.savedOpening,
-    this.openingVersion,
-  });
-  final int openingBalance;
-  final int? savedOpening, openingVersion;
-
-  final String id;
-  final String name;
-  final bool defaultCash;
-}
-
-class BillPaymentOptions {
-  const BillPaymentOptions(
-    this.accounts,
-    this.missingOpenings, {
-    this.painters = const [],
-  });
-
-  final List<BillAccount> accounts;
-  final List<BillAccount> missingOpenings;
-  final List<BillPainter> painters;
-}
-
-class BillPaymentInput {
-  const BillPaymentInput({
-    required this.accountId,
-    required this.paid,
-    this.extraPayments = const [],
-    this.customerId,
-    this.previousDue = 0,
-    this.advanceUsed = 0,
-    this.commissions = const [],
-    required this.discount,
-    required this.customerName,
-    required this.customerPhone,
-  });
-
-  final String? accountId;
-  final String? customerId;
-  final int previousDue;
-  final int advanceUsed;
-  final int paid;
-  final List<BillPaymentPart> extraPayments;
-  final List<PainterCommissionInput> commissions;
-
-  int get primaryAmount =>
-      paid - extraPayments.fold<int>(0, (sum, p) => sum + p.amount);
-
-  List<BillPaymentPart> get payments => [
-    if (primaryAmount > 0 && accountId != null)
-      BillPaymentPart(accountId!, primaryAmount),
-    ...extraPayments,
-  ];
-  final int discount;
-  final String customerName;
-  final String customerPhone;
-}
-
-class BillPaymentPart {
-  const BillPaymentPart(this.accountId, this.amount);
-
-  final String accountId;
-  final int amount;
-}
-
 class BillSummary {
   const BillSummary({
     required this.id,
@@ -119,7 +48,6 @@ class BillSummary {
     this.customerPhone = '',
     this.previousDue,
     this.oldRecovery = 0,
-    this.advanceApplied = 0,
     this.cancelled = false,
   });
 
@@ -134,11 +62,11 @@ class BillSummary {
   final String customerPhone;
   final int? previousDue;
   final int oldRecovery;
-  final int advanceApplied;
   final bool cancelled;
-  int get totalReceived => paid - advanceApplied + oldRecovery;
-  int? get customerDue =>
-      cancelled || previousDue == null ? null : previousDue! - oldRecovery + due;
+  int get totalReceived => paid + oldRecovery;
+  int? get customerDue => cancelled || previousDue == null
+      ? null
+      : previousDue! - oldRecovery + due;
 
   int get due => cancelled ? 0 : total - paid;
 }
@@ -172,9 +100,9 @@ class BillReceipt {
 }
 
 class ReceiptPayment {
-  const ReceiptPayment(this.account, this.amount, this.status);
+  const ReceiptPayment(this.method, this.amount, this.status);
 
-  final String account;
+  final String method;
   final int amount;
   final String status;
 }
@@ -230,12 +158,4 @@ class ReceiptCommission {
   const ReceiptCommission(this.name, this.amount);
   final String name;
   final int amount;
-}
-
-class BillCorrection {
-  const BillCorrection(this.lines, this.discount, this.paid, this.version);
-  final List<BillLine> lines;
-  final int discount;
-  final int paid;
-  final int version;
 }

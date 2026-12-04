@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/finance_metrics.dart';
 import '../../../core/widgets/app_history_dates.dart';
-import '../../../core/utils/money.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/models/bill.dart';
 import '../../billing/presentation/screens/bill_details_screen.dart';
@@ -96,25 +95,37 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   }
 
   Future<void> _create() async {
-    if(_busy)return;
-    setState(()=>_busy=true);
-    try{
-      final controller=ref.read(returnsControllerProvider);
-      final bill=await showAppBottomSheet<BillSummary>(context,heightFactor:.90,
-        title:'Original Sale Select Karein',builder:(_)=>ReturnBillPicker(search:controller.searchBills));
-      if(bill==null||!mounted)return;
-      final data=await controller.formData(bill.id);
-      if(!mounted)return;
-      final input=await showAppBottomSheet<LiteReturnInput>(context,heightFactor:.90,
-        title:'Maal Wapsi',builder:(_)=>ReturnForm(bill:bill,items:data.items,
-          maximumCredit:data.maximumCredit,maximumRefund:data.maximumRefund));
-      if(input==null||!mounted)return;
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final controller = ref.read(returnsControllerProvider);
+      final bill = await showAppBottomSheet<BillSummary>(
+        context,
+        heightFactor: .90,
+        title: 'Original Sale Select Karein',
+        builder: (_) => ReturnBillPicker(search: controller.searchBills),
+      );
+      if (bill == null || !mounted) return;
+      final data = await controller.formData(bill.id);
+      if (!mounted) return;
+      final input = await showAppBottomSheet<LiteReturnInput>(
+        context,
+        heightFactor: .90,
+        title: 'Maal Wapsi',
+        builder: (_) => ReturnForm(
+          bill: bill,
+          items: data.items,
+          maximumCredit: data.maximumCredit,
+          maximumRefund: data.maximumRefund,
+        ),
+      );
+      if (input == null || !mounted) return;
       await controller.save(input);
-      if(mounted)_reload();
-    }catch(e){
-      if(mounted)showAppMessage(context,_message(e),isError:true);
-    }finally{
-      if(mounted)setState(()=>_busy=false);
+      if (mounted) _reload();
+    } catch (e) {
+      if (mounted) showAppMessage(context, _message(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 

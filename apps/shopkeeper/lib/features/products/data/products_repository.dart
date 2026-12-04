@@ -42,13 +42,13 @@ class ProductsRepository {
       .get();
 
   Future<void> _verifyDevice(ActivationDetails d) async {
-    final rows=await _query(
+    final rows = await _query(
       '''SELECT d.id FROM shop_devices d JOIN shops s ON s.id=d.shop_id
          WHERE d.id=? AND d.shop_id=? AND d.auth_user_id=?
          AND d.status='active' AND s.status='active' ''',
-      [d.deviceId,d.shopId,d.authUserId],
+      [d.deviceId, d.shopId, d.authUserId],
     );
-    if(rows.length!=1)throw StateError('Shop ya device verify nahi hui.');
+    if (rows.length != 1) throw StateError('Shop ya device verify nahi hui.');
   }
 
   Future<List<ProductItem>> search(
@@ -270,7 +270,6 @@ class ProductsRepository {
       }
       await _recorder.record(
         d,
-        null,
         now,
         _uuid.v4(),
         previous == null ? 'create_product' : 'edit_product',

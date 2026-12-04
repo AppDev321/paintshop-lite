@@ -23,7 +23,6 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen>
     with WidgetsBindingObserver {
-
   @override
   void initState() {
     super.initState();
@@ -45,9 +44,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
   Future<void> _refresh() async {
     try {
-      await ref.refresh(dashboardProvider.future);
-    } catch (_) {
-    }
+      ref.invalidate(dashboardProvider);
+      await ref.read(dashboardProvider.future);
+    } catch (_) {}
   }
 
   @override
@@ -119,9 +118,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 const SizedBox(height: AppSpacing.md),
                 actions,
               ],
-              if (license?.license?.connectivityMode == ConnectivityMode.onlineOffline) ...[
+              if (license?.license?.connectivityMode ==
+                  ConnectivityMode.onlineOffline) ...[
                 const SizedBox(height: AppSpacing.md),
-                SyncStatusCard(onSynced: () => ref.invalidate(dashboardProvider)),
+                SyncStatusCard(
+                  onSynced: () => ref.invalidate(dashboardProvider),
+                ),
               ],
             ],
           );

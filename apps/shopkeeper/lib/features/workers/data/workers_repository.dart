@@ -38,15 +38,15 @@ class WorkersRepository {
   }
 
   Future<QueryRow> _device(ActivationDetails details) async {
-    final rows=await _query(
+    final rows = await _query(
       '''SELECT s.last_selected_worker_id FROM shop_devices d
          JOIN shops sh ON sh.id=d.shop_id
          JOIN local_device_state s ON s.device_id=d.id
          WHERE d.id=? AND d.shop_id=? AND d.auth_user_id=?
            AND d.status='active' AND sh.status='active' ''',
-      [details.deviceId,details.shopId,details.authUserId],
+      [details.deviceId, details.shopId, details.authUserId],
     );
-    if(rows.length!=1)throw StateError('Shop ya device verify nahi hui.');
+    if (rows.length != 1) throw StateError('Shop ya device verify nahi hui.');
     return rows.single;
   }
 
@@ -147,94 +147,78 @@ class WorkersRepository {
             now,
           ],
         );
+        await _recorder.record(details, now, operation, 'create_worker', id, {
+          'id': id,
+          'name': worker.name,
+          'phone': worker.phone.isEmpty ? null : worker.phone,
+          'role': 'worker',
+          'status': 'active',
+        });
+      });
+
+  Future<void> edit(String id, WorkerDetails input) =>
+      _mutate((details, now, operation) async {
+        final old = await _worker(details, id);
+        final worker = _validate(input);
+        await _uniqueName(details, worker.name, id);
+        await _db.customStatement(
+          '''UPDATE workers SET name = ?, phone = ?, updated_at = ?,
+             version = version + 1 WHERE shop_id = ? AND id = ?''',
+          [
+            worker.name,
+            worker.phone.isEmpty ? null : worker.phone,
+            now,
+            details.shopId,
+            id,
+          ],
+        );
         await _recorder.record(
           details,
-          null,
           now,
           operation,
-          'create_worker',
+          'edit_worker',
           id,
           {
-            'id': id,
             'name': worker.name,
             'phone': worker.phone.isEmpty ? null : worker.phone,
-            'role': 'worker',
-            'status': 'active',
+            'version': old.read<int>('version') + 1,
+          },
+          before: {
+            'name': old.read<String>('name'),
+            'phone': old.readNullable<String>('phone'),
+            'version': old.read<int>('version'),
           },
         );
       });
 
-  Future<void> edit(String id, WorkerDetails input) => _mutate((
-    details,
-    now,
-    operation,
-  ) async {
-    final old = await _worker(details, id);
-    final worker = _validate(input);
-    await _uniqueName(details, worker.name, id);
-    await _db.customStatement(
-      '''UPDATE workers SET name = ?, phone = ?, updated_at = ?,
+  Future<void> setActive(String id, bool active) =>
+      _mutate((details, now, operation) async {
+        final old = await _worker(details, id);
+        final status = active ? 'active' : 'inactive';
+        if (old.read<String>('status') == status) {
+          return;
+        }
+        await _db.customStatement(
+          '''UPDATE workers SET status = ?, deactivated_at = ?, updated_at = ?,
              version = version + 1 WHERE shop_id = ? AND id = ?''',
-      [
-        worker.name,
-        worker.phone.isEmpty ? null : worker.phone,
-        now,
-        details.shopId,
-        id,
-      ],
-    );
-    await _recorder.record(
-      details,
-      null,
-      now,
-      operation,
-      'edit_worker',
-      id,
-      {
-        'name': worker.name,
-        'phone': worker.phone.isEmpty ? null : worker.phone,
-        'version': old.read<int>('version') + 1,
-      },
-      before: {
-        'name': old.read<String>('name'),
-        'phone': old.readNullable<String>('phone'),
-        'version': old.read<int>('version'),
-      },
-    );
-  });
-
-  Future<void> setActive(String id, bool active) => _mutate((
-    details,
-    now,
-    operation,
-  ) async {
-    final old = await _worker(details, id);
-    final status = active ? 'active' : 'inactive';
-    if (old.read<String>('status') == status) {
-      return;
-    }
-    await _db.customStatement(
-      '''UPDATE workers SET status = ?, deactivated_at = ?, updated_at = ?,
-             version = version + 1 WHERE shop_id = ? AND id = ?''',
-      [status, active ? null : now, now, details.shopId, id],
-    );
-    if (!active) {
-      await _db.customStatement(
-        '''UPDATE local_device_state SET last_selected_worker_id = NULL
+          [status, active ? null : now, now, details.shopId, id],
+        );
+        if (!active) {
+          await _db.customStatement(
+            '''UPDATE local_device_state SET last_selected_worker_id = NULL
                WHERE last_selected_worker_id = ? AND device_id IN
                (SELECT id FROM shop_devices WHERE shop_id = ?)''',
-        [id, details.shopId],
-      );
-    }
-    await _recorder.record(
-      details,
-      null,
-      now,
-      operation,
-      'worker_status',
-      id,
-      {'status': status, 'version': old.read<int>('version') + 1},
-      before: {'status': old.read<String>('status')},
-    );
-  });
+            [id, details.shopId],
+          );
+        }
+        await _recorder.record(
+          details,
+          now,
+          operation,
+          'worker_status',
+          id,
+          {'status': status, 'version': old.read<int>('version') + 1},
+          before: {'status': old.read<String>('status')},
+        );
+      });
 }
