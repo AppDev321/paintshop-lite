@@ -52,3 +52,6 @@ Added account-free LiteReturnsRepository for original-bill item selection, quant
 
 ## Implementation checkpoint — staged customer khata
 Added LiteKhataRepository for customer search/create/edit, previous dues, Cash/Online recovery, derived outstanding balance and paginated history. Shared SQL balance expression now reused in staged billing, returns and khata; no duplicate stored balance or accounting tables. Recovery rejects overpayment; no per-bill allocations or advances. Active provider/UI/schema integration and manual/build verification remain pending. No new docs, tests or comments.
+
+## Implementation checkpoint — staged painter commission
+Extended LiteKhataRepository with painter create/edit/search, earned/paid/remaining commission derived from confirmed bills and actual payments, atomic Cash/Online payout with balance validation, and paginated history. Reuses existing outbox and license guard. No worker requirement, advances, ledger or extra tables. Commission-bearing return and cancellation adjustments remain restricted until implemented. Active UI/schema and build/manual verification pending. No new comments, tests or documentation files.

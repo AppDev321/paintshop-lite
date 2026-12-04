@@ -18,6 +18,13 @@ class LiteKhataRepository {
   final ShopSetupService _setup;
   final LicenseWriteGuard _guard;
   static const _uuid = Uuid();
+  static const _painterTotals = '''coalesce((SELECT sum(c.amount) FROM painter_commissions c
+             JOIN bills b ON b.shop_id=c.shop_id AND b.id=c.bill_id
+             WHERE c.shop_id=p.shop_id AND c.painter_id=p.id
+               AND c.status='confirmed' AND b.status='confirmed'),0) AS earned,
+           coalesce((SELECT sum(x.amount) FROM painter_payments x
+             WHERE x.shop_id=p.shop_id AND x.painter_id=p.id
+               AND x.status='confirmed'),0) AS paid''';
 
   Future<List<KhataPerson>> customers(String search, {int offset = 0}) async {
     final d = await _setup.details();
@@ -151,6 +158,159 @@ class LiteKhataRepository {
     ).get();
     return rows.map((r)=>KhataEntry(r.read<String>('label'),r.read<String>('created_at'),
       r.read<int>('amount'),r.readNullable<String>('bill_id'),billPaid:r.readNullable<int>('paid'))).toList();
+  }
+
+  Future<List<PainterBalance>> painters(String search, {int offset = 0}) async {
+    final d = await _setup.details();
+    final term = search.trim().toLowerCase();
+    final rows = await _db.customSelect(
+      '''SELECT p.id,p.name,p.phone,
+           $_painterTotals
+         FROM painters p WHERE p.shop_id=? AND p.is_active=1
+           AND (instr(lower(p.name),?)>0 OR instr(coalesce(p.phone,''),?)>0)
+         ORDER BY p.name COLLATE NOCASE,p.id LIMIT 40 OFFSET ?''',
+      variables: [Variable(d.shopId), Variable(term), Variable(term),
+        Variable(offset < 0 ? 0 : offset)],
+    ).get();
+    return rows.map(_painterBalance).toList();
+  }
+
+  Future<PainterBalance> painterBalance(String id) async {
+    final d = await _setup.details();
+    return _loadPainter(d.shopId, id);
+  }
+
+  PainterBalance _painterBalance(QueryRow row) => PainterBalance(
+    id: row.read<String>('id'), name: row.read<String>('name'),
+    phone: row.readNullable<String>('phone') ?? '',
+    earned: row.read<int>('earned'), paid: row.read<int>('paid'),
+  );
+
+  Future<PainterBalance> _loadPainter(String shop, String id) async {
+    final row = await _db.customSelect(
+      '''SELECT p.id,p.name,p.phone,
+           $_painterTotals
+         FROM painters p WHERE p.shop_id=? AND p.id=?''',
+      variables: [Variable(shop),Variable(id)],
+    ).getSingleOrNull();
+    if (row == null) throw StateError('Painter nahi mila.');
+    return _painterBalance(row);
+  }
+
+  Future<String> savePainter(String name, String phone, {String? id}) async {
+    name = name.trim();
+    phone = phone.trim().replaceAll(RegExp(r'[\s-]'), '');
+    if (phone.startsWith('+92')) phone = '0${phone.substring(3)}';
+    if (name.isEmpty || name.length > 120 ||
+        (phone.isNotEmpty && !RegExp(r'^03\d{9}
+    final row=await _db.customSelect(
+      '''SELECT s.connectivity_mode FROM shops s JOIN shop_devices d ON d.shop_id=s.id
+         WHERE s.id=? AND d.id=? AND d.auth_user_id=? AND s.status='active' AND d.status='active' ''',
+      variables:[Variable(d.shopId),Variable(d.deviceId),Variable(d.authUserId)],
+    ).getSingleOrNull();
+    if(row==null) throw StateError('Shop ya device verify nahi hui.');
+    return row.read<String>('connectivity_mode')=='online_offline';
+  }
+
+  Future<void> _enqueue(ActivationDetails d,String type,String id,Map<String,Object?> row,String now) =>
+      _insert('sync_outbox',{'id':_uuid.v4(),'shop_id':d.shopId,'operation_type':type,
+        'entity_id':id,'payload':jsonEncode(row),'created_at':now});
+
+  Future<void> _insert(String table,Map<String,Object?> row) =>
+      _db.customStatement('INSERT INTO $table (${row.keys.join(',')}) VALUES (${List.filled(row.length,'?').join(',')})',row.values.toList());
+}
+).hasMatch(phone))) {
+      throw const FormatException('Naam aur mobile check karein.');
+    }
+    final d = await _setup.details();
+    await _guard.requireWrite(shopId: d.shopId);
+    final now = DateTime.now().toUtc().toIso8601String();
+    return _db.transaction(() async {
+      final online = await _online(d);
+      final key = id ?? _uuid.v4();
+      final duplicate = await _db.customSelect(
+        '''SELECT id FROM painters WHERE shop_id=? AND id<>?
+           AND ((?<>'' AND phone IN (?,?)) OR
+             (?='' AND lower(trim(name))=lower(?) AND coalesce(phone,'')=''))
+           LIMIT 1''',
+        variables: [Variable(d.shopId),Variable(key),Variable(phone),Variable(phone),
+          Variable(phone.isEmpty?'':'+92${phone.substring(1)}'),Variable(phone),Variable(name)],
+      ).getSingleOrNull();
+      if (duplicate != null) throw StateError('Yeh painter pehle se mojood hai.');
+      final row = <String,Object?>{
+        'id':key,'shop_id':d.shopId,'name':name,
+        'phone':phone.isEmpty?null:phone,'updated_at':now,
+      };
+      if (id == null) {
+        row['created_at'] = now;
+        await _insert('painters',row);
+        row['version'] = 1;
+      } else {
+        final existing = await _db.customSelect(
+          'SELECT version FROM painters WHERE shop_id=? AND id=? AND is_active=1',
+          variables:[Variable(d.shopId),Variable(id)],
+        ).getSingleOrNull();
+        if (existing == null) throw StateError('Painter nahi mila.');
+        final version = existing.read<int>('version')+1;
+        await _db.customStatement(
+          'UPDATE painters SET name=?,phone=?,updated_at=?,version=? WHERE shop_id=? AND id=?',
+          [name,phone.isEmpty?null:phone,now,version,d.shopId,id],
+        );
+        row['version'] = version;
+      }
+      if (online) await _enqueue(d,id==null?'create_painter':'edit_painter',key,row,now);
+      return key;
+    });
+  }
+
+  Future<void> payPainter(String id, LitePayment payment, {String notes = ''}) async {
+    if (payment.amount <= 0 || payment.amount > 99999999999) {
+      throw const FormatException('Sahi raqam likhein.');
+    }
+    final d = await _setup.details();
+    await _guard.requireWrite(shopId:d.shopId);
+    final time = DateTime.now().toUtc();
+    final now = time.toIso8601String();
+    final date = time.add(const Duration(hours:5)).toIso8601String().substring(0,10);
+    await _db.transaction(() async {
+      final online = await _online(d);
+      final painter = await _loadPainter(d.shopId,id);
+      if (payment.amount > painter.remaining) {
+        throw StateError('Payment baqi commission se zyada nahi ho sakti.');
+      }
+      final paymentId = _uuid.v4();
+      final row = <String,Object?>{
+        'id':paymentId,'shop_id':d.shopId,'device_id':d.deviceId,
+        'painter_id':id,'business_date':date,'amount':payment.amount,
+        'payment_method':payment.method.name,'notes':notes.trim().isEmpty?null:notes.trim(),
+        'created_at':now,'updated_at':now,
+      };
+      await _insert('painter_payments',row);
+      if (online) await _enqueue(d,'pay_painter',paymentId,row,now);
+    });
+  }
+
+  Future<List<KhataEntry>> painterHistory(String id,{
+    int offset = 0,String startDate = '',String endDate = '',
+  }) async {
+    final d = await _setup.details();
+    final rows = await _db.customSelect(
+      '''SELECT * FROM (
+           SELECT 'Commission - '||b.bill_number AS label,c.created_at,c.business_date,
+             c.bill_id,c.amount,c.id AS entry_id
+           FROM painter_commissions c JOIN bills b ON b.shop_id=c.shop_id AND b.id=c.bill_id
+           WHERE c.shop_id=?1 AND c.painter_id=?2 AND c.status='confirmed' AND b.status='confirmed'
+           UNION ALL
+           SELECT 'Payment - '||CASE payment_method WHEN 'cash' THEN 'Cash' ELSE 'Online' END,
+             created_at,business_date,NULL,-amount,id
+           FROM painter_payments WHERE shop_id=?1 AND painter_id=?2 AND status='confirmed'
+         ) WHERE (?3='' OR business_date>=?3) AND (?4='' OR business_date<=?4)
+         ORDER BY business_date DESC,created_at DESC,entry_id DESC LIMIT 50 OFFSET ?5''',
+      variables:[Variable(d.shopId),Variable(id),Variable(startDate),Variable(endDate),
+        Variable(offset<0?0:offset)],
+    ).get();
+    return rows.map((r)=>KhataEntry(r.read<String>('label'),r.read<String>('created_at'),
+      r.read<int>('amount'),r.readNullable<String>('bill_id'))).toList();
   }
 
   Future<bool> _online(ActivationDetails d) async {

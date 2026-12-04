@@ -37,3 +37,17 @@ class KhataMovement {
   final bool advance;
   final String notes;
 }
+
+class PainterBalance {
+  const PainterBalance({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.earned,
+    required this.paid,
+  });
+
+  final String id, name, phone;
+  final int earned, paid;
+  int get remaining => earned - paid;
+}
