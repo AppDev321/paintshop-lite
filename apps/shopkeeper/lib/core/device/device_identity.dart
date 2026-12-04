@@ -5,7 +5,7 @@ class DeviceIdentity {
   DeviceIdentity(this._storage);
 
   final FlutterSecureStorage _storage;
-  static const _installationKey = 'paintshop.installation_id';
+  static const _installationKey = 'paintshop_lite.installation_id';
   Future<String>? _pending;
 
   Future<String> getInstallationId() async {

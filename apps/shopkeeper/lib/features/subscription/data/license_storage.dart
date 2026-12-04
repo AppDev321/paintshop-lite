@@ -46,7 +46,7 @@ class StoredLicense {
 class LicenseStorage {
   LicenseStorage(this._storage);
   final FlutterSecureStorage _storage;
-  static const _key = 'paintshop.signed_license.v1';
+  static const _key = 'paintshop_lite.signed_license.v1';
 
   Future<StoredLicense?> read() async {
     final value = await _storage.read(key: _key);
