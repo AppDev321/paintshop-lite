@@ -11,6 +11,7 @@ import '../../features/reports/presentation/daily_report_screen.dart';
 import 'app_destinations.dart';
 import 'app_shell.dart';
 import 'module_placeholder.dart';
+import '../../features/backup/presentation/backup_screen.dart';
 import '../../features/subscription/presentation/screens/subscription_screen.dart';
 
 ShellRoute buildAppShellRoute(
@@ -26,6 +27,8 @@ ShellRoute buildAppShellRoute(
           path: destination.path,
           builder: (context, state) => destination.path == '/settings'
               ? const SubscriptionScreen()
+              : destination.path == '/backup'
+              ? const BackupScreen()
               : destination.path == '/workers'
               ? const WorkersScreen()
               : destination.path == '/products'

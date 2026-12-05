@@ -19,4 +19,5 @@ const appDestinations = <AppDestination>[
   AppDestination('/daily', 'Reports', LucideIcons.calendarDays),
   AppDestination('/workers', 'Workers', LucideIcons.users),
   AppDestination('/settings', 'Settings', LucideIcons.settings),
+  AppDestination('/backup', 'Backup & Restore', LucideIcons.database),
 ];

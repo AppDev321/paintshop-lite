@@ -110,10 +110,25 @@ class ShopSetupService {
     );
   }
 
+  /// Explicit recovery choice only; never delete or overwrite existing data.
+  Future<void> startWithoutBackup() async {
+    final profile = await details();
+    if (!profile.welcomeConfirmed || !profile.hasProfile) {
+      throw StateError('Shop profile required');
+    }
+    await complete(
+      ownerName: profile.ownerName!,
+      phone: profile.phone!,
+      address: profile.address ?? '',
+      skipOfflineRestore: true,
+    );
+  }
+
   Future<void> complete({
     required String ownerName,
     required String phone,
     required String address,
+    bool skipOfflineRestore = false,
   }) async {
     final details = await this.details();
     final access = await _access.check(
@@ -138,7 +153,33 @@ class ShopSetupService {
     }
     final now = DateTime.now().toUtc().toIso8601String();
     await _db.transaction(() async {
-      if (await state(details) != ShopSetupState.needsSetup) {
+      final setup = await state(details);
+      if (skipOfflineRestore) {
+        final current = await _access.check(
+          shopId: details.shopId,
+          deviceId: details.deviceId,
+        );
+        if (setup != ShopSetupState.needsRestore ||
+            !details.welcomeConfirmed ||
+            !current.canWrite ||
+            current.license?.connectivityMode != ConnectivityMode.offlineOnly ||
+            license.connectivityMode != ConnectivityMode.offlineOnly) {
+          throw StateError('Fresh offline recovery not allowed');
+        }
+        // All active SQLite tables must be empty, including the deferred
+        // sync table (which is not part of Drift's generated schema).
+        for (final table in [
+          ..._db.allTables.map((table) => table.actualTableName),
+          'sync_deferred_groups',
+        ]) {
+          final row = await _db.customSelect(
+            'SELECT 1 AS present FROM "$table" LIMIT 1',
+          ).getSingleOrNull();
+          if (row != null) {
+            throw StateError('Existing local records must be preserved');
+          }
+        }
+      } else if (setup != ShopSetupState.needsSetup) {
         throw StateError('Setup already completed or restore required');
       }
       await _db.customStatement(
