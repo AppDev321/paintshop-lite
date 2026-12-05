@@ -1,0 +1,185 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_feedback.dart';
+import '../data/local_backup_service.dart';
+import '../../subscription/data/license_lifecycle_state.dart';
+import '../../activation/data/shop_setup_service.dart';
+import '../../subscription/domain/shop_license.dart';
+
+class BackupScreen extends ConsumerStatefulWidget {
+  const BackupScreen({super.key, this.recovery = false});
+  final bool recovery;
+  @override
+  ConsumerState<BackupScreen> createState() => _BackupScreenState();
+}
+
+class _BackupScreenState extends ConsumerState<BackupScreen> {
+  bool _busy = false;
+  String? _message;
+  bool _success = false;
+
+  Future<void> _run({required bool restore}) async {
+    if (_busy) return;
+    if (restore) {
+      final confirmed = await showAppConfirmation(context,
+        title: 'Backup restore karein?',
+        message: 'Sirf isi offline-only shop ki backup file select karein. Pehle se mojood sales ya doosre records overwrite nahi honge.',
+        confirmLabel: 'File select karein',
+      );
+      if (!confirmed || !mounted || _busy) return;
+    }
+    setState(() { _busy = true; _message = null; });
+    try {
+      final service = ref.read(localBackupProvider);
+      final success = restore ? await service.restoreBackup() : await service.exportBackup();
+      if (!mounted || !success) return;
+      if (restore) {
+        showAppMessage(context, 'Backup kamyabi se restore ho gaya.', type: AppMessageType.success);
+        context.go('/startup');
+      } else {
+        setState(() { _success = true; _message = 'Backup file save ho gayi. Isay mehfooz jagah par rakhein.'; });
+      }
+    } on BackupFailure catch (e) {
+      if (mounted) setState(() { _success = false; _message = e.message; });
+    } catch (_) {
+      if (mounted) setState(() { _success = false; _message = restore
+        ? 'Backup restore nahi ho saka. File aur shop check karein. Mojooda records change nahi hue.'
+        : 'Backup save nahi ho saka. Dobara koshish karein.'; });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _skipRecovery() async {
+    if (_busy || !widget.recovery) return;
+    final confirmed = await showAppConfirmation(
+      context,
+      title: 'Backup ke baghair shuru karein?',
+      message: 'Purani sales aur hisaab is device par nahi honge. Naya hisaab khali shuru hoga. Naye records banane se pehle purani backup More > Backup & Restore se restore kar sakte hain.',
+      confirmLabel: 'Naya hisaab shuru karein',
+      cancelLabel: 'Backup restore karein',
+    );
+    if (!confirmed || !mounted || _busy) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      await ref.read(shopSetupProvider).startWithoutBackup();
+      if (mounted) context.go('/startup');
+    } catch (_) {
+      if (mounted) setState(() {
+        _success = false;
+        _message = 'Naya hisaab shuru nahi ho saka. License aur shop data check karein. Mojooda data delete nahi hua.';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final verification = ref.watch(licenseLifecycleProvider);
+    final onlineShop = verification?.license?.connectivityMode == ConnectivityMode.onlineOffline;
+    final content = SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(widget.recovery ? 'Purana local data restore karein' : 'Backup & Restore', style: theme.textTheme.headlineSmall),
+                const SizedBox(height: AppSpacing.sm),
+                Text(widget.recovery
+                  ? 'Yeh offline-only shop hai. Cloud par purana hisaab mojood nahi hoga. Isi shop ki backup file select karein.'
+                  : onlineShop
+                  ? 'Yeh online + offline shop hai. Is shop ka purana data cloud sync se restore hota hai.'
+                  : 'Offline-only shop ka tamam local hisaab mehfooz karein.',
+                  style: theme.textTheme.bodyMedium),
+                const SizedBox(height: AppSpacing.lg),
+                if (!widget.recovery && !onlineShop) ...[
+                  _action(context, icon: LucideIcons.download, title: 'Backup banayein',
+                    description: 'Sales, maal, khata, commission aur kharchay ki file app se bahar save karein.',
+                    button: 'Backup save karein', onPressed: _busy ? null : () => _run(restore: false)),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                if (!onlineShop)
+                  _action(context, icon: LucideIcons.upload, title: 'Backup restore karein',
+                  description: 'Isi shop ki backup file se data wapas hasil karein. Mojooda records overwrite nahi honge.',
+                  button: 'Backup file select karein', onPressed: _busy ? null : () => _run(restore: true)),
+                if (widget.recovery && !onlineShop) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  AppButton(
+                    label: 'Backup ke baghair shuru karein',
+                    fullWidth: true,
+                    style: AppButtonStyle.secondary,
+                    onPressed: _busy ? null : _skipRecovery,
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(color: AppColors.warningSurface, borderRadius: BorderRadius.circular(12)),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(LucideIcons.info, color: AppColors.warningText),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: Text('Backup mein private shop records hain. File kisi aur ko na dein. Mobile kharab hone ki surat mein file doosri mehfooz jagah par bhi rakhein.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: AppColors.warningText))),
+                  ]),
+                ),
+                if (_busy) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  const LinearProgressIndicator(),
+                ],
+                if (_message != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(_message!, style: TextStyle(color: _success ? AppColors.successText : AppColors.errorText)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return PopScope(canPop: !_busy, child: widget.recovery
+      ? Scaffold(
+          appBar: AppBar(
+            title: const Text('Local recovery'),
+            automaticallyImplyLeading: false,
+            actions: [
+              IconButton(
+                tooltip: 'Backup ke baghair shuru karein',
+                onPressed: _busy ? null : _skipRecovery,
+                icon: const Icon(LucideIcons.x),
+              ),
+            ],
+          ),
+          body: content,
+        )
+      : content);
+  }
+
+  Widget _action(BuildContext context, {required IconData icon, required String title,
+    required String description, required String button, required VoidCallback? onPressed}) => Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(icon, color: AppColors.primary),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+          ]),
+          const SizedBox(height: AppSpacing.sm),
+          Text(description),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(label: button, fullWidth: true, onPressed: onPressed),
+        ]),
+      ),
+    );
+}

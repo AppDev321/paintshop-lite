@@ -15,6 +15,7 @@ import '../../features/subscription/domain/shop_license.dart';
 import '../../features/subscription/presentation/screens/subscription_screen.dart';
 import '../../features/subscription/presentation/screens/offline_license_import_screen.dart';
 import '../../features/activation/data/shop_setup_service.dart';
+import '../../features/backup/presentation/backup_screen.dart';
 import '../../features/activation/presentation/screens/initial_shop_setup_screen.dart';
 
 class StartupGuard {
@@ -118,7 +119,7 @@ class StartupGuard {
     ),
     GoRoute(
       path: offlineRecoveryPath,
-      builder: (context, state) => const _OfflineRecoveryScreen(),
+      builder: (context, state) => const BackupScreen(recovery: true),
     ),
     GoRoute(
       path: restrictedPath,
@@ -208,17 +209,6 @@ class _RestoreScreenState extends ConsumerState<_RestoreScreen> {
           : null,
     );
   }
-}
-
-class _OfflineRecoveryScreen extends StatelessWidget {
-  const _OfflineRecoveryScreen();
-
-  @override
-  Widget build(BuildContext context) => const _RecoveryLayout(
-    icon: Icons.storage,
-    title: 'Purana local data mojood nahi',
-    message: 'Yeh shop offline-only hai. Cloud se data restore nahi ho sakta. Purana local backup hasil karne ke liye admin se rabta karein.',
-  );
 }
 
 class _RecoveryLayout extends StatelessWidget {

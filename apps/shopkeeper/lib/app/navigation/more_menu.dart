@@ -50,6 +50,13 @@ class MoreMenu extends StatelessWidget {
               icon: LucideIcons.settings,
               path: '/settings',
             ),
+            const SizedBox(height: AppSpacing.sm),
+            const _MoreItem(
+              title: 'Backup & Restore',
+              description: 'Offline-only shop ka local backup',
+              icon: LucideIcons.database,
+              path: '/backup',
+            ),
           ],
         ),
       ),
