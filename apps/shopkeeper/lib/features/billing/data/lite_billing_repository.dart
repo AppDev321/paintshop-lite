@@ -752,6 +752,8 @@ class LiteBillingRepository {
            WHERE a.shop_id=?1 AND a.entity_id=?2 AND a.entity_type='bill' AND a.action='correct_bill'
            AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=a.shop_id AND o.entity_id=a.entity_id
              AND o.status='synced' AND o.last_error='RESOLVED_CLOUD'
+               AND EXISTS(SELECT 1 FROM audit_history ar WHERE ar.shop_id=o.shop_id AND ar.id=o.id
+                 AND ar.action='resolve_cloud_cash_correction')
              AND json_extract(CASE WHEN json_valid(o.payload) THEN o.payload ELSE '{}' END,'$.audit_id')=a.id)
            ORDER BY a.created_at,a.id''',
         variables: args,
