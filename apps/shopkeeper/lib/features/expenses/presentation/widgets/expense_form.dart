@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_history_dates.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../billing/models/lite_payment.dart';
+import '../../../subscription/data/license_lifecycle_state.dart';
 import '../../models/lite_expense.dart';
 import 'expense_suggestions.dart';
 
@@ -17,16 +19,16 @@ typedef ExpenseFormValue = ({
   PaymentMethod method,
 });
 
-class ExpenseForm extends StatefulWidget {
+class ExpenseForm extends ConsumerStatefulWidget {
   const ExpenseForm({super.key, this.expense, this.recent});
   final LiteExpense? expense;
   final Future<List<String>>? recent;
 
   @override
-  State<ExpenseForm> createState() => _ExpenseFormState();
+  ConsumerState<ExpenseForm> createState() => _ExpenseFormState();
 }
 
-class _ExpenseFormState extends State<ExpenseForm> {
+class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   final _key = GlobalKey<FormState>();
   late final _description = TextEditingController(text: widget.expense?.description ?? '');
   final _amount = TextEditingController();
@@ -86,6 +88,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final blocked = ref.watch(licenseLifecycleProvider.select((value) => value?.canWrite == false));
     final editing = widget.expense != null;
     final valid = _descriptionError(_description.text) == null &&
         (editing || _amountError(_amount.text) == null);
@@ -181,7 +184,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
             label: editing ? 'Tafseel save karein' : 'Kharcha save karein',
             icon: LucideIcons.check,
             fullWidth: true,
-            onPressed: valid && !_submitted ? _submit : null,
+            onPressed: valid && !_submitted && !blocked ? _submit : null,
           ),
         ],
       ),

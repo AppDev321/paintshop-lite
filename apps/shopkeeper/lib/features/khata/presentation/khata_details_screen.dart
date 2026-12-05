@@ -12,6 +12,7 @@ import '../../../core/widgets/history_selected_day.dart';
 import '../../../core/widgets/app_history_dates.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../billing/models/lite_payment.dart';
+import '../../subscription/data/license_lifecycle_state.dart';
 import '../models/khata.dart';
 import '../controllers/khata_controller.dart';
 import 'khata_error.dart';
@@ -117,7 +118,9 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
   });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final blocked = ref.watch(licenseLifecycleProvider.select((value) => value?.canWrite == false));
+    return Scaffold(
     appBar: AppBar(
       title: Text(_person.name),
       actions: [
@@ -154,7 +157,7 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
                           .historyDays(widget.painter, _person.id,
                             startDate: _dates.start, endDate: _dates.end, before: before),
                       onOpen: _selectDay,
-                      header: _header(),
+                      header: _header(blocked),
                       totalLabel: widget.painter ? 'Commission bani' : 'Bills ka udhar',
                       secondaryLabel: widget.painter ? 'Ada kiya' : 'Udhar ki wasooli',
                       countLabel: 'entries',
@@ -162,7 +165,7 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
                     )
                   : KhataHistory(
                       key: ValueKey(_generation),
-                      header: _header(),
+                      header: _header(blocked),
                       onBillReturn: _refresh,
                       load: _load,
                     ),
@@ -171,7 +174,8 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
         ),
       ),
     ),
-  );
+    );
+  }
 
   void _selectDay(String? day) => setState(() {
     _day = day;
@@ -179,14 +183,14 @@ class _KhataDetailsState extends ConsumerState<KhataDetailsScreen> {
     _period = null;
   });
 
-  Widget _header() => Column(
+  Widget _header(bool blocked) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       KhataPersonHeader(
         person: _person,
         painter: widget.painter,
         busy: _busy,
-        onPayment: () => _move(),
+        onPayment: blocked ? null : () => _move(),
         onPreviousDue: () => _move(previousDue: true),
       ),
       const SizedBox(height: AppSpacing.sm),

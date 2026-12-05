@@ -18,7 +18,8 @@ class KhataPersonHeader extends StatelessWidget {
 
   final KhataPerson person;
   final bool painter, busy;
-  final VoidCallback onPayment, onPreviousDue;
+  final VoidCallback? onPayment;
+  final VoidCallback onPreviousDue;
 
   @override
   Widget build(BuildContext context) {

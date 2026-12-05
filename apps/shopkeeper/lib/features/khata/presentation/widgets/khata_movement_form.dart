@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,11 +7,12 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../billing/models/lite_payment.dart';
+import '../../../subscription/data/license_lifecycle_state.dart';
 import 'khata_movement_summary.dart';
 
 typedef KhataFormValue = ({int amount, PaymentMethod method, String notes});
 
-class KhataMovementForm extends StatefulWidget {
+class KhataMovementForm extends ConsumerStatefulWidget {
   const KhataMovementForm({
     super.key,
     this.previousDue = false,
@@ -25,10 +27,10 @@ class KhataMovementForm extends StatefulWidget {
   final String? personName;
 
   @override
-  State<KhataMovementForm> createState() => _KhataMovementFormState();
+  ConsumerState<KhataMovementForm> createState() => _KhataMovementFormState();
 }
 
-class _KhataMovementFormState extends State<KhataMovementForm> {
+class _KhataMovementFormState extends ConsumerState<KhataMovementForm> {
   final _key = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _notes = TextEditingController();
@@ -87,6 +89,7 @@ class _KhataMovementFormState extends State<KhataMovementForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final blocked = !widget.previousDue && ref.watch(licenseLifecycleProvider.select((value) => value?.canWrite == false));
     final amount = _validAmount;
     final balance = widget.currentBalance ?? widget.maximum;
     final remaining = balance == null || amount == null
@@ -187,7 +190,7 @@ class _KhataMovementFormState extends State<KhataMovementForm> {
             label: action,
             icon: LucideIcons.check,
             fullWidth: true,
-            onPressed: amount == null || _submitted ? null : _submit,
+            onPressed: blocked || amount == null || _submitted ? null : _submit,
           ),
         ],
       ),

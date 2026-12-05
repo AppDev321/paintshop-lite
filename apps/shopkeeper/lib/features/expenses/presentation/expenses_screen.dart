@@ -18,6 +18,7 @@ import '../../../core/widgets/history_period_card.dart';
 import '../../../core/widgets/history_paged_list.dart';
 import '../../../core/widgets/history_selected_day.dart';
 import '../controllers/expenses_controller.dart';
+import '../../subscription/data/license_lifecycle_state.dart';
 import '../models/lite_expense.dart';
 import 'widgets/expense_form.dart';
 import 'widgets/expense_card.dart';
@@ -138,6 +139,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(syncDataRevisionProvider, (_, _) => _reload());
+    final blocked = ref.watch(licenseLifecycleProvider.select((value) => value?.canWrite == false));
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -146,7 +148,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           AppButton(
             label: 'Naya Kharcha',
             icon: LucideIcons.plus,
-            onPressed: _busy ? null : () => _form(),
+            onPressed: _busy || blocked ? null : () => _form(),
           ),
           const SizedBox(height: AppSpacing.md),
           AppTextField(
@@ -202,7 +204,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       previous: previous?.date,
                       child: ExpenseCard(
                         expense: expense,
-                        onEdit: _busy || expense.cancelled
+                        onEdit: _busy || blocked || expense.cancelled
                             ? null
                             : () => _form(expense),
                       ),
