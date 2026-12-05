@@ -20,6 +20,11 @@ class LiteReportsRepository {
              ON a.shop_id=b.shop_id AND a.entity_type='bill' AND a.entity_id=b.id
            WHERE b.shop_id=?1 AND b.status='confirmed' AND b.business_date<=?3
              AND a.action='correct_bill'
+             AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=a.shop_id AND o.entity_id=a.entity_id
+               AND o.status='synced' AND o.last_error='RESOLVED_CLOUD'
+               AND EXISTS(SELECT 1 FROM audit_history ar WHERE ar.shop_id=o.shop_id AND ar.id=o.id
+                 AND ar.action='resolve_cloud_cash_correction')
+               AND json_extract(CASE WHEN json_valid(o.payload) THEN o.payload ELSE '{}' END,'$.audit_id')=a.id)
          ), correction_events AS (
            SELECT id,bill_id,
              coalesce(date(json_extract(after_json,'$.updated_at'),'+5 hours'),

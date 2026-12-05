@@ -13,7 +13,7 @@ final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
        coalesce(sum(CASE WHEN status IN ('pending','processing') THEN 1 ELSE 0 END),0) AS pending,
        coalesce(sum(CASE WHEN status='failed' THEN 1 ELSE 0 END),0) AS failed,
        coalesce(sum(CASE WHEN status='conflict' THEN 1 ELSE 0 END),0) AS conflicts,
-       coalesce(sum(CASE WHEN status='synced' THEN 1 ELSE 0 END),0) AS synced
+       coalesce(sum(CASE WHEN status='synced' AND coalesce(last_error,'')<>'RESOLVED_CLOUD' THEN 1 ELSE 0 END),0) AS synced
        FROM sync_outbox WHERE shop_id=?''',
         variables: [Variable<String>(details.shopId)],
       )
@@ -24,7 +24,12 @@ final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
         variables: [Variable<String>(details.shopId)],
       )
       .getSingleOrNull();
+  final held = await db.customSelect(
+    'SELECT count(*) AS total FROM sync_deferred_groups WHERE shop_id=?',
+    variables: [Variable<String>(details.shopId)],
+  ).getSingle();
   return SyncStatus(
+    deferred: held.read<int>('total'),
     pending: row.read<int>('pending'),
     failed: row.read<int>('failed'),
     conflicts: row.read<int>('conflicts'),
@@ -78,11 +83,13 @@ class SyncStatus {
     required this.conflicts,
     required this.synced,
     required this.lastSyncedAt,
+    this.deferred = 0,
   });
   final int pending;
   final int failed;
   final int conflicts;
   final int synced;
+  final int deferred;
   final String? lastSyncedAt;
   int get attention => failed + conflicts;
 }

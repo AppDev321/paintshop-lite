@@ -23,7 +23,7 @@ class SyncStatusCard extends ConsumerWidget {
 
     final status = ref.watch(syncStatusProvider);
     final value = status.asData?.value;
-    final remaining = (value?.pending ?? 0) + (value?.attention ?? 0);
+    final remaining = (value?.pending ?? 0) + (value?.attention ?? 0) + (value?.deferred ?? 0);
     final attention = (value?.attention ?? 0) > 0;
     final label = activity.running
         ? 'Sync ho rahi hai'
@@ -33,6 +33,8 @@ class SyncStatusCard extends ConsumerWidget {
         ? 'Sync record check karein'
         : status.isLoading
         ? 'Sync status check ho raha hai'
+        : (value?.deferred ?? 0) > 0
+        ? 'Cloud records hold par hain'
         : remaining > 0
         ? remaining == 1
             ? '1 record sync hona baqi hai'
@@ -203,6 +205,7 @@ class _SyncOverview extends StatelessWidget {
     final complete = !running &&
         !hasIssues &&
         value.pending == 0 &&
+        value.deferred == 0 &&
         value.lastSyncedAt != null;
     final (label, description, icon, color, background) = !connected
         ? (
@@ -223,7 +226,7 @@ class _SyncOverview extends StatelessWidget {
         : hasIssues
         ? (
             'Sync record check karein',
-            'Local records mehfooz hain. Masail neeche dekhein.',
+            'Local records mehfooz hain. Baqi independent records sync ho sakte hain.',
             LucideIcons.triangleAlert,
             AppColors.errorText,
             AppColors.errorSurface,
@@ -237,7 +240,7 @@ class _SyncOverview extends StatelessWidget {
             AppColors.successSurface,
           )
         : (
-            value.pending > 0 ? 'Sync hona baqi hai' : 'Cloud sync',
+            value.deferred > 0 ? 'Cloud records hold par hain' : value.pending > 0 ? 'Sync hona baqi hai' : 'Cloud sync',
             'Internet par records khud sync hote hain.',
             LucideIcons.cloud,
             AppColors.warningText,
@@ -334,6 +337,11 @@ class _SyncOverview extends StatelessWidget {
             ),
           ],
         ),
+        if (value.deferred > 0) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text('Cloud se hold par: ${value.deferred} transaction groups',
+            style: theme.textTheme.bodySmall),
+        ],
         if (value.lastSyncedAt != null) ...[
           const SizedBox(height: AppSpacing.md),
           Row(
@@ -346,7 +354,7 @@ class _SyncOverview extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  'Aakhri sync: ${shopDateTime(value.lastSyncedAt)}',
+                  'Aakhri cloud check: ${shopDateTime(value.lastSyncedAt)}',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
