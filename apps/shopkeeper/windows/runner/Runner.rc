@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.cuzzytech.paintshop.lite" "\0"
-            VALUE "FileDescription", "Paint Shop Lite" "\0"
+            VALUE "FileDescription", "Shop POS" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "paintshop_lite" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.cuzzytech. All rights reserved." "\0"
             VALUE "OriginalFilename", "paintshop_lite.exe" "\0"
-            VALUE "ProductName", "Paint Shop Lite" "\0"
+            VALUE "ProductName", "Shop POS" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

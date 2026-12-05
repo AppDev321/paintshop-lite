@@ -47,7 +47,7 @@ class _AppShellState extends State<AppShell> {
       final confirmed = await showAppConfirmation(
         context,
         title: 'App band karein?',
-        message: 'Kya aap Paint Shop band karna chahte hain?',
+        message: 'Kya aap Shop POS band karna chahte hain?',
         confirmLabel: 'App band karein',
         cancelLabel: 'Nahi',
       );
@@ -78,7 +78,7 @@ class _AppShellState extends State<AppShell> {
         const Padding(
           padding: EdgeInsets.all(AppSpacing.lg),
           child: Text(
-            'Paint Shop',
+            'Shop POS',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
           ),
         ),

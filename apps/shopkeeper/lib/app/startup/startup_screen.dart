@@ -16,12 +16,12 @@ class StartupScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.format_paint_outlined,
+              Icons.shopping_bag_outlined,
               size: 64,
               color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 20),
-            Text('Paint Shop', style: theme.textTheme.headlineMedium),
+            Text('Shop POS', style: theme.textTheme.headlineMedium),
             const SizedBox(height: 32),
             if (hasError) ...[
               const Text('App start nahi ho saki.'),

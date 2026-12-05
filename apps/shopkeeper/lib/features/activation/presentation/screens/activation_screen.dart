@@ -108,7 +108,7 @@ class _ActivationScreenState extends ConsumerState<ActivationScreen> {
                         const SizedBox(height: AppSpacing.lg),
                         Text(
                           activated == null
-                              ? 'Paint Shop Activate Karein'
+                              ? 'Shop POS Activate Karein'
                               : 'Device Activate Ho Gayi',
                           style: theme.textTheme.headlineSmall,
                           textAlign: TextAlign.center,

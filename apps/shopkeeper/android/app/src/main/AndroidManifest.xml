@@ -5,7 +5,7 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
     <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <application
-        android:label="Paint Shop Lite"
+        android:label="Shop POS"
         android:name="${applicationName}"
         android:icon="@drawable/paintshop_launcher">
         <activity
