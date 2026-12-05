@@ -56,9 +56,11 @@ class _ReceiptExportActionsState extends ConsumerState<ReceiptExportActions> {
       );
       if (mounted && sent) showAppMessage(context, 'Receipt print service ko bhej di.');
     } catch (e) {
-      if (mounted) showAppMessage(context,
+      if (mounted) {
+        showAppMessage(context,
         e is StateError ? e.message.toString() : 'Thermal print nahi hua.',
         isError: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

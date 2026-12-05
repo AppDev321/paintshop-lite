@@ -174,8 +174,10 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
             }
           }
         } catch (_) {
-          if (mounted) showAppMessage(context,
+          if (mounted) {
+            showAppMessage(context,
             'Sale save ho gayi. Printer settings check karein.', isError: true);
+          }
         }
       }
       if (mounted) {

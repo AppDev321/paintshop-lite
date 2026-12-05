@@ -232,9 +232,11 @@ class ThermalPrinterChannel(private val activity: Activity, messenger: io.flutte
                         val deadline = SystemClock.elapsedRealtime() + 15000
                         var offset = 0
                         while (offset < bytes.size) {
-                            check(!disposed && SystemClock.elapsedRealtime() < deadline)
+                            val remaining = deadline - SystemClock.elapsedRealtime()
+                            check(!disposed && remaining > 0)
                             val count = minOf(4096, bytes.size - offset)
-                            val written = connection.bulkTransfer(endpoint, bytes, offset, count, 2000)
+                            val timeout = minOf(2000L, remaining).toInt()
+                            val written = connection.bulkTransfer(endpoint, bytes, offset, count, timeout)
                             check(written in 1..count)
                             offset += written
                         }

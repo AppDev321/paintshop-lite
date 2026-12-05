@@ -40,10 +40,12 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettingsScreen> {
       final printers = await _service.printers(requestBluetooth: requestBluetooth);
       if (mounted) setState(() => _printers = printers);
     } catch (_) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _printers = [];
         _error = 'Printer settings load nahi hui.';
       });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -73,9 +75,11 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettingsScreen> {
       );
       if (mounted && sent) showAppMessage(context, 'Test print service ko bhej diya.');
     } catch (e) {
-      if (mounted) showAppMessage(context,
+      if (mounted) {
+        showAppMessage(context,
         e is StateError ? e.message.toString() : 'Test print nahi hua.',
         isError: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
