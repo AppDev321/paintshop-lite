@@ -72,171 +72,78 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     }
   }
 
-  Future<void> _acceptCloud(Map<String, Object?> row) async {
-    if (_loading) return;
-    final local = row['bill_total'] as int;
-    final cloud = row['cloud_bill_total'] as int;
-    setState(() => _loading = true);
-    Map<String, int>? preview;
+  Future<void> _acceptCloud(Map<String,Object?> row) async {
+    if(_loading) return;
+    setState(()=>_loading=true);
     try {
-      preview = await ref.read(syncIssueRepositoryProvider)
-          .cashAcceptancePreview(row['id'] as String);
-    } catch (_) {
-      if (mounted) showAppMessage(context, 'Bill ki tafseel load nahi hui.', isError: true);
-      return;
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-    if (!mounted) return;
-    final data = preview;
-    if (data == null || data['local_total'] != local || data['cloud_total'] != cloud ||
-        data['local_discount'] != row['bill_discount'] ||
-        data['cloud_discount'] != row['cloud_bill_discount']) {
-      showAppMessage(context, 'Pehle sync karein ya admin se bill check karwayein.', isError: true);
-      return;
-    }
-    String rs(int amount) => 'Rs. ${Money.format(amount)}';
-    final difference = cloud - local;
-    final daySales = data['date_net_sales']!;
-    final saleEffect = difference == 0 ? 'Sale ki raqam mein farq nahi hoga.' :
-        'Sale ${rs(difference.abs())} ${difference < 0 ? "kam" : "zyada"} hogi.';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cloud ka hisaab accept karein?'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Bill #${row['bill_number']}', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              for (final entry in [
-                ('Maal ki raqam', data['local_subtotal']!, data['cloud_subtotal']!),
-                ('Discount', data['local_discount']!, data['cloud_discount']!),
-                ('Bill total', local, cloud),
-                ('Wasooli', data['original_receipt']! + data['local_extra']!,
-                  data['original_receipt']! + data['cloud_extra']!),
-                ('Udhar', 0, 0),
-                ('Commission', 0, 0),
-              ]) ...[
-                Text(entry.$1, style: Theme.of(context).textTheme.labelLarge),
-                Text('Is device: ${rs(entry.$2)}   |   Cloud: ${rs(entry.$3)}'),
-                const SizedBox(height: AppSpacing.sm),
+      final service=ref.read(billSyncServiceProvider);
+      final preview=await service.cloudConflictPreview(row['id'] as String);
+      if(!mounted) return;
+      if(preview==null) {
+        showAppMessage(context,'Pehle sync karein ya admin se record check karwayein.',isError:true);
+        return;
+      }
+      final before=Map<String,String>.from(preview['before'] as Map);
+      final after=Map<String,String>.from(preview['after'] as Map);
+      final confirmed=await showDialog<bool>(
+        context:context,
+        builder:(dialogContext)=>AlertDialog(
+          title:const Text('Cloud ka hisaab accept karein?'),
+          content:SingleChildScrollView(
+            child:Column(
+              mainAxisSize:MainAxisSize.min,
+              crossAxisAlignment:CrossAxisAlignment.start,
+              children:[
+                Text(row['bill_number']==null?_operationLabel(row['operation_type']):'Bill #${row['bill_number']}',
+                  style:Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height:AppSpacing.sm),
+                for(final label in {...before.keys,...after.keys}) ...[
+                  Text(label,style:Theme.of(context).textTheme.labelLarge),
+                  Text('Is device: ${before[label]??"—"}'),
+                  Text('Cloud accept ke baad: ${after[label]??"—"}'),
+                  if(before[label]!=after[label]&&(before[label]?.startsWith('Rs. ')??false)&&
+                    (after[label]?.startsWith('Rs. ')??false))
+                    Text(_financialDifference(before[label]!,after[label]!)),
+                  const SizedBox(height:AppSpacing.sm),
+                ],
+                const Divider(),
+                const Text('Accept karne par is record ki local tabdeeliyan cloud se replace hongi. Purani tafseel audit mein rahegi.'),
+                const SizedBox(height:AppSpacing.sm),
+                const Text('Agar asal sale, wasooli, payment, kharcha ya maal wapsi cloud ke hisaab se match nahi karti to Accept na karein. Koi nayi payment ya refund khud se nahi banega.'),
               ],
-              const Divider(),
-              Text(saleEffect, style: Theme.of(context).textTheme.titleSmall),
-              Text('Bill ki tareekh ki net sale: ${rs(daySales)} se ${rs(daySales + difference)}'),
-              const SizedBox(height: AppSpacing.sm),
-              Text('Is device ki ${rs(data['local_extra']!)} wali izafi wasooli ki entry replace hogi.'),
-              const Text(
-                'Sirf tab Accept karein jab cloud ka maal aur wasooli sahi hon '
-                'aur is device ki izafi raqam asal mein receive na hui ho. '
-                'Koi nayi payment ya refund nahi banega. Purani tafseel audit mein rahegi.',
-              ),
-            ],
+            ),
           ),
+          actions:[
+            TextButton(onPressed:()=>Navigator.of(dialogContext).pop(false),child:const Text('Cancel')),
+            TextButton(onPressed:()=>Navigator.of(dialogContext).pop(true),child:const Text('Accept')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Accept')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _loading = true);
-    try {
-      await ref.read(billSyncServiceProvider).acceptCloudCashCorrection(
-        operationId: row['id'] as String,
-        localTotal: local,
-        cloudTotal: cloud,
-        cloudVersion: row['cloud_bill_version'] as int,
       );
-      if (!mounted) return;
+      if(confirmed!=true||!mounted) return;
+      await service.acceptCloudConflict(preview);
+      if(!mounted) return;
       ref.invalidate(syncStatusProvider);
-      showAppMessage(context, 'Cloud ka hisaab mehfooz ho gaya.');
+      showAppMessage(context,'Cloud ka hisaab mehfooz ho gaya.');
     } catch (_) {
-      if (mounted) showAppMessage(context,
-        'Hisaab resolve nahi hua. Pehle sync karein ya admin se check karwayein.',
-        isError: true);
+      if(mounted) showAppMessage(context,'Record resolve nahi hua. Pehle sync karein ya linked records admin se check karwayein.',isError:true);
     } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-        await _load(reset: true);
+      if(mounted) {
+        setState(()=>_loading=false);
+        await _load(reset:true);
       }
     }
   }
 
-  Future<void> _acceptRecord(Map<String, Object?> row) async {
-    if (_loading) return;
-    setState(() => _loading = true);
+  String _financialDifference(String local,String cloud) {
+    int parse(String value) {
+      final amount=value.substring(4);
+      return amount.startsWith('-')?-Money.parse(amount.substring(1)):Money.parse(amount);
+    }
     try {
-      final service = ref.read(billSyncServiceProvider);
-      final preview = await service.recordCloudPreview(row['id'] as String);
-      if (!mounted) return;
-      if (preview == null) {
-        showAppMessage(context, 'Pehle sync karein. Agar masla baqi ho to admin se check karwayein.', isError: true);
-        return;
-      }
-      final local = Map<String, dynamic>.from(preview['local'] as Map);
-      final cloud = Map<String, dynamic>.from(preview['cloud'] as Map);
-      final expense = preview['table'] == 'expenses';
-      final worker = preview['table'] == 'workers';
-      String value(Object? v) => v == null || v.toString().trim().isEmpty ? '—' : v.toString();
-      String active(bool v) => v ? 'Chalu' : 'Band';
-      final fields = <(String, String, String)>[
-        if (expense) ...[
-          ('Kharcha', value(local['description']), value(cloud['description'])),
-          ('Raqam', 'Rs. ${Money.format(local['amount'] as int)}', 'Rs. ${Money.format(cloud['amount'] as int)}'),
-          ('Tareekh', value(local['business_date']), value(cloud['business_date'])),
-        ] else ...[
-          ('Naam', value(local['name']), value(cloud['name'])),
-          ('Phone', value(local['phone']), value(cloud['phone'])),
-          ('Haalat', active(worker ? local['status'] == 'active' : local['is_active'] == 1 || local['is_active'] == true),
-            active(cloud['is_active'] == true)),
-        ],
-      ];
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Cloud ka hisaab accept karein?'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final field in fields) ...[
-                  Text(field.$1, style: Theme.of(context).textTheme.labelLarge),
-                  Text('Is device: ${field.$2}'),
-                  Text('Cloud: ${field.$3}'),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-                const Divider(),
-                const Text('Raqam, sales, udhar aur commission ki entries mein tabdeeli nahi hogi. Sirf is record ki tafseel cloud se replace hogi.'),
-                const Text('Purani tabdeeli audit mein rahegi.'),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Accept')),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-      await service.acceptCloudRecord(preview);
-      if (!mounted) return;
-      ref.invalidate(syncStatusProvider);
-      showAppMessage(context, 'Cloud ka record mehfooz ho gaya.');
-    } catch (_) {
-      if (mounted) showAppMessage(context, 'Record resolve nahi hua. Pehle sync karein ya admin se check karwayein.', isError: true);
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-        await _load(reset: true);
-      }
+      final diff=parse(cloud)-parse(local);
+      return diff==0?'Farq nahi':'Farq: Rs. ${Money.format(diff.abs())} ${diff<0?"kam":"zyada"}';
+    } on FormatException {
+      return 'Raqam mein tabdeeli';
     }
   }
 
@@ -286,6 +193,7 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     'pay_painter' => 'Painter ko payment',
     'create_worker' => 'Naya worker',
     'edit_worker' => 'Worker ki tabdeeli',
+    'worker_status' => 'Worker ki haalat',
     'create_product' => 'Naya product',
     'edit_product' => 'Product ki tabdeeli',
     _ => type?.toString().replaceAll('_', ' ') ?? 'Sync record',
@@ -308,8 +216,7 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     final operation = _operationLabel(row['operation_type']);
     final isConflict = row['status'] == 'conflict';
     final hasCloudBill = isConflict && row['cloud_bill_total'] is int;
-    final canAcceptRecord = isConflict && row['last_error'] == 'VERSION_CONFLICT' &&
-        const ['edit_expense','edit_customer','edit_painter','edit_worker','worker_status'].contains(row['operation_type']);
+    final canAcceptRecord = isConflict && supportsCloudConflict(row['operation_type']);
     final details = <String?>[
       if (bill != null) operation,
       if (name != null) 'Naam: $name',
@@ -349,19 +256,9 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
               ),
             if (bill == null && name == null && expense == null)
               Text('Ref: ${row['entity_id']}'),
-            if (hasCloudBill &&
-                row['operation_type'] == 'correct_bill' &&
-                row['last_error'] == 'VERSION_CONFLICT' &&
-                row['bill_total'] is int &&
-                row['bill_paid'] == row['bill_total'] &&
-                row['cloud_bill_status'] == 'confirmed')
-              TextButton(
-                onPressed: _loading ? null : () => _acceptCloud(row),
-                child: const Text('Cloud ka hisaab sahi hai'),
-              ),
             if (canAcceptRecord)
               TextButton(
-                onPressed: _loading ? null : () => _acceptRecord(row),
+                onPressed: _loading ? null : () => _acceptCloud(row),
                 child: const Text('Cloud ka hisaab sahi hai'),
               ),
             if (isConflict)

@@ -748,9 +748,12 @@ class LiteBillingRepository {
                     .getSingle())
                 .read<int>('due');
       final auditRows = await _db.customSelect(
-        '''SELECT before_data,after_data,reason,created_at FROM audit_history
-           WHERE shop_id=?1 AND entity_id=?2 AND entity_type='bill' AND action='correct_bill'
-           ORDER BY created_at,id''',
+        r'''SELECT a.before_data,a.after_data,a.reason,a.created_at FROM audit_history a
+           WHERE a.shop_id=?1 AND a.entity_id=?2 AND a.entity_type='bill' AND a.action='correct_bill'
+           AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=a.shop_id AND o.entity_id=a.entity_id
+             AND o.status='synced' AND o.last_error='RESOLVED_CLOUD'
+             AND json_extract(CASE WHEN json_valid(o.payload) THEN o.payload ELSE '{}' END,'$.audit_id')=a.id)
+           ORDER BY a.created_at,a.id''',
         variables: args,
       ).get();
       final corrections = await compute(
