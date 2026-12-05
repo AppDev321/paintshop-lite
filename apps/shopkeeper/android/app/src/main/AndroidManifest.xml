@@ -3,7 +3,7 @@
     <application
         android:label="Paint Shop Lite"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@drawable/paintshop_launcher">
         <activity
             android:name="com.cuzzytech.paintshop.MainActivity"
             android:exported="true"
