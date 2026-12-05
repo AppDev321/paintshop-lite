@@ -25,6 +25,7 @@ class StartupGuard {
   static const renewalPath = '/license-renewal';
   static const startupPath = '/startup';
   static const restorePath = '/restore-required';
+  static const offlineRecoveryPath = '/local-recovery-required';
   static const activationPath = '/activate';
   static const setupPath = '/initial-setup';
   static const restrictedPath = '/license-restricted';
@@ -60,7 +61,11 @@ class StartupGuard {
               target = access.canWrite ? setupPath : restrictedPath;
               break;
             case ShopSetupState.needsRestore:
-              target = restorePath;
+              target = !access.canWrite
+                  ? restrictedPath
+                  : access.license?.connectivityMode == ConnectivityMode.offlineOnly
+                  ? offlineRecoveryPath
+                  : restorePath;
               break;
             case ShopSetupState.ready:
               final entryPaths = [
@@ -69,6 +74,7 @@ class StartupGuard {
                 setupPath,
                 restrictedPath,
                 restorePath,
+                offlineRecoveryPath,
               ];
               return entryPaths.contains(state.uri.path) ? '/' : null;
           }
@@ -111,6 +117,10 @@ class StartupGuard {
       builder: (context, state) => const _RestoreScreen(),
     ),
     GoRoute(
+      path: offlineRecoveryPath,
+      builder: (context, state) => const _OfflineRecoveryScreen(),
+    ),
+    GoRoute(
       path: restrictedPath,
       builder: (context, state) => const Scaffold(body: SubscriptionScreen()),
     ),
@@ -128,8 +138,27 @@ class _RestoreScreenState extends ConsumerState<_RestoreScreen> {
   bool _busy = false;
   String? _message;
 
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(syncActivityProvider, (previous, next) {
+      if (next.connected && previous?.connected != true) {
+        _startRestore();
+      }
+    });
+    _startRestore();
+  }
+
+  void _startRestore() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(syncActivityProvider).connected) {
+        unawaited(_restore());
+      }
+    });
+  }
+
   Future<void> _restore() async {
-    if (_busy) return;
+    if (_busy || !ref.read(syncActivityProvider).connected) return;
     setState(() { _busy = true; _message = null; });
     try {
       final details = await ref.read(activationStorageProvider).read();
@@ -138,12 +167,15 @@ class _RestoreScreenState extends ConsumerState<_RestoreScreen> {
         shopId: details.shopId, deviceId: details.deviceId,
       );
       if (!access.canWrite || access.license?.connectivityMode != ConnectivityMode.onlineOffline) {
-        throw StateError('Online restore unavailable');
+        if (mounted) context.go(StartupGuard.startupPath);
+        return;
       }
-      await ref.read(billSyncServiceProvider).syncPendingBills();
+      final setup = ref.read(shopSetupProvider);
+      if (await setup.state(details) != ShopSetupState.ready) {
+        await ref.read(billSyncServiceProvider).syncPendingBills();
+      }
       if (!mounted) return;
       ref.invalidate(syncStatusProvider);
-      final setup = ref.read(shopSetupProvider);
       if (await setup.state(details) == ShopSetupState.ready) {
         if (mounted) context.go(StartupGuard.startupPath);
         return;
@@ -157,34 +189,81 @@ class _RestoreScreenState extends ConsumerState<_RestoreScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.sync_problem, size:44, color:Theme.of(context).colorScheme.primary),
-                const SizedBox(height:16),
-                Text('Shop data restore karein', style:Theme.of(context).textTheme.headlineSmall, textAlign:TextAlign.center),
-                const SizedBox(height:12),
-                const Text('Internet se connect ho kar shop ka data hasil karein. Offline-only device ke liye admin se rabta karein.', textAlign:TextAlign.center),
-                if (_message != null) ...[
-                  const SizedBox(height:12),
-                  Text(_message!, textAlign:TextAlign.center),
+  Widget build(BuildContext context) {
+    final activity = ref.watch(syncActivityProvider);
+    final loading = activity.connected && (_busy || activity.running);
+    return _RecoveryLayout(
+      icon: loading ? Icons.sync : Icons.cloud_off_outlined,
+      title: activity.connected ? 'Shop ka data tayyar ho raha hai' : 'Internet connection chahiye',
+      message: !activity.connected
+          ? 'Internet aate hi shop ka data khud restore ho jayega.'
+          : _message ?? 'Cloud se purana hisaab hasil ho raha hai. Data mukammal hote hi Home khul jayega.',
+      action: loading
+          ? const CircularProgressIndicator()
+          : activity.connected && _message != null
+          ? FilledButton(
+              onPressed: _restore,
+              child: const Text('Dobara koshish karein'),
+            )
+          : null,
+    );
+  }
+}
+
+class _OfflineRecoveryScreen extends StatelessWidget {
+  const _OfflineRecoveryScreen();
+
+  @override
+  Widget build(BuildContext context) => const _RecoveryLayout(
+    icon: Icons.storage,
+    title: 'Purana local data mojood nahi',
+    message: 'Yeh shop offline-only hai. Cloud se data restore nahi ho sakta. Purana local backup hasil karne ke liye admin se rabta karein.',
+  );
+}
+
+class _RecoveryLayout extends StatelessWidget {
+  const _RecoveryLayout({
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title, message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 44, color: theme.colorScheme.primary),
+                  const SizedBox(height: 16),
+                  Text(title, style: theme.textTheme.headlineSmall,
+                    textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  Text(message, textAlign: TextAlign.center),
+                  if (action != null) ...[
+                    const SizedBox(height: 24),
+                    action!,
+                  ],
                 ],
-                const SizedBox(height:24),
-                FilledButton(onPressed:_busy?null:_restore, child:Text(_busy?'Restore ho raha hai...':'Data restore karein')),
-              ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _StartupLoader extends StatefulWidget {
