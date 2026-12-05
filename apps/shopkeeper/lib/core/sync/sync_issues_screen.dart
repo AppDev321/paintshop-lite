@@ -72,6 +72,96 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     }
   }
 
+  Future<void> _receiptPreview(Map<String, Object?> row) async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    Map<String, int>? amounts;
+    try {
+      amounts = await ref.read(syncIssueRepositoryProvider)
+          .cashReceiptComparison(row['id'] as String);
+    } catch (_) {
+      if (mounted) showAppMessage(context, 'Wasooli ki tafseel load nahi hui.', isError: true);
+      return;
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+    if (!mounted) return;
+    final data = amounts;
+    if (data == null || data['local_total'] != row['bill_total'] ||
+        data['cloud_total'] != row['cloud_bill_total']) {
+      showAppMessage(context, 'Pehle sync karein. Yeh hisaab admin se check karwayein.',
+        isError: true);
+      return;
+    }
+    final original = data['original_receipt']!;
+    final localExtra = data['local_extra']!;
+    final cloudExtra = data['cloud_extra']!;
+    final localTotal = data['local_total']!;
+    final cloudTotal = data['cloud_total']!;
+    int? selected;
+    String rs(int value) => 'Rs. ${Money.format(value)}';
+    String difference(int received, int total) {
+      final delta = received - total;
+      if (delta == 0) return 'Wasooli bill ke barabar hai.';
+      return delta > 0
+          ? '${rs(delta)} izafi receive hue. Refund ya entry ki tasdeeq chahiye.'
+          : '${rs(-delta)} kam receive hue. Baqi hisaab check karein.';
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, update) {
+          final choice = selected;
+          final received = original +
+              ((choice == 1 || choice == 3) ? cloudExtra : 0) +
+              ((choice == 2 || choice == 3) ? localExtra : 0);
+          return AlertDialog(
+            title: const Text('Asal wasooli ka jaiza'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Asal pehli wasooli: ${rs(original)}'),
+                  Text('Cloud ki izafi entry: ${rs(cloudExtra)}'),
+                  Text('Is device ki izafi entry: ${rs(localExtra)}'),
+                  const SizedBox(height: AppSpacing.md),
+                  const Text('In izafi entries mein se asal raqam kaunsi receive hui?'),
+                  for (final entry in [
+                    'Dono nahi', 'Sirf cloud wali', 'Sirf is device wali', 'Dono',
+                  ].asMap().entries)
+                    TextButton(
+                      onPressed: () => update(() => selected = entry.key),
+                      child: Text('${choice == entry.key ? "✓ " : ""}${entry.value}'),
+                    ),
+                  if (choice != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text('Asal kul wasooli: ${rs(received)}',
+                      style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text('Is device ka bill: ${rs(localTotal)}'),
+                    Text(difference(received, localTotal)),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text('Cloud ka bill: ${rs(cloudTotal)}'),
+                    Text(difference(received, cloudTotal)),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  const Text('Sirf jaiza hai. Koi payment, refund ya bill save nahi hoga.'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Band karein'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _acceptCloud(Map<String, Object?> row) async {
     if (_loading) return;
     final local = row['bill_total'] as int;
@@ -238,6 +328,13 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
               TextButton(
                 onPressed: _loading ? null : () => _acceptCloud(row),
                 child: const Text('Cloud ka hisaab sahi hai'),
+              ),
+            if (hasCloudBill &&
+                row['operation_type'] == 'correct_bill' &&
+                row['last_error'] == 'VERSION_CONFLICT')
+              TextButton(
+                onPressed: _loading ? null : () => _receiptPreview(row),
+                child: const Text('Asal wasooli ka jaiza'),
               ),
             if (isConflict)
               const Text('Agar asal wasooli match nahi karti to admin se check karwayein.'),
