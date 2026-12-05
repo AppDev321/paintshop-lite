@@ -76,25 +76,72 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     if (_loading) return;
     final local = row['bill_total'] as int;
     final cloud = row['cloud_bill_total'] as int;
+    setState(() => _loading = true);
+    Map<String, int>? preview;
+    try {
+      preview = await ref.read(syncIssueRepositoryProvider)
+          .cashAcceptancePreview(row['id'] as String);
+    } catch (_) {
+      if (mounted) showAppMessage(context, 'Bill ki tafseel load nahi hui.', isError: true);
+      return;
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+    if (!mounted) return;
+    final data = preview;
+    if (data == null || data['local_total'] != local || data['cloud_total'] != cloud ||
+        data['local_discount'] != row['bill_discount'] ||
+        data['cloud_discount'] != row['cloud_bill_discount']) {
+      showAppMessage(context, 'Pehle sync karein ya admin se bill check karwayein.', isError: true);
+      return;
+    }
+    String rs(int amount) => 'Rs. ${Money.format(amount)}';
+    final difference = cloud - local;
+    final daySales = data['date_net_sales']!;
+    final saleEffect = difference == 0 ? 'Sale ki raqam mein farq nahi hoga.' :
+        'Sale ${rs(difference.abs())} ${difference < 0 ? "kam" : "zyada"} hogi.';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Cloud ka hisaab tasdeeq karein'),
+        title: const Text('Cloud ka hisaab accept karein?'),
         content: SingleChildScrollView(
-          child: Text(
-            'Is device ka bill Rs. ${Money.format(local)} hai. '
-            'Cloud ka bill Rs. ${Money.format(cloud)} hai.\n\n'
-            'Sirf tab tasdeeq karein jab cloud ke maal aur wasooli dono sahi hon '
-            'aur is device ki izafi wasooli asal mein receive na hui ho. '
-            'Agar raqam receive hui thi, is option ko use na karein. '
-            'Is se koi nayi payment ya refund nahi banega. Purani tafseel audit mein rahegi.',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Bill #${row['bill_number']}', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.sm),
+              for (final entry in [
+                ('Maal ki raqam', data['local_subtotal']!, data['cloud_subtotal']!),
+                ('Discount', data['local_discount']!, data['cloud_discount']!),
+                ('Bill total', local, cloud),
+                ('Wasooli', data['original_receipt']! + data['local_extra']!,
+                  data['original_receipt']! + data['cloud_extra']!),
+                ('Udhar', 0, 0),
+                ('Commission', 0, 0),
+              ]) ...[
+                Text(entry.$1, style: Theme.of(context).textTheme.labelLarge),
+                Text('Is device: ${rs(entry.$2)}   |   Cloud: ${rs(entry.$3)}'),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              const Divider(),
+              Text(saleEffect, style: Theme.of(context).textTheme.titleSmall),
+              Text('Bill ki tareekh ki net sale: ${rs(daySales)} se ${rs(daySales + difference)}'),
+              const SizedBox(height: AppSpacing.sm),
+              Text('Is device ki ${rs(data['local_extra']!)} wali izafi wasooli ki entry replace hogi.'),
+              const Text(
+                'Sirf tab Accept karein jab cloud ka maal aur wasooli sahi hon '
+                'aur is device ki izafi raqam asal mein receive na hui ho. '
+                'Koi nayi payment ya refund nahi banega. Purani tafseel audit mein rahegi.',
+              ),
+            ],
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Wapas')),
+            child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Haan, tasdeeq hai')),
+            child: const Text('Accept')),
         ],
       ),
     );
