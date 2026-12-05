@@ -57,6 +57,13 @@ class MoreMenu extends StatelessWidget {
               icon: LucideIcons.database,
               path: '/backup',
             ),
+            const SizedBox(height: AppSpacing.sm),
+            const _MoreItem(
+              title: 'Thermal Printer',
+              description: 'Paper size, printer aur test print',
+              icon: LucideIcons.printer,
+              path: '/printer',
+            ),
           ],
         ),
       ),
