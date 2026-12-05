@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/shop_date_time.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../data/local_backup_service.dart';
@@ -24,7 +25,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   String? _message;
   bool _success = false;
 
-  Future<void> _run({required bool restore}) async {
+  Future<void> _run({required bool restore, bool daily = false}) async {
     if (_busy) return;
     if (restore) {
       final confirmed = await showAppConfirmation(context,
@@ -37,7 +38,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     setState(() { _busy = true; _message = null; });
     try {
       final service = ref.read(localBackupProvider);
-      final success = restore ? await service.restoreBackup() : await service.exportBackup();
+      final success = restore ? await service.restoreBackup() : await service.exportBackup(daily: daily);
+      if (mounted) ref.invalidate(dailyBackupInfoProvider);
       if (!mounted || !success) return;
       if (restore) {
         showAppMessage(context, 'Backup kamyabi se restore ho gaya.', type: AppMessageType.success);
@@ -53,6 +55,27 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         : 'Backup save nahi ho saka. Dobara koshish karein.'; });
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _chooseFolder() async {
+    if (_busy) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      final service = ref.read(localBackupProvider);
+      if (!await service.chooseDailyFolder()) return;
+      if (mounted) ref.invalidate(dailyBackupInfoProvider);
+      final saved = await service.exportBackup(daily: true);
+      if (mounted && saved) setState(() { _success = true; _message = 'Daily backup tayyar hai.'; });
+    } on BackupFailure catch (e) {
+      if (mounted) setState(() { _success = false; _message = e.message; });
+    } catch (_) {
+      if (mounted) setState(() { _success = false; _message = 'Local folder select karein aur permission dein.'; });
+    } finally {
+      if (mounted) {
+        ref.invalidate(dailyBackupInfoProvider);
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -85,6 +108,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final theme = Theme.of(context);
     final verification = ref.watch(licenseLifecycleProvider);
     final onlineShop = verification?.license?.connectivityMode == ConnectivityMode.onlineOffline;
+    final info = !widget.recovery && !onlineShop ? ref.watch(dailyBackupInfoProvider).asData?.value : null;
     final content = SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -104,9 +128,41 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                   style: theme.textTheme.bodyMedium),
                 const SizedBox(height: AppSpacing.lg),
                 if (!widget.recovery && !onlineShop) ...[
-                  _action(context, icon: LucideIcons.download, title: 'Backup banayein',
-                    description: 'Sales, maal, khata, commission aur kharchay ki file app se bahar save karein.',
-                    button: 'Backup save karein', onPressed: _busy ? null : () => _run(restore: false)),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Row(children: [
+                          const Icon(LucideIcons.database, color: AppColors.primary),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(child: Text('Automatic daily backup', style: theme.textTheme.titleMedium)),
+                        ]),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(info?.configured == true
+                          ? 'Rozana isi file ko update kiya jayega, jab app khuli ho.'
+                          : 'Ek dafa local folder select karein (misal: Documents/PaintShop/Backups).'),
+                        if (info?.configured == true) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Text('Folder: ${info!.folder}'),
+                          const Text(LocalBackupService.dailyName),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text('Aakhri backup: ${info.lastSaved == null ? "Abhi nahi bana" : shopDateTime(info.lastSaved)}'),
+                          if (info.error != null) Text(info.error!, style: const TextStyle(color: AppColors.errorText)),
+                          const SizedBox(height: AppSpacing.md),
+                          AppButton(label: 'Abhi backup update karein', fullWidth: true,
+                            onPressed: _busy ? null : () => _run(restore: false, daily: true)),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
+                        AppButton(label: info?.configured == true ? 'Folder badlein' : 'Backup folder select karein',
+                          fullWidth: true, style: info?.configured == true ? AppButtonStyle.secondary : AppButtonStyle.primary,
+                          onPressed: _busy ? null : _chooseFolder),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _action(context, icon: LucideIcons.download, title: 'Extra backup file',
+                    description: 'Doosri mehfooz jagah par alag manual copy save karein.',
+                    button: 'Manual backup save karein', onPressed: _busy ? null : () => _run(restore: false)),
                   const SizedBox(height: AppSpacing.md),
                 ],
                 if (!onlineShop)

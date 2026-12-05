@@ -8,6 +8,8 @@ import 'package:drift/drift.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../../core/security/secure_storage_provider.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
@@ -21,7 +23,17 @@ final localBackupProvider = Provider<LocalBackupService>((ref) => LocalBackupSer
   ref.watch(databaseProvider),
   ref.watch(shopSetupProvider),
   ref.watch(subscriptionAccessProvider),
+  ref.watch(secureStorageProvider),
 ));
+
+final dailyBackupInfoProvider = FutureProvider<DailyBackupInfo?>((ref) =>
+    ref.watch(localBackupProvider).dailyInfo());
+
+class DailyBackupInfo {
+  const DailyBackupInfo({this.folder, this.lastSaved, this.error});
+  final String? folder, lastSaved, error;
+  bool get configured => folder != null;
+}
 
 class BackupFailure implements Exception {
   const BackupFailure(this.message);
@@ -31,10 +43,11 @@ class BackupFailure implements Exception {
 }
 
 class LocalBackupService {
-  LocalBackupService(this._db, this._setup, this._access);
+  LocalBackupService(this._db, this._setup, this._access, this._storage);
   final AppDatabase _db;
   final ShopSetupService _setup;
   final SubscriptionAccessController _access;
+  final FlutterSecureStorage _storage;
   static const _channel = MethodChannel('paintshop_lite/backup');
   static const _format = 'paintshop-lite-backup';
   static const _maxBytes = 64 * 1024 * 1024;
@@ -50,6 +63,14 @@ class LocalBackupService {
     'return_items', 'refunds', 'audit_history', 'sync_outbox', 'sync_conflicts',
   ];
   bool _busy = false;
+  static const dailyName = 'PaintShop_Backup.psbackup';
+  static const _pendingName = 'PaintShop_Backup.pending';
+  static const _previousName = 'PaintShop_Backup.previous.psbackup';
+  DateTime? _lastAutoAttempt;
+  String? _autoError;
+
+  String _dailyKey(ActivationDetails d) => 'paintshop_lite.daily_backup.v1.${d.shopId}.${d.deviceId}';
+  String _restoredKey(ActivationDetails d) => 'paintshop_lite.restored_backup.v1.${d.shopId}.${d.deviceId}';
 
   Future<(ActivationDetails, ShopLicense)> _identity({required bool restore}) async {
     final d = await _setup.details();
@@ -88,7 +109,204 @@ class LocalBackupService {
     }
   }
 
-  Future<bool> exportBackup() async {
+  Future<Map<String, dynamic>> _dailySettings(ActivationDetails d) async {
+    final raw = await _storage.read(key: _dailyKey(d));
+    if (raw == null) return {};
+    return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+  }
+
+  Future<void> _saveDailySettings(ActivationDetails d, Map<String, dynamic> values) =>
+      _storage.write(key: _dailyKey(d), value: jsonEncode(values));
+
+  Future<DailyBackupInfo?> dailyInfo() async {
+    try {
+      final (d, _) = await _identity(restore: false);
+      final values = await _dailySettings(d);
+      return DailyBackupInfo(
+        folder: values['label'] as String?,
+        lastSaved: values['last_saved'] as String?,
+        error: _autoError,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> chooseDailyFolder() async {
+    if (_busy) return false;
+    _busy = true;
+    try {
+      final (d, _) = await _identity(restore: false);
+      String? folder, label;
+      if (Platform.isAndroid) {
+        final chosen = await _channel.invokeMapMethod<String, String>('chooseFolder');
+        folder = chosen?['folder'];
+        label = chosen?['label'];
+      } else if (Platform.isWindows) {
+        folder = await getDirectoryPath();
+        label = folder;
+      }
+      if (folder == null || label == null) return false;
+      final previous = await _dailySettings(d);
+      final same = previous['folder'] == folder;
+      await _saveDailySettings(d, {
+        if (same) ...previous,
+        // Hashes are safe to reuse only for copies of the exact same backup.
+        if (!same && previous['last_hash'] is String) 'last_hash': previous['last_hash'],
+        'folder': folder, 'label': label,
+      });
+      _autoError = null;
+      _lastAutoAttempt = null;
+      return true;
+    } finally {
+      _busy = false;
+    }
+  }
+
+  // Reuse the existing foreground lifecycle; no background service or extra timer.
+  Future<bool> autoBackupIfDue() async {
+    if (_busy) return false;
+    final now = DateTime.now().toUtc();
+    final attempted = _lastAutoAttempt;
+    if (attempted != null && now.difference(attempted) < const Duration(minutes: 15)) {
+      return false;
+    }
+    _lastAutoAttempt = now;
+    try {
+      final (d, _) = await _identity(restore: false);
+      if (!d.welcomeConfirmed || await _setup.state(d) != ShopSetupState.ready) return false;
+      final settings = await _dailySettings(d);
+      if (settings['folder'] is! String) return false;
+      final saved = DateTime.tryParse(settings['last_saved']?.toString() ?? '');
+      String day(DateTime t) => t.toUtc().add(const Duration(hours: 5)).toIso8601String().substring(0, 10);
+      if (saved != null && day(saved) == day(now)) return false;
+      await exportBackup(daily: true);
+      return true;
+    } catch (e) {
+      // Invalid/unactivated/online shops are ignored before any file write.
+      final info = await dailyInfo();
+      if (info?.configured != true) return false;
+      _autoError = e is BackupFailure ? e.message : 'Automatic backup save nahi ho saka. Folder permission check karein.';
+      return true;
+    }
+  }
+
+  Future<String> _fileHash(File file) async {
+    final sink = Sha256().newHashSink();
+    var size = 0;
+    await for (final chunk in file.openRead()) {
+      size += chunk.length;
+      if (size > _maxBytes) throw const BackupFailure('Mojooda backup file bohat bari hai.');
+      sink.add(chunk);
+    }
+    sink.close();
+    return base64Encode((await sink.hash()).bytes);
+  }
+
+  Future<void> _replaceDaily(ActivationDetails d, File source) async {
+    final settings = await _dailySettings(d);
+    final folder = settings['folder'] as String?;
+    if (folder == null) throw const BackupFailure('Pehle backup folder select karein.');
+    final restored = await _storage.read(key: _restoredKey(d));
+    final digest = await _fileHash(source);
+    final known = <String>{
+      if (settings['last_hash'] is String) settings['last_hash'] as String,
+      if (settings['pending_hash'] is String) settings['pending_hash'] as String,
+      if (restored != null) restored,
+    };
+    // Save the pending digest before touching the destination. A process crash
+    // after promotion but before last_saved is persisted can be safely retried.
+    // Keep the prior pending digest too until this attempt finishes.
+    if (settings['prior_pending_hash'] is String) {
+      known.add(settings['prior_pending_hash'] as String);
+    }
+    final pending = {
+      ...settings,
+      'prior_pending_hash': settings['pending_hash'],
+      'pending_hash': digest,
+    };
+    await _saveDailySettings(d, pending);
+    if (Platform.isAndroid) {
+      try {
+        await _channel.invokeMethod<void>('replaceDaily', {
+          'folder': folder, 'path': source.path, 'digest': digest,
+          'known': known.toList(),
+        });
+      } on PlatformException catch (e) {
+        if (e.code == 'BACKUP_PROTECTED') {
+          throw const BackupFailure('Purani backup mehfooz hai. Pehle usay restore karein ya doosra khali folder select karein.');
+        }
+        throw const BackupFailure('Backup folder mein file save nahi ho saki. Permission check karein.');
+      }
+    } else if (Platform.isWindows) {
+      await _replaceWindows(folder, source, digest, known);
+    } else {
+      throw const BackupFailure('Is device par automatic backup supported nahi hai.');
+    }
+    await _saveDailySettings(d, {
+      'folder': folder, 'label': settings['label'],
+      'last_hash': digest, 'last_saved': DateTime.now().toUtc().toIso8601String(),
+    });
+    _autoError = null;
+  }
+
+  Future<void> _replaceWindows(String folder, File source, String digest, Set<String> known) async {
+    File at(String name) => File('$folder${Platform.pathSeparator}$name');
+    final target = at(dailyName), stage = at(_pendingName), previous = at(_previousName);
+    Future<bool> trusted(File file) async => known.contains(await _fileHash(file));
+    const protect = BackupFailure('Purani backup mehfooz hai. Pehle usay restore karein ya doosra khali folder select karein.');
+    if (!await Directory(folder).exists()) throw const BackupFailure('Backup folder mojood nahi hai.');
+    if (await previous.exists()) {
+      if (!await trusted(previous)) throw protect;
+      if (await target.exists()) {
+        if (!await trusted(target)) throw protect;
+        await previous.delete();
+      } else {
+        await previous.rename(target.path);
+      }
+    }
+    if (await target.exists() && !await trusted(target)) throw protect;
+    if (await stage.exists()) {
+      if (await target.exists() || await trusted(stage)) {
+        if (!await target.exists()) {
+          await stage.rename(target.path);
+        } else {
+          await stage.delete();
+        }
+      } else {
+        throw protect;
+      }
+    }
+    var staged = false;
+    try {
+      staged = true;
+      await source.copy(stage.path);
+      final handle = await stage.open(mode: FileMode.append);
+      try { await handle.flush(); } finally { await handle.close(); }
+      if (await _fileHash(stage) != digest) throw const BackupFailure('Nayi backup verify nahi hui.');
+      if (await target.exists()) {
+        if (!await trusted(target)) throw protect;
+        await target.rename(previous.path);
+      }
+      await stage.rename(target.path);
+      staged = false;
+      if (await _fileHash(target) != digest) {
+        // Keep both copies for recovery instead of deleting an uncertain file.
+        throw const BackupFailure('Nayi backup verify nahi hui.');
+      }
+      if (await previous.exists()) await previous.delete();
+    } catch (_) {
+      if (!await target.exists() && await previous.exists()) {
+        try { await previous.rename(target.path); } catch (_) {}
+      }
+      if (staged && await stage.exists()) {
+        try { await stage.delete(); } catch (_) {}
+      }
+      rethrow;
+    }
+  }
+
+  Future<bool> exportBackup({bool daily = false}) async {
     if (_busy) return false;
     _busy = true;
     Directory? directory;
@@ -167,6 +385,10 @@ class LocalBackupService {
         await output.close();
       }
 
+      if (daily) {
+        await _replaceDaily(d, file);
+        return true;
+      }
       if (Platform.isAndroid) {
         return await _channel.invokeMethod<bool>('save', {'path': file.path, 'name': name}) ?? false;
       }
@@ -195,10 +417,13 @@ class LocalBackupService {
       final input = StreamIterator(_lines(file));
       iterator = input;
       final hash = Sha256().newHashSink();
+      final fullHash = Sha256().newHashSink();
       Future<Map<String, dynamic>> next({bool checksum = true}) async {
         if (!await input.moveNext()) throw const BackupFailure('Backup file adhoori hai.');
         final raw = input.current;
-        if (checksum) hash.add(utf8.encode('$raw\n'));
+        final bytes = utf8.encode('$raw\n');
+        fullHash.add(bytes);
+        if (checksum) hash.add(bytes);
         final value = jsonDecode(raw);
         if (value is! Map<String, dynamic>) throw const BackupFailure('Backup file ka format durust nahi hai.');
         return value;
@@ -311,6 +536,14 @@ class LocalBackupService {
           throw const BackupFailure('Backup records verify nahi ho sake. Purana data change nahi hua.');
         }
       });
+      // Only a successfully committed restore authorizes replacement of that
+      // exact file after reactivation. A failed metadata write remains fail-safe.
+      fullHash.close();
+      try {
+        await _storage.write(key: _restoredKey(d), value: base64Encode((await fullHash.hash()).bytes));
+      } catch (_) {}
+      _autoError = null;
+      _lastAutoAttempt = null;
       return true;
     } finally {
       try { await iterator?.cancel(); } finally { _busy = false; }

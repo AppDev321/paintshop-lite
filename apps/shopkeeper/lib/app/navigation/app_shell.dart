@@ -13,6 +13,10 @@ import '../../core/theme/app_theme.dart';
 import 'app_destinations.dart';
 import 'more_menu.dart';
 import '../../features/subscription/presentation/widgets/license_notice.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../features/backup/data/local_backup_service.dart';
+import '../../features/subscription/data/license_lifecycle_state.dart';
+import '../../features/subscription/domain/shop_license.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.child, required this.location});
@@ -139,6 +143,7 @@ class _AppShellState extends State<AppShell> {
                                 title: Text(appDestinations[selected].label),
                               ),
                               const LicenseNotice(),
+                              if (location == '/') const _DailyBackupNotice(),
                               Expanded(child: widget.child),
                             ],
                           ),
@@ -164,6 +169,7 @@ class _AppShellState extends State<AppShell> {
                       child: Column(
                         children: [
                           const LicenseNotice(),
+                              if (location == '/') const _DailyBackupNotice(),
                           Expanded(child: widget.child),
                         ],
                       ),
@@ -200,6 +206,28 @@ class _AppShellState extends State<AppShell> {
                 ),
         );
       },
+    );
+  }
+}
+
+class _DailyBackupNotice extends ConsumerWidget {
+  const _DailyBackupNotice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final license = ref.watch(licenseLifecycleProvider);
+    if (license?.license?.connectivityMode != ConnectivityMode.offlineOnly) return const SizedBox.shrink();
+    final info = ref.watch(dailyBackupInfoProvider).asData?.value;
+    if (info == null || (info.configured && info.error == null)) return const SizedBox.shrink();
+    return Material(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: ListTile(
+        dense: true,
+        leading: const Icon(LucideIcons.database),
+        title: Text(info.configured ? 'Daily backup check karein' : 'Daily backup folder set karein'),
+        trailing: const Icon(LucideIcons.chevronRight),
+        onTap: () => context.go('/backup'),
+      ),
     );
   }
 }

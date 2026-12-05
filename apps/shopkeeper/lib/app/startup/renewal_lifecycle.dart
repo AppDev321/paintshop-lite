@@ -13,6 +13,7 @@ import '../../features/subscription/domain/shop_license.dart';
 import '../router/app_router.dart';
 import '../../core/sync/bill_sync_service.dart';
 import '../../core/sync/sync_status_provider.dart';
+import '../../features/backup/data/local_backup_service.dart';
 
 class RenewalLifecycle extends ConsumerStatefulWidget {
   const RenewalLifecycle({super.key, required this.child});
@@ -176,11 +177,22 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
             );
       if (!mounted) return;
       _publish(result);
+      if (_foreground && result?.license?.connectivityMode == ConnectivityMode.offlineOnly) {
+        unawaited(_autoBackup());
+      }
     } catch (_) {
       if (mounted) _publish(const LicenseVerification(LicenseStatus.invalid));
     } finally {
       _checking = false;
     }
+  }
+
+  Future<void> _autoBackup() async {
+    if (!mounted || !_foreground) return;
+    try {
+      final changed = await ref.read(localBackupProvider).autoBackupIfDue();
+      if (mounted && changed) ref.invalidate(dailyBackupInfoProvider);
+    } catch (_) {}
   }
 
   void _publish(LicenseVerification? result) {
