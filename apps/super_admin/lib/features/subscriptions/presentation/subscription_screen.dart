@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/admin_ui.dart';
 
 import '../../../core/widgets/app_widgets.dart';
@@ -116,7 +117,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                       'Suspended',
                     ])
                       ChoiceChip(
-                        label: Text(s),
+                        label: Text('$s (${s == 'All' ? rows.length : rows.where((r) => r.status == s).length})'),
                         selected: _filter == s,
                         onSelected: (_) => setState(() => _filter = s),
                       ),
@@ -126,55 +127,9 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                 if (visible.isEmpty)
                   const AppEmptyState(message: 'No matching shops'),
                 for (final r in visible)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            r.shop['name'].toString(),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          SelectableText(
-                            '${r.shop['owner_name']} · ${r.shop['phone']}',
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Wrap(
-                            spacing: AppSpacing.lg,
-                            runSpacing: AppSpacing.sm,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              AdminStatus(r.status),
-                              Text(
-                                r.isLifetime
-                                    ? 'No expiry'
-                                    : 'Due: ${billingDate(r.subscription?['expires_at'])}',
-                              ),
-                              if (r.daysRemaining != null)
-                                Text(
-                                  r.daysRemaining! < 0
-                                      ? '${-r.daysRemaining!} days overdue'
-                                      : '${r.daysRemaining} days remaining',
-                                ),
-                              if (r.subscription != null)
-                                Text(
-                                  'Last payment: ${rupees(r.subscription?['amount'])}',
-                                ),
-                              AppButton(
-                                label: r.isLifetime
-                                    ? 'Change plan'
-                                    : 'Renew / change plan',
-                                onPressed: () => showDialog<bool>(
-                                  context: context,
-                                  builder: (_) => PaymentDialog(summary: r),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: _SubscriptionCard(summary: r),
                   ),
               ],
             );
@@ -195,6 +150,92 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
           ],
         ),
       ),
+    ),
+  );
+}
+
+class _SubscriptionCard extends StatelessWidget {
+  const _SubscriptionCard({required this.summary});
+  final SubscriptionSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = summary;
+    final days = r.daysRemaining;
+    final color = switch (r.status) {
+      'Expired' || 'Suspended' => AppColors.error,
+      'Grace period' || 'Due today' || 'Expiring soon' => const Color(0xFF93610D),
+      'Active' || 'Lifetime' => AppColors.primary,
+      _ => AppColors.textSecondary,
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AdminIconTile(Icons.storefront_outlined),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.shop['name'].toString(), style: theme.textTheme.titleMedium),
+                    SelectableText('${r.shop['owner_name']} · ${r.shop['phone']}',
+                      style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textSecondary)),
+                    const SizedBox(height: AppSpacing.sm),
+                    AdminStatus(r.status),
+                  ],
+                )),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.sm,
+              children: [
+                _fact(context, 'Plan', r.isLifetime ? 'Lifetime' : r.subscription == null ? 'Not assigned' : 'Monthly'),
+                _fact(context, 'Expiry', r.isLifetime ? 'No expiry' : billingDate(r.subscription?['expires_at'])),
+                if (days != null)
+                  _fact(context, 'Remaining', days < 0 ? '${-days} days overdue' : '$days days', color: color),
+                if (r.subscription != null)
+                  _fact(context, 'Last payment', rupees(r.subscription?['amount'])),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const Divider(),
+            const SizedBox(height: AppSpacing.md),
+            Align(
+              alignment: Alignment.centerRight,
+              child: AppButton(
+                label: r.isLifetime ? 'Change plan' : r.subscription == null ? 'Assign plan' : 'Renew / change plan',
+                onPressed: () => showDialog<bool>(
+                  context: context,
+                  builder: (_) => PaymentDialog(summary: r),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _fact(BuildContext context, String label, String value, {Color? color}) => Container(
+    constraints: const BoxConstraints(minWidth: 128),
+    padding: const EdgeInsets.all(AppSpacing.md),
+    decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(8)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary)),
+        const SizedBox(height: AppSpacing.xs),
+        Text(value, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color)),
+      ],
     ),
   );
 }
