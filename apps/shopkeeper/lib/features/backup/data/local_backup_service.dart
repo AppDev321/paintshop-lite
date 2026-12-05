@@ -180,8 +180,7 @@ class LocalBackupService {
       final saved = DateTime.tryParse(settings['last_saved']?.toString() ?? '');
       String day(DateTime t) => t.toUtc().add(const Duration(hours: 5)).toIso8601String().substring(0, 10);
       if (saved != null && day(saved) == day(now)) return false;
-      await exportBackup(daily: true);
-      return true;
+      return await exportBackup(daily: true);
     } catch (e) {
       // Invalid/unactivated/online shops are ignored before any file write.
       final info = await dailyInfo();
@@ -386,7 +385,12 @@ class LocalBackupService {
       }
 
       if (daily) {
-        await _replaceDaily(d, file);
+        try {
+          await _replaceDaily(d, file);
+        } catch (e) {
+          _autoError = e is BackupFailure ? e.message : 'Backup update nahi ho saka. Folder check karein.';
+          rethrow;
+        }
         return true;
       }
       if (Platform.isAndroid) {

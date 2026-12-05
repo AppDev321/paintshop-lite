@@ -111,7 +111,7 @@ class MainActivity : FlutterActivity() {
             }
             try {
                 require(uri.authority == "com.android.externalstorage.documents")
-                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                val flags = (data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 require(flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
                 contentResolver.takePersistableUriPermission(uri, flags)
                 val id = DocumentsContract.getTreeDocumentId(uri)

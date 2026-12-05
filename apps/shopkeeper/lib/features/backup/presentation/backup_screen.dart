@@ -54,7 +54,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         ? 'Backup restore nahi ho saka. File aur shop check karein. Mojooda records change nahi hue.'
         : 'Backup save nahi ho saka. Dobara koshish karein.'; });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        ref.invalidate(dailyBackupInfoProvider);
+        setState(() => _busy = false);
+      }
     }
   }
 
@@ -109,6 +112,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final verification = ref.watch(licenseLifecycleProvider);
     final onlineShop = verification?.license?.connectivityMode == ConnectivityMode.onlineOffline;
     final info = !widget.recovery && !onlineShop ? ref.watch(dailyBackupInfoProvider).asData?.value : null;
+    final folder = info?.folder;
+    final lastSaved = info?.lastSaved;
+    final backupError = info?.error;
     final content = SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -143,11 +149,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                           : 'Ek dafa local folder select karein (misal: Documents/PaintShop/Backups).'),
                         if (info?.configured == true) ...[
                           const SizedBox(height: AppSpacing.md),
-                          Text('Folder: ${info!.folder}'),
+                          Text('Folder: $folder'),
                           const Text(LocalBackupService.dailyName),
                           const SizedBox(height: AppSpacing.sm),
-                          Text('Aakhri backup: ${info.lastSaved == null ? "Abhi nahi bana" : shopDateTime(info.lastSaved)}'),
-                          if (info.error != null) Text(info.error!, style: const TextStyle(color: AppColors.errorText)),
+                          Text('Aakhri backup: ${lastSaved == null ? "Abhi nahi bana" : shopDateTime(lastSaved)}'),
+                          if (backupError != null) Text(backupError, style: const TextStyle(color: AppColors.errorText)),
                           const SizedBox(height: AppSpacing.md),
                           AppButton(label: 'Abhi backup update karein', fullWidth: true,
                             onPressed: _busy ? null : () => _run(restore: false, daily: true)),
