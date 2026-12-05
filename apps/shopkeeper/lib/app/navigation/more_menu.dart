@@ -45,9 +45,9 @@ class MoreMenu extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             const _MoreItem(
-              title: 'Settings',
-              description: 'Shop ki settings aur subscription',
-              icon: LucideIcons.settings,
+              title: 'Subscription',
+              description: 'Plan, expiry aur renewal dekhein',
+              icon: LucideIcons.calendarDays,
               path: '/settings',
             ),
             const SizedBox(height: AppSpacing.sm),

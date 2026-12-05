@@ -18,6 +18,6 @@ const appDestinations = <AppDestination>[
   AppDestination('/expenses', 'Kharchay', LucideIcons.wallet),
   AppDestination('/daily', 'Reports', LucideIcons.calendarDays),
   AppDestination('/workers', 'Workers', LucideIcons.users),
-  AppDestination('/settings', 'Settings', LucideIcons.settings),
+  AppDestination('/settings', 'Subscription', LucideIcons.calendarDays),
   AppDestination('/backup', 'Backup & Restore', LucideIcons.database),
 ];
