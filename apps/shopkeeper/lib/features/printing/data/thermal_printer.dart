@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -28,6 +31,7 @@ class ThermalPrinter {
   ThermalPrinter(this._storage);
   final FlutterSecureStorage _storage;
   static const _key = 'paintshop_lite.thermal_printer.v1';
+  static const _channel = MethodChannel('paintshop_lite/thermal_printer');
 
   Future<ThermalPrinterSettings> load() async {
     final raw = await _storage.read(key: _key);
@@ -50,7 +54,17 @@ class ThermalPrinter {
         'auto': settings.autoPrint && settings.printerUrl != null,
       }));
 
-  Future<List<Printer>> printers() async {
+  Future<List<Printer>> printers({bool requestBluetooth = false}) async {
+    if (Platform.isAndroid) {
+      final devices = await _channel.invokeListMethod<Map<Object?, Object?>>(
+        'list', {'requestBluetooth': requestBluetooth},
+      );
+      return (devices ?? []).map((device) => Printer(
+        url: device['url'] as String,
+        name: device['name'] as String,
+        isAvailable: true,
+      )).toList(growable: false);
+    }
     final info = await Printing.info();
     if (!info.canListPrinters || !info.directPrint) return [];
     return Printing.listPrinters();
@@ -58,6 +72,21 @@ class ThermalPrinter {
 
   Future<bool> printLines(List<String> lines, ThermalPrinterSettings settings,
       {String name = 'Paint Shop receipt', bool automatic = false}) async {
+    final url = settings.printerUrl;
+    if (Platform.isAndroid && url != null) {
+      if (!url.startsWith('bt:') && !url.startsWith('usb:')) {
+        throw StateError('Printer dobara select karein.');
+      }
+      try {
+        return await _channel.invokeMethod<bool>('print', {
+          'id': url,
+          'bytes': ThermalReceipt.escPos(lines),
+          'automatic': automatic,
+        }) ?? false;
+      } on PlatformException catch (e) {
+        throw StateError(e.message ?? 'Thermal print nahi hua.');
+      }
+    }
     final info = await Printing.info();
     if (!info.canPrint) {
       throw StateError('Printing service available nahi hai.');

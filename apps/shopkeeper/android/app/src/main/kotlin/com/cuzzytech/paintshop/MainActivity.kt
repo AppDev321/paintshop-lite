@@ -13,6 +13,7 @@ import java.io.File
 import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
+    private var thermalPrinter: ThermalPrinterChannel? = null
     private var pendingSave: MethodChannel.Result? = null
     private var pendingPath: String? = null
     private var pendingFolder: MethodChannel.Result? = null
@@ -25,6 +26,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        thermalPrinter?.dispose()
+        thermalPrinter = ThermalPrinterChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "paintshop_lite/backup")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -97,6 +100,17 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        thermalPrinter?.onRequestPermissionsResult(requestCode)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        thermalPrinter?.dispose()
+        thermalPrinter = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

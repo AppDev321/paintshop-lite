@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,16 +30,20 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettingsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool requestBluetooth = false}) async {
+    if (_busy) return;
     setState(() { _busy = true; _error = null; });
     try {
       final value = await _service.load();
       if (!mounted) return;
       setState(() => _settings = value);
-      final printers = await _service.printers();
+      final printers = await _service.printers(requestBluetooth: requestBluetooth);
       if (mounted) setState(() => _printers = printers);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Printer settings load nahi hui.');
+      if (mounted) setState(() {
+        _printers = [];
+        _error = 'Printer settings load nahi hui.';
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -112,7 +118,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettingsScreen> {
           ListTile(
             leading: const Icon(LucideIcons.printer),
             title: Text(printer.name),
-            subtitle: Text(printer.isAvailable ? 'Available' : 'Unavailable'),
+            subtitle: Text(printer.isAvailable ? 'Select kar sakte hain' : 'Unavailable'),
             trailing: printer.url == value.printerUrl
                 ? const Icon(LucideIcons.check) : null,
             enabled: !_busy && printer.isAvailable,
@@ -120,9 +126,12 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettingsScreen> {
               printerUrl: printer.url, printerName: printer.name)),
           ),
         if (_printers.isEmpty)
-          const Text('Direct printer list available nahi. System print service use karein.'),
+          Text(Platform.isAndroid
+            ? 'Bluetooth settings mein printer pair karein ya USB OTG lagayein.'
+            : 'Direct printer list available nahi. System print service use karein.'),
         AppButton(label: 'Printer dobara talash karein', icon: LucideIcons.refreshCw,
-          style: AppButtonStyle.secondary, onPressed: _busy ? null : _load),
+          style: AppButtonStyle.secondary,
+          onPressed: _busy ? null : () => _load(requestBluetooth: true)),
         if (value.printerUrl != null)
           AppButton(label: 'System print dialog use karein', style: AppButtonStyle.text,
             onPressed: _busy ? null : () => _save(
@@ -132,7 +141,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettingsScreen> {
           title: const Text('Sale ke baad automatic print'),
           subtitle: const Text('Sirf selected direct printer ke saath.'),
           value: value.autoPrint,
-          onChanged: _busy || !available ? null : (enabled) => _save(
+          onChanged: _busy || (!available && !value.autoPrint) ? null : (enabled) => _save(
             ThermalPrinterSettings(widthMm: value.widthMm,
               printerUrl: value.printerUrl, printerName: value.printerName,
               autoPrint: enabled)),
@@ -152,7 +161,9 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettingsScreen> {
         AppButton(label: 'Test Print', icon: LucideIcons.printer,
           loading: _busy, fullWidth: true, onPressed: _busy ? null : _test),
         const SizedBox(height: AppSpacing.sm),
-        const Text('Paper size driver mein bhi match karein. Android direct Bluetooth/USB abhi available nahi.'),
+        Text(Platform.isAndroid
+          ? 'Classic Bluetooth ESC/POS ya USB printer-class device use karein. Test Print se connection check karein. USB dobara lagane par printer reselect karna par sakta hai.'
+          : 'Paper size driver mein bhi match karein.'),
       ],
     );
   }
