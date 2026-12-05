@@ -23,6 +23,7 @@ class DeviceScreen extends ConsumerStatefulWidget {
 class _DeviceScreenState extends ConsumerState<DeviceScreen> {
   String? _selected;
   bool _busy = false;
+  bool _showRevoked = false;
   Future<void> _errorDialog(String title, String message) async {
     if (!mounted) return;
     await showDialog<void>(
@@ -179,7 +180,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Revoke device?'),
         content: Text(
-          '${device['device_name']} will lose server access. An offline device cannot be stopped immediately. Existing records are preserved.',
+          '${device['device_name']} will lose server access. An offline device cannot be stopped immediately. It will be hidden from the default device list. Existing records are preserved.',
         ),
         actions: [
           TextButton(
@@ -234,6 +235,9 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             final used = devicesState.asData?.value
                 .where((d) => d['status'] == 'active')
                 .length;
+            final revokedCount = devicesState.asData?.value
+                .where((d) => d['status'] == 'revoked')
+                .length ?? 0;
             final limit = shop['connectivity_mode'] == 'offline_only'
                 ? 1
                 : (shop['max_devices'] as num).toInt();
@@ -262,7 +266,10 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                   ],
                   onChanged: _busy
                       ? null
-                      : (v) => setState(() => _selected = v),
+                      : (v) => setState(() {
+                          _selected = v;
+                          _showRevoked = false;
+                        }),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AdminInfo(
@@ -293,6 +300,14 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                       loading: _busy,
                       onPressed: () => _code(id),
                     ),
+                    if (revokedCount > 0)
+                      FilterChip(
+                        label: Text('Show revoked ($revokedCount)'),
+                        selected: _showRevoked,
+                        onSelected: _busy ? null : (value) {
+                          setState(() => _showRevoked = value);
+                        },
+                      ),
                     IconButton(
                       tooltip: 'Refresh',
                       onPressed: () => ref.invalidate(devicesProvider(id)),
@@ -308,12 +323,21 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                       message: 'Unable to load devices',
                       onRetry: () => ref.invalidate(devicesProvider(id)),
                     ),
-                    data: (devices) => devices.isEmpty
-                        ? const AppEmptyState(message: 'No registered devices')
-                        : ListView.builder(
-                            itemCount: devices.length,
+                    data: (devices) {
+                      final visible = _showRevoked
+                          ? devices
+                          : devices.where((d) => d['status'] != 'revoked').toList();
+                      if (visible.isEmpty) {
+                        return AppEmptyState(
+                          message: devices.isEmpty
+                              ? 'No registered devices'
+                              : 'No active devices',
+                        );
+                      }
+                      return ListView.builder(
+                            itemCount: visible.length,
                             itemBuilder: (_, i) {
-                              final d = devices[i];
+                              final d = visible[i];
                               return RegisteredDeviceCard(
                                 device: d,
                                 shopActive: shop['status'] == 'active',
@@ -326,7 +350,8 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                                     : () => _reactivate(id, d),
                               );
                             },
-                          ),
+                          );
+                    },
                   ),
                 ),
               ],
