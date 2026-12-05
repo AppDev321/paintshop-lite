@@ -10,7 +10,7 @@ class PaintShopApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Paint Shop Lite Admin',
+      title: 'Shop POS Admin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: appRouter,

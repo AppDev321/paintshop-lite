@@ -1,35 +1,19 @@
 {
-    "name": "Paint Shop Lite Admin",
-    "short_name": "Lite Admin",
+    "name": "Shop POS Admin",
+    "short_name": "Shop POS Admin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#00695C",
     "theme_color": "#00695C",
-    "description": "Paint Shop Lite administration",
+    "description": "Shop POS administration",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
         {
-            "src": "icons/Icon-192.png",
-            "sizes": "192x192",
-            "type": "image/png"
-        },
-        {
-            "src": "icons/Icon-512.png",
-            "sizes": "512x512",
-            "type": "image/png"
-        },
-        {
-            "src": "icons/Icon-maskable-192.png",
-            "sizes": "192x192",
-            "type": "image/png",
-            "purpose": "maskable"
-        },
-        {
-            "src": "icons/Icon-maskable-512.png",
-            "sizes": "512x512",
-            "type": "image/png",
-            "purpose": "maskable"
+            "src": "icons/shop-pos.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
         }
     ]
 }

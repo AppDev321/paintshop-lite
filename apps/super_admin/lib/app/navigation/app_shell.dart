@@ -47,7 +47,7 @@ class AppShell extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
-                  Icons.storefront_outlined,
+                  Icons.shopping_bag_outlined,
                   color: Colors.white,
                 ),
               ),
@@ -57,7 +57,7 @@ class AppShell extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Paint Shop',
+                      'Shop POS',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 18,

@@ -90,13 +90,13 @@ class AdminAuthFormState extends ConsumerState<AdminAuthForm> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Icon(
-                    Icons.store_outlined,
+                    Icons.shopping_bag_outlined,
                     size: 40,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Paint Shop Admin',
+                    'Shop POS Admin',
                     style: Theme.of(context).textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),
