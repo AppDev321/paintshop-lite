@@ -20,4 +20,5 @@ const appDestinations = <AppDestination>[
   AppDestination('/workers', 'Workers', LucideIcons.users),
   AppDestination('/settings', 'Subscription', LucideIcons.calendarDays),
   AppDestination('/backup', 'Backup & Restore', LucideIcons.database),
+  AppDestination('/printer', 'Thermal Printer', LucideIcons.printer),
 ];

@@ -17,6 +17,8 @@ import '../../../activation/data/shop_setup_service.dart';
 import '../widgets/bill_saved_summary.dart';
 
 import '../widgets/billing_cart.dart';
+import '../../../printing/data/thermal_printer.dart';
+import '../../../printing/data/thermal_receipt.dart';
 
 class BillingScreen extends ConsumerStatefulWidget {
   const BillingScreen({super.key});
@@ -156,6 +158,26 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
         message: 'Sale save ho rahi hai...',
         action: () => _controller.save(payment),
       );
+      // Printing is deliberately outside the committed financial transaction.
+      if (mounted) {
+        try {
+          final printer = ref.read(thermalPrinterProvider);
+          final settings = await printer.load();
+          if (mounted && settings.autoPrint) {
+            final receipt = await ref.read(billRecordsControllerProvider).receipt(bill.id);
+            final sent = await printer.printLines(
+              ThermalReceipt.lines(receipt, settings.widthMm), settings,
+              name: 'Receipt ${bill.number}', automatic: true,
+            );
+            if (!sent && mounted) {
+              showAppMessage(context, 'Sale save ho gayi. Print nahi hua.', isError: true);
+            }
+          }
+        } catch (_) {
+          if (mounted) showAppMessage(context,
+            'Sale save ho gayi. Printer settings check karein.', isError: true);
+        }
+      }
       if (mounted) {
         await showAppBottomSheet<void>(
           context,

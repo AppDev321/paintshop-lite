@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../printing/data/thermal_printer.dart';
+import '../../../printing/data/thermal_receipt.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 
@@ -7,16 +10,16 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../models/bill.dart';
 import '../../use_cases/bill_export.dart';
 
-class ReceiptExportActions extends StatefulWidget {
+class ReceiptExportActions extends ConsumerStatefulWidget {
   const ReceiptExportActions({super.key, required this.bill});
 
   final BillReceipt bill;
 
   @override
-  State<ReceiptExportActions> createState() => _ReceiptExportActionsState();
+  ConsumerState<ReceiptExportActions> createState() => _ReceiptExportActionsState();
 }
 
-class _ReceiptExportActionsState extends State<ReceiptExportActions> {
+class _ReceiptExportActionsState extends ConsumerState<ReceiptExportActions> {
   BillReceipt get bill => widget.bill;
   bool _busy = false;
 
@@ -41,6 +44,26 @@ class _ReceiptExportActionsState extends State<ReceiptExportActions> {
     }
   }
 
+  Future<void> _thermal() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final printer = ref.read(thermalPrinterProvider);
+      final settings = await printer.load();
+      final sent = await printer.printLines(
+        ThermalReceipt.lines(bill, settings.widthMm), settings,
+        name: 'Receipt ${bill.summary.number}',
+      );
+      if (mounted && sent) showAppMessage(context, 'Receipt print service ko bhej di.');
+    } catch (e) {
+      if (mounted) showAppMessage(context,
+        e is StateError ? e.message.toString() : 'Thermal print nahi hua.',
+        isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _copy(BuildContext context) async {
     try {
       await BillExport.copy(bill);
@@ -56,6 +79,9 @@ class _ReceiptExportActionsState extends State<ReceiptExportActions> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      AppButton(label: 'Thermal Receipt Print', icon: LucideIcons.printer,
+        onPressed: _busy ? null : _thermal, fullWidth: true),
+      const SizedBox(height: AppSpacing.sm),
       LayoutBuilder(builder: (context, constraints) {
         final print = AppButton(label: 'Print Receipt', icon: LucideIcons.printer,
           onPressed: _busy ? null : () => _export('print'), fullWidth: true);
