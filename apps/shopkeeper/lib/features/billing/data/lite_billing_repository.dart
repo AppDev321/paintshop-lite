@@ -543,14 +543,20 @@ class LiteBillingRepository {
     });
   }
 
-  static const _historyRows = '''SELECT * FROM (
-        SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,b.total,
-          b.status,b.confirmed_at,b.previous_due,
-          coalesce((SELECT sum(p.amount) FROM bill_payments p
+  static const _historyPaid =
+      '''coalesce((SELECT sum(p.amount) FROM bill_payments p
             WHERE p.shop_id=b.shop_id AND p.bill_id=b.id AND p.status='confirmed'),0)
-          -coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'),0) AS paid,
-          coalesce((SELECT sum(p.amount) FROM customer_payments p
-            WHERE p.shop_id=b.shop_id AND p.source_bill_id=b.id AND p.status='confirmed'),0) AS recovery
+          -coalesce((SELECT sum(f.amount) FROM refunds f WHERE f.shop_id=b.shop_id AND f.bill_id=b.id AND f.return_id IS NULL AND f.status='confirmed'),0)''';
+
+  static const _historyRecovery =
+      '''coalesce((SELECT sum(p.amount) FROM customer_payments p
+            WHERE p.shop_id=b.shop_id AND p.source_bill_id=b.id AND p.status='confirmed'),0)''';
+
+  static const _historyRows =
+      '''SELECT * FROM (
+        SELECT b.shop_id,b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,
+          b.total,b.status,b.confirmed_at,b.previous_due,
+          $_historyPaid AS paid
         FROM bills b WHERE b.shop_id=?1 AND b.status IN ('confirmed','cancelled')
           AND (?2='' OR instr(lower(b.bill_number),?2)>0 OR
             instr(lower(coalesce(b.customer_name,'')),?2)>0 OR instr(coalesce(b.customer_phone,''),?2)>0)
@@ -642,8 +648,16 @@ class LiteBillingRepository {
     final d = await _setup.details();
     final rows = await _db
         .customSelect(
-          '''$_historyRows
-      ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT ?7 OFFSET ?6''',
+          '''WITH page AS MATERIALIZED (
+        SELECT shop_id,id,bill_number,business_date,customer_name,customer_phone,
+          total,status,confirmed_at,previous_due
+        FROM ($_historyRows)
+        ORDER BY business_date DESC,confirmed_at DESC,id DESC LIMIT ?7 OFFSET ?6
+      )
+      SELECT b.id,b.bill_number,b.business_date,b.customer_name,b.customer_phone,
+        b.total,b.status,b.confirmed_at,b.previous_due,
+        $_historyPaid AS paid, $_historyRecovery AS recovery
+      FROM page b ORDER BY business_date DESC,confirmed_at DESC,id DESC''',
           variables: [
             Variable(d.shopId),
             Variable(search.trim().toLowerCase()),
@@ -747,17 +761,14 @@ class LiteBillingRepository {
                     )
                     .getSingle())
                 .read<int>('due');
-      final auditRows = await _db.customSelect(
-        r'''SELECT a.before_data,a.after_data,a.reason,a.created_at FROM audit_history a
+      final auditRows = await _db.customSelect(r'''SELECT a.before_data,a.after_data,a.reason,a.created_at FROM audit_history a
            WHERE a.shop_id=?1 AND a.entity_id=?2 AND a.entity_type='bill' AND a.action='correct_bill'
            AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=a.shop_id AND o.entity_id=a.entity_id
              AND o.status='synced' AND o.last_error='RESOLVED_CLOUD'
                AND EXISTS(SELECT 1 FROM audit_history ar WHERE ar.shop_id=o.shop_id AND ar.id=o.id
                  AND ar.action='resolve_cloud_cash_correction')
              AND json_extract(CASE WHEN json_valid(o.payload) THEN o.payload ELSE '{}' END,'$.audit_id')=a.id)
-           ORDER BY a.created_at,a.id''',
-        variables: args,
-      ).get();
+           ORDER BY a.created_at,a.id''', variables: args).get();
       final corrections = await compute(
         _decodeCorrections,
         auditRows.map((r) => r.data).toList(),

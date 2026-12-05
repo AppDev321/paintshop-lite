@@ -19,7 +19,14 @@ class _AppStartupState extends State<AppStartup> {
   @override
   void initState() {
     super.initState();
-    _initialization = initializeApp();
+    _initialization = _initializeAfterFirstFrame();
+  }
+
+  // Render the initial lightweight screen before starting plugin/session I/O.
+  Future<void> _initializeAfterFirstFrame() async {
+    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+    if (!mounted) return;
+    await initializeApp();
   }
 
   void _retry() {

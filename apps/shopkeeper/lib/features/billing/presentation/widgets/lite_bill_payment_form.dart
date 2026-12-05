@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -6,6 +7,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../khata/models/khata.dart';
 import '../../../khata/presentation/widgets/khata_person_form.dart';
+import '../../../subscription/data/license_lifecycle_state.dart';
 import '../../models/bill.dart';
 import '../../models/lite_payment.dart';
 import '../../use_cases/allocate_payment.dart';
@@ -14,7 +16,7 @@ import 'payment_checkout_sections.dart';
 import 'payment_checkout_summary.dart';
 import 'painter_commission_form.dart';
 
-class LiteBillPaymentForm extends StatefulWidget {
+class LiteBillPaymentForm extends ConsumerStatefulWidget {
   const LiteBillPaymentForm({
     super.key,
     required this.subtotal,
@@ -30,10 +32,11 @@ class LiteBillPaymentForm extends StatefulWidget {
   final Future<String> Function(String, String) createPainter;
 
   @override
-  State<LiteBillPaymentForm> createState() => _LiteBillPaymentFormState();
+  ConsumerState<LiteBillPaymentForm> createState() =>
+      _LiteBillPaymentFormState();
 }
 
-class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
+class _LiteBillPaymentFormState extends ConsumerState<LiteBillPaymentForm> {
   final _discount = TextEditingController(text: '0');
   late final _cash = TextEditingController(text: Money.format(widget.subtotal));
   final _online = TextEditingController(text: '0');
@@ -169,7 +172,9 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
       setState(() {
         _fullMethod = method;
         _cash.text = method == PaymentMethod.cash ? Money.format(total) : '0';
-        _online.text = method == PaymentMethod.online ? Money.format(total) : '0';
+        _online.text = method == PaymentMethod.online
+            ? Money.format(total)
+            : '0';
       });
     } catch (e) {
       _error(e);
@@ -210,7 +215,7 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
   void _manualPayment(String _) => setState(() => _fullMethod = null);
 
   void _save() {
-    if (_busy) return;
+    if (_busy || ref.read(licenseLifecycleProvider)?.canWrite == false) return;
     try {
       _allocation();
       Navigator.pop(
@@ -232,6 +237,9 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
 
   @override
   Widget build(BuildContext context) {
+    final blocked = ref.watch(
+      licenseLifecycleProvider.select((value) => value?.canWrite == false),
+    );
     LitePaymentAllocation? allocation;
     int? total;
     String? error;
@@ -250,19 +258,27 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
           subtotal: widget.subtotal,
           total: total,
           expanded: _showDiscount,
-          onDiscount: _busy ? null : () {
-            setState(() => _showDiscount = !_showDiscount);
-          },
+          onDiscount: _busy
+              ? null
+              : () {
+                  setState(() => _showDiscount = !_showDiscount);
+                },
         ),
         if (_showDiscount) ...[
           const SizedBox(height: AppSpacing.sm),
           Wrap(
             spacing: AppSpacing.sm,
             children: [
-              ChoiceChip(label: const Text('Rs.'), selected: !_percent,
-                onSelected: _busy ? null : (_) => _changeDiscountMode(false)),
-              ChoiceChip(label: const Text('%'), selected: _percent,
-                onSelected: _busy ? null : (_) => _changeDiscountMode(true)),
+              ChoiceChip(
+                label: const Text('Rs.'),
+                selected: !_percent,
+                onSelected: _busy ? null : (_) => _changeDiscountMode(false),
+              ),
+              ChoiceChip(
+                label: const Text('%'),
+                selected: _percent,
+                onSelected: _busy ? null : (_) => _changeDiscountMode(true),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -291,12 +307,16 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
             ChoiceChip(
               label: const Text('Cash'),
               selected: _fullMethod == PaymentMethod.cash,
-              onSelected: _busy ? null : (_) => _fullPayment(PaymentMethod.cash),
+              onSelected: _busy
+                  ? null
+                  : (_) => _fullPayment(PaymentMethod.cash),
             ),
             ChoiceChip(
               label: const Text('Online'),
               selected: _fullMethod == PaymentMethod.online,
-              onSelected: _busy ? null : (_) => _fullPayment(PaymentMethod.online),
+              onSelected: _busy
+                  ? null
+                  : (_) => _fullPayment(PaymentMethod.online),
             ),
             ChoiceChip(
               label: const Text('Custom / Udhar'),
@@ -315,9 +335,11 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
         CheckoutCommissionSection(
           entries: _commissions,
           onAdd: _busy ? null : _addPainter,
-          onRemove: _busy ? null : (id) {
-            setState(() => _commissions.remove(id));
-          },
+          onRemove: _busy
+              ? null
+              : (id) {
+                  setState(() => _commissions.remove(id));
+                },
         ),
       ],
     );
@@ -325,7 +347,7 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
       label: 'Sale Save Karein',
       icon: LucideIcons.check,
       fullWidth: true,
-      onPressed: _busy || allocation == null ? null : _save,
+      onPressed: blocked || _busy || allocation == null ? null : _save,
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -335,7 +357,11 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [body, const SizedBox(height: AppSpacing.sm), save],
+              children: [
+                body,
+                const SizedBox(height: AppSpacing.sm),
+                save,
+              ],
             ),
           );
         }
@@ -346,7 +372,8 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 child: body,
               ),
             ),
@@ -377,13 +404,21 @@ class _LiteBillPaymentFormState extends State<LiteBillPaymentForm> {
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         if (constraints.maxWidth >= 300 * scale) {
-          return Row(children: [
-            Expanded(child: cash),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(child: online),
-          ]);
+          return Row(
+            children: [
+              Expanded(child: cash),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: online),
+            ],
+          );
         }
-        return Column(children: [cash, const SizedBox(height: AppSpacing.sm), online]);
+        return Column(
+          children: [
+            cash,
+            const SizedBox(height: AppSpacing.sm),
+            online,
+          ],
+        );
       },
     );
   }

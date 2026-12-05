@@ -131,7 +131,9 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
 
   Future<void> _sync() async {
     if (_syncing || !mounted || !_foreground || !_connected ||
-        ref.read(syncActivityProvider).running || _syncTimer != null) {
+        ref.read(syncActivityProvider).running || _syncTimer != null ||
+        ref.read(licenseLifecycleProvider)?.license?.connectivityMode ==
+            ConnectivityMode.offlineOnly) {
       return;
     }
     _syncing = true;

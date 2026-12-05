@@ -168,17 +168,24 @@ class LocalBackupService {
     if (_busy) return false;
     final now = DateTime.now().toUtc();
     final attempted = _lastAutoAttempt;
-    if (attempted != null && now.difference(attempted) < const Duration(minutes: 15)) {
+    if (attempted != null &&
+        now.difference(attempted) < const Duration(minutes: 15)) {
       return false;
     }
     _lastAutoAttempt = now;
     try {
       final (d, _) = await _identity(restore: false);
-      if (!d.welcomeConfirmed || await _setup.state(d) != ShopSetupState.ready) return false;
+      if (!d.welcomeConfirmed || await _setup.state(d) != ShopSetupState.ready) {
+        return false;
+      }
       final settings = await _dailySettings(d);
       if (settings['folder'] is! String) return false;
       final saved = DateTime.tryParse(settings['last_saved']?.toString() ?? '');
-      String day(DateTime t) => t.toUtc().add(const Duration(hours: 5)).toIso8601String().substring(0, 10);
+      String day(DateTime t) => t
+          .toUtc()
+          .add(const Duration(hours: 5))
+          .toIso8601String()
+          .substring(0, 10);
       if (saved != null && day(saved) == day(now)) return false;
       return await exportBackup(daily: true);
     } catch (e) {
@@ -211,7 +218,7 @@ class LocalBackupService {
     final known = <String>{
       if (settings['last_hash'] is String) settings['last_hash'] as String,
       if (settings['pending_hash'] is String) settings['pending_hash'] as String,
-      if (restored != null) restored,
+      ?restored,
     };
     // Save the pending digest before touching the destination. A process crash
     // after promotion but before last_saved is persisted can be safely retried.
@@ -333,14 +340,29 @@ class LocalBackupService {
           ).getSingle();
           final hash = Sha256().newHashSink();
           var bytesWritten = 0;
-          Future<void> line(Map<String, dynamic> data, {bool checksum = true}) async {
+          final buffer = BytesBuilder(copy: false);
+          const writeBatchBytes = 64 * 1024;
+          Future<void> line(
+            Map<String, dynamic> data, {
+            bool checksum = true,
+          }) async {
             final bytes = utf8.encode('${jsonEncode(data)}\n');
             bytesWritten += bytes.length;
             if (bytes.length > _maxLine || bytesWritten > _maxBytes) {
-              throw const BackupFailure('Backup file supported size se bari hai.');
+              throw const BackupFailure(
+                'Backup file supported size se bari hai.',
+              );
             }
             if (checksum) hash.add(bytes);
-            await output.writeFrom(bytes);
+            if (buffer.length != 0 &&
+                buffer.length + bytes.length > writeBatchBytes) {
+              await output.writeFrom(buffer.takeBytes());
+            }
+            if (bytes.length >= writeBatchBytes) {
+              await output.writeFrom(bytes);
+            } else {
+              buffer.add(bytes);
+            }
           }
 
           await line({
@@ -378,6 +400,7 @@ class LocalBackupService {
           }
           hash.close();
           await line({'sha256': base64Encode((await hash.hash()).bytes)}, checksum: false);
+          if (buffer.length != 0) await output.writeFrom(buffer.takeBytes());
         });
         await output.flush();
       } finally {
