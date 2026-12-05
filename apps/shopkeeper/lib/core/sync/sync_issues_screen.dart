@@ -169,6 +169,77 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     }
   }
 
+  Future<void> _acceptRecord(Map<String, Object?> row) async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    try {
+      final service = ref.read(billSyncServiceProvider);
+      final preview = await service.recordCloudPreview(row['id'] as String);
+      if (!mounted) return;
+      if (preview == null) {
+        showAppMessage(context, 'Pehle sync karein. Agar masla baqi ho to admin se check karwayein.', isError: true);
+        return;
+      }
+      final local = Map<String, dynamic>.from(preview['local'] as Map);
+      final cloud = Map<String, dynamic>.from(preview['cloud'] as Map);
+      final expense = preview['table'] == 'expenses';
+      final worker = preview['table'] == 'workers';
+      String value(Object? v) => v == null || v.toString().trim().isEmpty ? '—' : v.toString();
+      String active(bool v) => v ? 'Chalu' : 'Band';
+      final fields = <(String, String, String)>[
+        if (expense) ...[
+          ('Kharcha', value(local['description']), value(cloud['description'])),
+          ('Raqam', 'Rs. ${Money.format(local['amount'] as int)}', 'Rs. ${Money.format(cloud['amount'] as int)}'),
+          ('Tareekh', value(local['business_date']), value(cloud['business_date'])),
+        ] else ...[
+          ('Naam', value(local['name']), value(cloud['name'])),
+          ('Phone', value(local['phone']), value(cloud['phone'])),
+          ('Haalat', active(worker ? local['status'] == 'active' : local['is_active'] == 1 || local['is_active'] == true),
+            active(cloud['is_active'] == true)),
+        ],
+      ];
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Cloud ka hisaab accept karein?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final field in fields) ...[
+                  Text(field.$1, style: Theme.of(context).textTheme.labelLarge),
+                  Text('Is device: ${field.$2}'),
+                  Text('Cloud: ${field.$3}'),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                const Divider(),
+                const Text('Raqam, sales, udhar aur commission ki entries mein tabdeeli nahi hogi. Sirf is record ki tafseel cloud se replace hogi.'),
+                const Text('Purani tabdeeli audit mein rahegi.'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Accept')),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await service.acceptCloudRecord(preview);
+      if (!mounted) return;
+      ref.invalidate(syncStatusProvider);
+      showAppMessage(context, 'Cloud ka record mehfooz ho gaya.');
+    } catch (_) {
+      if (mounted) showAppMessage(context, 'Record resolve nahi hua. Pehle sync karein ya admin se check karwayein.', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+        await _load(reset: true);
+      }
+    }
+  }
+
   String _reason(Map<String, Object?> row) {
     final error = row['last_error']?.toString() ?? '';
     if (error.startsWith('PAYLOAD_')) {
@@ -237,6 +308,8 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
     final operation = _operationLabel(row['operation_type']);
     final isConflict = row['status'] == 'conflict';
     final hasCloudBill = isConflict && row['cloud_bill_total'] is int;
+    final canAcceptRecord = isConflict && row['last_error'] == 'VERSION_CONFLICT' &&
+        const ['edit_expense','edit_customer','edit_painter','edit_worker','worker_status'].contains(row['operation_type']);
     final details = <String?>[
       if (bill != null) operation,
       if (name != null) 'Naam: $name',
@@ -286,8 +359,13 @@ class _SyncIssuesScreenState extends ConsumerState<SyncIssuesScreen> {
                 onPressed: _loading ? null : () => _acceptCloud(row),
                 child: const Text('Cloud ka hisaab sahi hai'),
               ),
+            if (canAcceptRecord)
+              TextButton(
+                onPressed: _loading ? null : () => _acceptRecord(row),
+                child: const Text('Cloud ka hisaab sahi hai'),
+              ),
             if (isConflict)
-              const Text('Agar asal wasooli match nahi karti to admin se check karwayein.'),
+              const Text('Agar asal hisaab match nahi karta to admin se check karwayein.'),
             if (!isConflict)
               TextButton(
                 onPressed: _loading ? null : () => _retry(row),

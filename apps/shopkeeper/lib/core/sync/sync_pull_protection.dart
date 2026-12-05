@@ -115,11 +115,11 @@ class SyncPullProtection {
     }
   }
 
-  Future<PullScope> pending() async {
+  Future<PullScope> pending({String? excludingOperationId}) async {
     final scope = PullScope();
     final rows = await _db.customSelect(
-      "SELECT operation_type,entity_id,payload FROM sync_outbox WHERE shop_id=? AND status<>'synced' ORDER BY rowid LIMIT 501",
-      variables: [Variable(shop)],
+      "SELECT operation_type,entity_id,payload FROM sync_outbox WHERE shop_id=? AND status<>'synced' AND (? IS NULL OR id<>?) ORDER BY rowid LIMIT 501",
+      variables: [Variable(shop), Variable<String>(excludingOperationId), Variable<String>(excludingOperationId)],
     ).get();
     if (rows.length > 500) {
       scope.unknown = true;

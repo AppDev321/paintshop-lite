@@ -872,14 +872,7 @@ class BillSyncService {
     return changed;
   }
 
-  Future<void> acceptCloudCashCorrection({
-    required String operationId,
-    required int localTotal,
-    required int cloudTotal,
-    required int cloudVersion,
-  }) async {
-    if (_inFlight != null) throw StateError('Sync chal rahi hai.');
-    final d = await _setup.details();
+  Future<int> _requireCurrentCloud(ActivationDetails d) async {
     final access = await _access.check(shopId: d.shopId, deviceId: d.deviceId);
     if (!access.canWrite ||
         access.license?.connectivityMode != ConnectivityMode.onlineOffline ||
@@ -906,6 +899,183 @@ class BillSyncService {
           device['device_code'] == d.deviceCode && device['status'] == 'active')) {
       throw StateError('Cloud mein nayi tabdeeli hai. Pehle sync karein.');
     }
+    return cursor;
+  }
+
+  static const _recordEditTables = {
+    'edit_expense': 'expenses',
+    'edit_customer': 'customers',
+    'edit_painter': 'painters',
+    'edit_worker': 'workers',
+    'worker_status': 'workers',
+  };
+
+  Future<Map<String, dynamic>?> recordCloudPreview(String operationId) async {
+    final d = await _setup.details();
+    return _db.transaction(() => _recordCloudCandidate(d, operationId));
+  }
+
+  Future<Map<String, dynamic>?> _recordCloudCandidate(
+    ActivationDetails d, String operationId,
+  ) async {
+    final operation = await _db.customSelect(
+      "SELECT * FROM sync_outbox WHERE shop_id=? AND id=? AND status='conflict' AND last_error='VERSION_CONFLICT'",
+      variables: [Variable(d.shopId), Variable(operationId)],
+    ).getSingleOrNull();
+    if (operation == null) return null;
+    final table = _recordEditTables[operation.read<String>('operation_type')];
+    if (table == null) return null;
+    final entity = operation.read<String>('entity_id');
+    final conflict = await _db.customSelect(
+      "SELECT id FROM sync_conflicts WHERE shop_id=? AND operation_id=? AND status='pending' AND reason='VERSION_CONFLICT' AND local_payload=? LIMIT 2",
+      variables: [Variable(d.shopId), Variable(operationId), Variable(operation.read<String>('payload'))],
+    ).get();
+    if (conflict.length != 1) return null;
+    final localRow = await _db.customSelect(
+      'SELECT * FROM $table WHERE shop_id=? AND id=?',
+      variables: [Variable(d.shopId), Variable(entity)],
+    ).getSingleOrNull();
+    if (localRow == null) return null;
+    final local = Map<String, dynamic>.from(localRow.data);
+    final payload = _decodeSyncPayload(operation.read<String>('payload'));
+    final proposedVersion = table == 'expenses'
+        ? (payload['expected_version'] is int ? (payload['expected_version'] as int) + 1 : null)
+        : payload['version'];
+    if (local['version'] != proposedVersion) return null;
+    final cursor = await _db.customSelect(
+      'SELECT last_cursor FROM sync_state WHERE shop_id=?',
+      variables: [Variable(d.shopId)],
+    ).getSingleOrNull();
+    if (cursor == null) return null;
+    final protection = SyncPullProtection(_db, d.shopId);
+    final others = await protection.pending(excludingOperationId: operationId);
+    final held = await _db.customSelect(
+      'SELECT first_sequence,last_sequence,changes FROM sync_deferred_groups WHERE shop_id=? ORDER BY first_sequence LIMIT 501',
+      variables: [Variable(d.shopId)],
+    ).get();
+    if (held.length > 500) return null;
+    final selected = <Map<String, dynamic>>[];
+    final targetScope = PullScope();
+    final unrelated = PullScope();
+    Map<String, dynamic>? cloud;
+    for (final entry in held) {
+      final group = _decodeDeferredGroup(entry.read<String>('changes'));
+      final scope = await protection.group(group);
+      final matches = group.any((c) => c['entity_type'] == table && c['entity_id'] == entity);
+      if (!matches) {
+        unrelated.merge(scope);
+        continue;
+      }
+      if (scope.unknown || group.length != 1) return null;
+      final change = group.single;
+      final raw = change['row'];
+      if (change['action'] != 'upsert' || raw is! Map ||
+          raw['id'] != entity || raw['shop_id'] != d.shopId ||
+          raw['version'] is! int || (raw['version'] as int) < 1 ||
+          change['sequence'] != entry.read<int>('first_sequence') ||
+          change['sequence'] != entry.read<int>('last_sequence') ||
+          (change['sequence'] as int) > cursor.read<int>('last_cursor')) return null;
+      final next = Map<String, dynamic>.from(raw);
+      if (cloud != null && (next['version'] as int) < (cloud['version'] as int)) return null;
+      cloud = next;
+      selected.add(Map<String, dynamic>.from(entry.data));
+      targetScope.merge(scope);
+    }
+    final remote = cloud;
+    if (remote == null || targetScope.overlaps(others) || targetScope.overlaps(unrelated)) return null;
+    final fields = table == 'expenses'
+        ? ['description','amount','payment_method','business_date','device_id','status']
+        : ['name','phone','is_active'];
+    if (fields.any((field) => !remote.containsKey(field))) return null;
+    if (table == 'expenses') {
+      for (final key in ['amount','payment_method','business_date','device_id','status']) {
+        if (local[key] != remote[key]) return null;
+      }
+    } else {
+      if (local['merged_into_id'] != null ||
+          (table == 'workers' && (local['role'] != 'worker' || remote['role'] != 'worker'))) return null;
+      if (remote['is_active'] is! bool) return null;
+    }
+    return {
+      'operation_id': operationId,
+      'table': table,
+      'entity': entity,
+      'cursor': cursor.read<int>('last_cursor'),
+      'local': local,
+      'cloud': remote,
+      'groups': selected,
+      'payload': operation.read<String>('payload'),
+    };
+  }
+
+  Future<void> acceptCloudRecord(Map<String, dynamic> preview) async {
+    if (_inFlight != null) throw StateError('Sync chal rahi hai.');
+    final future = _acceptCloudRecord(preview).then((_) => 0).whenComplete(() {
+      _inFlight = null;
+      onActivityChanged?.call(false);
+    });
+    _inFlight = future;
+    onActivityChanged?.call(true);
+    await future;
+  }
+
+  Future<void> _acceptCloudRecord(Map<String, dynamic> preview) async {
+    final d = await _setup.details();
+    final cursor = await _requireCurrentCloud(d);
+    await _db.transaction(() async {
+      final id = preview['operation_id'] as String;
+      final current = await _recordCloudCandidate(d, id);
+      if (current == null || current['cursor'] != cursor ||
+          jsonEncode(current) != jsonEncode(preview)) {
+        throw StateError('Record badal gaya. Dobara check karein.');
+      }
+      final table = current['table'] as String;
+      final entity = current['entity'] as String;
+      final local = Map<String, dynamic>.from(current['local'] as Map);
+      final remote = Map<String, dynamic>.from(current['cloud'] as Map);
+      await _apply(table, Map<String, dynamic>.of(remote), d, replaceVersion: true);
+      final saved = await _db.customSelect(
+        'SELECT * FROM $table WHERE shop_id=? AND id=?',
+        variables: [Variable(d.shopId), Variable(entity)],
+      ).getSingle();
+      if (saved.data['version'] != remote['version']) throw StateError('Cloud record not applied');
+      final now = DateTime.now().toUtc().toIso8601String();
+      await _db.customStatement(
+        '''INSERT INTO audit_history(id,shop_id,device_id,entity_type,entity_id,
+           action,before_data,after_data,reason,created_at,updated_at)
+           VALUES (?,?,?,?,?,'resolve_cloud_record',?,?,?,?,?)''',
+        [id,d.shopId,d.deviceId,table,entity,
+          jsonEncode(local),jsonEncode({'cloud':remote,'rejected_payload':current['payload'],
+            'held_groups':current['groups']}),
+          'Shopkeeper accepted the cloud record.',now,now],
+      );
+      for (final group in current['groups'] as List) {
+        await _db.customStatement(
+          'DELETE FROM sync_deferred_groups WHERE shop_id=? AND first_sequence=?',
+          [d.shopId,group['first_sequence']],
+        );
+      }
+      await _db.customStatement(
+        "UPDATE sync_conflicts SET status='resolved',resolved_at=? WHERE shop_id=? AND operation_id=? AND status='pending'",
+        [now,d.shopId,id],
+      );
+      await _db.customStatement(
+        "UPDATE sync_outbox SET status='synced',last_error='RESOLVED_CLOUD',next_retry_at=NULL WHERE shop_id=? AND id=? AND status='conflict'",
+        [d.shopId,id],
+      );
+    });
+    onDataChanged?.call();
+  }
+
+  Future<void> acceptCloudCashCorrection({
+    required String operationId,
+    required int localTotal,
+    required int cloudTotal,
+    required int cloudVersion,
+  }) async {
+    if (_inFlight != null) throw StateError('Sync chal rahi hai.');
+    final d = await _setup.details();
+    final cursor = await _requireCurrentCloud(d);
     await _db.transaction(() async {
       Never reject() => throw StateError(
         'Yeh record khud resolve nahi ho sakta. Admin se check karwayein.',
@@ -1123,8 +1293,9 @@ class BillSyncService {
   Future<void> _apply(
     String table,
     Map<String, dynamic> row,
-    ActivationDetails d,
-  ) async {
+    ActivationDetails d, {
+    bool replaceVersion = false,
+  }) async {
     final allowed = _columns[table];
     if (allowed == null) throw StateError('Unknown sync entity');
     if ((table == 'shops' ? row['id'] : row['shop_id']) != d.shopId) {
@@ -1168,7 +1339,9 @@ class BillSyncService {
     final guard =
         table == 'shops' || table == 'shop_settings' || table == 'shop_devices'
         ? ''
-        : " WHERE $table.shop_id=excluded.shop_id AND $table.version<=excluded.version";
+        : replaceVersion
+            ? " WHERE $table.shop_id=excluded.shop_id"
+            : " WHERE $table.shop_id=excluded.shop_id AND $table.version<=excluded.version";
     await _db.customStatement(
       'INSERT INTO $table (${keys.join(',')}) VALUES (${List.filled(keys.length, '?').join(',')}) ON CONFLICT($key) DO UPDATE SET $updates$guard',
       values.values.toList(),
