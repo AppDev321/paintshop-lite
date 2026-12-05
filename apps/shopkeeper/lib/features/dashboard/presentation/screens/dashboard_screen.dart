@@ -54,8 +54,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(dashboardProvider);
-    final license = ref.watch(licenseLifecycleProvider);
-    final blocked = license?.canWrite == false;
+    final (blocked, onlineShop) = ref.watch(
+      licenseLifecycleProvider.select((license) => (
+        license?.canWrite == false,
+        license?.license?.connectivityMode == ConnectivityMode.onlineOffline,
+      )),
+    );
     return RefreshIndicator(
       onRefresh: _refresh,
       child: LayoutBuilder(
@@ -115,8 +119,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                         ]);
                 },
               ),
-              if (license?.license?.connectivityMode ==
-                  ConnectivityMode.onlineOffline) ...[
+              if (onlineShop) ...[
                 SyncStatusCard(
                   onSynced: () => ref.invalidate(dashboardProvider),
                 ),

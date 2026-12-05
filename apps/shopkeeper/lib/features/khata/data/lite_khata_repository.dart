@@ -31,10 +31,14 @@ class LiteKhataRepository {
     final d = await _setup.details();
     final term = search.trim().toLowerCase();
     final rows = await _db.customSelect(
-      '''SELECT c.id,c.name,c.phone,${customerDueSql('c.shop_id','c.id')} AS due
-         FROM customers c WHERE c.shop_id=? AND c.is_active=1
-           AND (instr(lower(c.name),?)>0 OR instr(c.phone,?)>0)
-         ORDER BY c.name COLLATE NOCASE,c.id LIMIT 40 OFFSET ?''',
+      '''WITH page AS (
+           SELECT c.id,c.name,c.phone,c.shop_id
+           FROM customers c WHERE c.shop_id=? AND c.is_active=1
+             AND (instr(lower(c.name),?)>0 OR instr(c.phone,?)>0)
+           ORDER BY c.name COLLATE NOCASE,c.id LIMIT 40 OFFSET ?
+         )
+         SELECT c.id,c.name,c.phone,${customerDueSql('c.shop_id','c.id')} AS due
+         FROM page c ORDER BY c.name COLLATE NOCASE,c.id''',
       variables:[Variable(d.shopId),Variable(term),Variable(term),Variable(offset<0?0:offset)],
     ).get();
     return rows.map((r)=>KhataPerson(r.read<String>('id'),r.read<String>('name'),
@@ -179,11 +183,14 @@ class LiteKhataRepository {
     final d = await _setup.details();
     final term = search.trim().toLowerCase();
     final rows = await _db.customSelect(
-      '''SELECT p.id,p.name,p.phone,
-           $_painterTotals
-         FROM painters p WHERE p.shop_id=? AND p.is_active=1
-           AND (instr(lower(p.name),?)>0 OR instr(coalesce(p.phone,''),?)>0)
-         ORDER BY p.name COLLATE NOCASE,p.id LIMIT 40 OFFSET ?''',
+      '''WITH page AS (
+           SELECT p.id,p.name,p.phone,p.shop_id
+           FROM painters p WHERE p.shop_id=? AND p.is_active=1
+             AND (instr(lower(p.name),?)>0 OR instr(coalesce(p.phone,''),?)>0)
+           ORDER BY p.name COLLATE NOCASE,p.id LIMIT 40 OFFSET ?
+         )
+         SELECT p.id,p.name,p.phone,$_painterTotals
+         FROM page p ORDER BY p.name COLLATE NOCASE,p.id''',
       variables: [Variable(d.shopId), Variable(term), Variable(term),
         Variable(offset < 0 ? 0 : offset)],
     ).get();

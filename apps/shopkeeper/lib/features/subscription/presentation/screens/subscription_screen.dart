@@ -162,7 +162,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                         ],
                       ),
                     ),
-                    if (hasDetails && license != null) ...[
+                    if (hasDetails) ...[
                       const SizedBox(height: AppSpacing.md),
                       Card(
                         child: Padding(
@@ -207,7 +207,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     Text('License renew karein', style: theme.textTheme.titleMedium),
                     const SizedBox(height: AppSpacing.sm),
-                    if (canRenew && license?.connectivityMode == ConnectivityMode.onlineOffline) ...[
+                    if (canRenew && license.connectivityMode == ConnectivityMode.onlineOffline) ...[
                       AppButton(
                         label: adminBlocked ? 'Access Dobara Check Karein' : 'Online License Renew Karein',
                         icon: Icons.sync,
@@ -225,7 +225,7 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
                       fullWidth: true,
                       onPressed: _renewing ? null : () => context.go('/license-renewal'),
                     ),
-                    if (canRenew && license?.connectivityMode == ConnectivityMode.offlineOnly) ...[
+                    if (canRenew && license.connectivityMode == ConnectivityMode.offlineOnly) ...[
                       const SizedBox(height: AppSpacing.sm),
                       AppButton(
                         label: adminBlocked ? 'Access Dobara Check Karein' : 'Online License Renew Karein',

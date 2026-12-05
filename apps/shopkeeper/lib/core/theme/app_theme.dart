@@ -8,8 +8,8 @@ import 'app_typography.dart';
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get light => _build(compact: false);
-  static ThemeData get desktop => _build(compact: true);
+  static final ThemeData light = _build(compact: false);
+  static final ThemeData desktop = _build(compact: true);
 
   static ThemeData _build({required bool compact}) {
     final height = compact

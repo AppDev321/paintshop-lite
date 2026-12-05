@@ -50,9 +50,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     } on BackupFailure catch (e) {
       if (mounted) setState(() { _success = false; _message = e.message; });
     } catch (_) {
-      if (mounted) setState(() { _success = false; _message = restore
+      if (mounted) {
+        setState(() { _success = false; _message = restore
         ? 'Backup restore nahi ho saka. File aur shop check karein. Mojooda records change nahi hue.'
         : 'Backup save nahi ho saka. Dobara koshish karein.'; });
+      }
     } finally {
       if (mounted) {
         ref.invalidate(dailyBackupInfoProvider);
@@ -97,10 +99,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       await ref.read(shopSetupProvider).startWithoutBackup();
       if (mounted) context.go('/startup');
     } catch (_) {
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _success = false;
         _message = 'Naya hisaab shuru nahi ho saka. License aur shop data check karein. Mojooda data delete nahi hua.';
       });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
