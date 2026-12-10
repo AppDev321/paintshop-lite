@@ -41,6 +41,21 @@ class ShopRepository {
     }
   }
 
+  Future<void> deletePermanently({
+    required String id,
+    required String name,
+    required String confirmation,
+  }) async {
+    await client.rpc(
+      'admin_delete_shop_permanently',
+      params: {
+        'p_shop': id,
+        'p_shop_name': name,
+        'p_confirmation': confirmation,
+      },
+    );
+  }
+
   Future<List<Map<String, dynamic>>> subscriptions() async {
     final rows = <Map<String, dynamic>>[];
     const size = 100;
