@@ -75,7 +75,10 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
         ),
       ),
     );
-    if (!mounted || confirmed != 'DELETE' || _deletingShopId != null) {
+    if (!mounted ||
+        confirmed == null ||
+        confirmed != 'DELETE' ||
+        _deletingShopId != null) {
       return;
     }
     setState(() => _deletingShopId = id);
