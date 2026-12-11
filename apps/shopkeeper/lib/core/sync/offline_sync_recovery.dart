@@ -155,7 +155,7 @@ class OfflineSyncRecovery {
         recovered++;
       }
       if (recovered > 0) {
-        await _db.customStatement('''
+        await _db.customStatement(r'''
           UPDATE sync_outbox AS o SET status='pending',next_retry_at=NULL,
             last_error='OFFLINE_DEPENDENCY_RETRY'
           WHERE o.shop_id=? AND o.operation_type='confirm_bill' AND o.status='conflict'
