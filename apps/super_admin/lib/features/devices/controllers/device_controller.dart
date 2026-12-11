@@ -31,6 +31,20 @@ class DeviceController {
     ref.invalidate(devicesProvider(shopId));
   }
 
+  Future<void> convertOffline(
+    String shopId,
+    String status,
+    String? keepDevice,
+    List<String> expectedDevices,
+    bool syncConfirmed,
+  ) async {
+    await ref.read(deviceRepositoryProvider).convertOffline(
+      shopId, status, keepDevice, expectedDevices, syncConfirmed,
+    );
+    ref.invalidate(shopsProvider);
+    ref.invalidate(devicesProvider(shopId));
+  }
+
   Future<String> activationCode(String shopId) =>
       ref.read(deviceRepositoryProvider).activationCode(shopId);
   Future<Object?> issueLicense(String deviceId) =>
