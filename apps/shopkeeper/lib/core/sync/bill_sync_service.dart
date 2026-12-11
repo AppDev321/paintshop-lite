@@ -11,6 +11,7 @@ import '../config/supabase_provider.dart';
 import 'sync_status_provider.dart';
 import 'sync_pull_protection.dart';
 import 'offline_sync_recovery.dart';
+import '../../features/backup/data/local_backup_service.dart';
 import '../utils/money.dart';
 import '../../features/khata/data/customer_due_query.dart';
 import '../../features/reports/data/lite_reports_repository.dart';
@@ -49,6 +50,7 @@ final billSyncServiceProvider = Provider<BillSyncService>(
     ref.watch(shopSetupProvider),
     () => ref.read(installationIdProvider.future),
     ref.watch(subscriptionAccessProvider),
+    hasRestoredBackup: ref.watch(localBackupProvider).hasRestoredBackup,
     onDataChanged: () {
       if (ref.mounted) ref.read(syncDataRevisionProvider.notifier).advance();
     },
@@ -76,12 +78,14 @@ class BillSyncService {
     this._access, {
     this.onDataChanged,
     this.onActivityChanged,
+    this.hasRestoredBackup,
   });
   final AppDatabase _db;
   final SupabaseClient _supabase;
   final ShopSetupService _setup;
   final Future<String> Function() _installationId;
   final SubscriptionAccessController _access;
+  final Future<bool> Function(ActivationDetails)? hasRestoredBackup;
   final void Function()? onDataChanged;
   final void Function(bool running)? onActivityChanged;
   Future<int>? _inFlight;
@@ -445,8 +449,19 @@ class BillSyncService {
     if (existing != null && existing.read<String>('id') != d.shopId) {
       throw StateError('Shop mismatch');
     }
-    final ready = await OfflineSyncRecovery(_db, _supabase).prepare(d, installation);
-    if (!ready) return 0;
+    try {
+      final restored = await hasRestoredBackup?.call(d) ?? false;
+      final ready = await OfflineSyncRecovery(_db, _supabase)
+          .prepare(d, installation, restoredBackup: restored);
+      if (!ready) return 0;
+    } on AuthException {
+      throw const SyncAccessFailure();
+    } on PostgrestException catch (error) {
+      if (error.code == '42501' || error.code == 'PGRST301') {
+        throw const SyncAccessFailure();
+      }
+      rethrow;
+    }
     var uploaded = 0;
     for (var i = 0; i < limit; i++) {
       final row = await _nextUpload(d.shopId, manual: manual);
@@ -509,18 +524,21 @@ class BillSyncService {
             result['entity_id'] != entity) {
           throw StateError('Unexpected sync response');
         }
-        final synced = await _db.customUpdate(
+        final synced = await _db.transaction(() async {
+          final changed = await _db.customUpdate(
           "UPDATE sync_outbox SET status='synced',last_error=NULL,next_retry_at=NULL "
           "WHERE shop_id=? AND id=? AND status='processing' AND attempt_count=?",
           variables: [Variable(d.shopId), Variable(id), Variable(attempts)],
         );
+          if (changed == 1) {
+            await _db.customStatement(
+              "UPDATE sync_conflicts SET status='resolved',resolved_at=? WHERE shop_id=? AND operation_id=? AND status='pending'",
+              [DateTime.now().toUtc().toIso8601String(), d.shopId, id],
+            );
+          }
+          return changed;
+        });
         uploaded += synced;
-        if (synced == 1) {
-          await _db.customStatement(
-            "UPDATE sync_conflicts SET status='resolved',resolved_at=? WHERE shop_id=? AND operation_id=? AND status='pending'",
-            [DateTime.now().toUtc().toIso8601String(), d.shopId, id],
-          );
-        }
       } catch (error) {
         final String reason;
         if (error is PostgrestException) {

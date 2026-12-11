@@ -28,8 +28,27 @@ class OfflineSyncRecovery {
     'confirm_bill','correct_bill','cancel_bill','create_return'
   ''';
 
-  Future<bool> prepare(ActivationDetails d, String installation) async {
+  Future<bool> prepare(
+    ActivationDetails d,
+    String installation, {
+    required bool restoredBackup,
+  }) async {
     final args = [Variable(d.shopId), Variable(d.deviceId)];
+    final historical = await _db.customSelect('''
+      SELECT 1 AS present FROM shops s
+      WHERE s.id=?1 AND (?3=1 OR s.connectivity_mode='offline_only'
+        OR NOT EXISTS(SELECT 1 FROM sync_state z WHERE z.shop_id=s.id))
+        AND (
+          EXISTS(SELECT 1 FROM bills b WHERE b.shop_id=s.id
+            AND b.device_id<>?2 AND b.status IN ('confirmed','cancelled'))
+          OR EXISTS(SELECT 1 FROM audit_history a WHERE a.shop_id=s.id
+            AND a.device_id IS NOT NULL AND a.device_id<>?2
+            AND a.entity_type=a.action AND a.action IN ($_types))
+          OR EXISTS(SELECT 1 FROM returns r WHERE r.shop_id=s.id AND r.device_id<>?2)
+        )
+      LIMIT 1
+    ''', variables: [...args, Variable(restoredBackup ? 1 : 0)]).getSingleOrNull();
+    if (historical != null) throw const OfflineMigrationFailure(_review);
     final missing = await _db.customSelect('''
       SELECT b.id,b.version,b.status FROM bills b
       WHERE b.shop_id=?1 AND b.device_id=?2
@@ -141,6 +160,7 @@ class OfflineSyncRecovery {
             last_error='OFFLINE_DEPENDENCY_RETRY'
           WHERE o.shop_id=? AND o.operation_type='confirm_bill' AND o.status='conflict'
             AND o.last_error IN ('DATA_CONFLICT','WORKER_NOT_FOUND','CUSTOMER_NOT_FOUND')
+            AND json_valid(o.payload)
             AND EXISTS(SELECT 1 FROM sync_outbox p
               WHERE p.shop_id=o.shop_id AND p.status='pending' AND p.created_at<=o.created_at
               AND p.operation_type IN ('create_product','create_customer','create_worker','create_painter')
