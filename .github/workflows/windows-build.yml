@@ -1,0 +1,53 @@
+name: Shop POS Windows Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        working-directory: apps/shopkeeper
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze code
+        run: flutter analyze
+
+      - name: Build Windows release
+        shell: pwsh
+        env:
+          LITE_LICENSE_PUBLIC_KEY: ${{ vars.LITE_LICENSE_PUBLIC_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:LITE_LICENSE_PUBLIC_KEY)) {
+            throw "LITE_LICENSE_PUBLIC_KEY is not configured."
+          }
+          flutter build windows --release "--dart-define=LITE_LICENSE_PUBLIC_KEY=$env:LITE_LICENSE_PUBLIC_KEY"
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shop-POS-Windows-x64
+          path: apps/shopkeeper/build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 7
