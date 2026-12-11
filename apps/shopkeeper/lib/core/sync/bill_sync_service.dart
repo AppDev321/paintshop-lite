@@ -998,7 +998,8 @@ class BillSyncService {
     if (values[key] is! String) throw StateError('Missing row identity');
     final keys = values.keys.toList();
     final updates = keys
-        .where((k) => k != key && k != 'shop_id')
+        .where((k) => k != key && k != 'shop_id' &&
+            !(table == 'shops' && k == 'connectivity_mode'))
         .map((k) => '$k=excluded.$k')
         .join(',');
     final guard =

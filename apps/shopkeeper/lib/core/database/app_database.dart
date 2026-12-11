@@ -33,6 +33,20 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
+  Future<void> applyVerifiedShopMode({
+    required String shopId,
+    required String deviceId,
+    required String authUserId,
+    required String mode,
+  }) => customStatement(
+    '''UPDATE shops SET connectivity_mode=?
+       WHERE id=? AND connectivity_mode<>?
+         AND EXISTS (SELECT 1 FROM shop_devices d
+           WHERE d.shop_id=shops.id AND d.id=? AND d.auth_user_id=?
+             AND d.status='active')''',
+    [mode, shopId, mode, deviceId, authUserId],
+  );
+
   Future<void> _createDeferredGroups() => customStatement(
     '''CREATE TABLE IF NOT EXISTS sync_deferred_groups (
       shop_id TEXT NOT NULL REFERENCES shops(id),

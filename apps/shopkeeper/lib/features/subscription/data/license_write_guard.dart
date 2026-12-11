@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/app_database.dart';
+import '../../../core/database/database_provider.dart';
 import '../../activation/data/activation_provider.dart';
 import '../../activation/data/activation_storage.dart';
 import 'subscription_access_controller.dart';
@@ -11,6 +13,7 @@ final licenseWriteGuardProvider = Provider<LicenseWriteGuard>((ref) {
   return LicenseWriteGuard(
     ref.watch(activationStorageProvider),
     ref.watch(subscriptionAccessProvider),
+    database: ref.watch(databaseProvider),
     publish: (result) {
       if (ref.mounted) {
         ref.read(licenseLifecycleProvider.notifier).update(result);
@@ -27,7 +30,9 @@ class LicenseWriteDenied implements Exception {
 }
 
 class LicenseWriteGuard {
-  LicenseWriteGuard(this._activation, this._access, {this._publish});
+  LicenseWriteGuard(this._activation, this._access, {this._publish, AppDatabase? database})
+      : _database = database;
+  final AppDatabase? _database;
   final void Function(LicenseVerification)? _publish;
   final ActivationStorage _activation;
   final SubscriptionAccessController _access;
@@ -45,6 +50,16 @@ class LicenseWriteGuard {
     if (!result.canWrite) {
       throw LicenseWriteDenied(
         result.reason ?? 'Naya record save karne ke liye license renew karein.',
+      );
+    }
+    final license = result.license;
+    if (license != null) {
+      await _database?.applyVerifiedShopMode(
+        shopId: details.shopId,
+        deviceId: details.deviceId,
+        authUserId: details.authUserId,
+        mode: license.connectivityMode == ConnectivityMode.offlineOnly
+            ? 'offline_only' : 'online_offline',
       );
     }
   }
