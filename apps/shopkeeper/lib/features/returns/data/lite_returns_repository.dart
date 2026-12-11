@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/database/operation_recorder.dart';
 import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../khata/data/customer_due_query.dart';
@@ -209,15 +210,22 @@ class LiteReturnsRepository {
         'UPDATE bills SET version=version+1,updated_at=? WHERE shop_id=? AND id=? AND version=?',
         [timestamp,d.shopId,billId,version],
       );
-      if (shop.read<String>('connectivity_mode')=='online_offline') {
+      {
         final payload = await compute(_encodeReturnPayload, <String, Object?>{
           'return':returned,'items':rows,'refunds':money,
           'expected_bill_version':version,
         });
-        await _insert('sync_outbox',{
-          'id':_uuid.v4(),'shop_id':d.shopId,'operation_type':'create_return',
+        final operationId = _uuid.v4();
+        if (shop.read<String>('connectivity_mode') != 'online_offline') {
+          await OperationRecorder.recordOffline(
+            _db, d.shopId, d.deviceId, operationId, 'create_return', returnId, payload, timestamp,
+          );
+        } else {
+          await _insert('sync_outbox',{
+          'id':operationId,'shop_id':d.shopId,'operation_type':'create_return',
           'entity_id':returnId,'payload':payload,'created_at':timestamp,
-        });
+          });
+        }
       }
       return returnId;
     });

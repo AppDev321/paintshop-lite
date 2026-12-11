@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_provider.dart';
 import 'sync_status_provider.dart';
 import 'sync_pull_protection.dart';
+import 'offline_sync_recovery.dart';
 import '../utils/money.dart';
 import '../../features/khata/data/customer_due_query.dart';
 import '../../features/reports/data/lite_reports_repository.dart';
@@ -444,12 +445,12 @@ class BillSyncService {
     if (existing != null && existing.read<String>('id') != d.shopId) {
       throw StateError('Shop mismatch');
     }
+    final ready = await OfflineSyncRecovery(_db, _supabase).prepare(d, installation);
+    if (!ready) return 0;
     var uploaded = 0;
-    var after = 0;
     for (var i = 0; i < limit; i++) {
-      final row = await _nextUpload(d.shopId, after, manual: manual);
+      final row = await _nextUpload(d.shopId, manual: manual);
       if (row == null) break;
-      after = row.read<int>('queue_order');
       final id = row.read<String>('id');
       final raw = row.read<String>('payload');
       final type = row.read<String>('operation_type');
@@ -508,11 +509,18 @@ class BillSyncService {
             result['entity_id'] != entity) {
           throw StateError('Unexpected sync response');
         }
-        uploaded += await _db.customUpdate(
+        final synced = await _db.customUpdate(
           "UPDATE sync_outbox SET status='synced',last_error=NULL,next_retry_at=NULL "
           "WHERE shop_id=? AND id=? AND status='processing' AND attempt_count=?",
           variables: [Variable(d.shopId), Variable(id), Variable(attempts)],
         );
+        uploaded += synced;
+        if (synced == 1) {
+          await _db.customStatement(
+            "UPDATE sync_conflicts SET status='resolved',resolved_at=? WHERE shop_id=? AND operation_id=? AND status='pending'",
+            [DateTime.now().toUtc().toIso8601String(), d.shopId, id],
+          );
+        }
       } catch (error) {
         final String reason;
         if (error is PostgrestException) {
@@ -683,12 +691,11 @@ class BillSyncService {
   }
 
   Future<QueryRow?> _nextUpload(
-    String shopId,
-    int after, {
+    String shopId, {
     required bool manual,
   }) => _db.customSelect(
     r'''WITH pending AS (
-      SELECT o.rowid AS queue_order,o.id,o.status,o.next_retry_at,
+      SELECT row_number() OVER (ORDER BY o.created_at,o.rowid) AS queue_order,o.id,o.status,o.next_retry_at,
         o.operation_type,o.entity_id,o.attempt_count,
         b.id AS bill_id,
         coalesce(b.customer_id,cp.customer_id,cd.customer_id,c.id) AS customer_id,
@@ -755,11 +762,11 @@ class BillSyncService {
     )
     SELECT p.queue_order,p.id,p.status,p.next_retry_at,p.operation_type,p.entity_id,
       p.attempt_count,o.payload
-    FROM pending p JOIN sync_outbox o ON o.rowid=p.queue_order
-    WHERE p.queue_order>?2 AND p.status<>'conflict'
+    FROM pending p JOIN sync_outbox o ON o.id=p.id
+    WHERE p.status<>'conflict'
       AND (p.next_retry_at IS NULL OR julianday(p.next_retry_at) IS NULL
-        OR julianday(p.next_retry_at)<=julianday(?3)
-        OR (?4=1 AND p.status='failed'))
+        OR julianday(p.next_retry_at)<=julianday(?2)
+        OR (?3=1 AND p.status='failed'))
       AND NOT EXISTS (
         SELECT 1 FROM pending earlier WHERE earlier.queue_order<p.queue_order
           AND (
@@ -784,7 +791,6 @@ class BillSyncService {
     ORDER BY p.queue_order LIMIT 1''',
     variables: [
       Variable(shopId),
-      Variable(after),
       Variable(DateTime.now().toUtc().toIso8601String()),
       Variable(manual ? 1 : 0),
     ],
@@ -811,7 +817,7 @@ class BillSyncService {
     );
     if (updated != 1) return;
     await _db.customStatement(
-      'INSERT INTO sync_conflicts(id,shop_id,operation_id,local_payload,server_payload,reason,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
+      'INSERT INTO sync_conflicts(id,shop_id,operation_id,local_payload,server_payload,reason,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET server_payload=excluded.server_payload,reason=excluded.reason,status=\'pending\',resolved_at=NULL',
       [
         id,
         shopId,

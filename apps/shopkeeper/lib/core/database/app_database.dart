@@ -28,6 +28,8 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      await customStatement('CREATE INDEX IF NOT EXISTS lite_outbox_operation ON sync_outbox(shop_id,operation_type,entity_id,created_at)');
+      await customStatement('CREATE INDEX IF NOT EXISTS lite_audit_device ON audit_history(shop_id,device_id,entity_type,entity_id,created_at)');
     },
   );
 

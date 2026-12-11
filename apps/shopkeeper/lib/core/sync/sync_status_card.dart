@@ -9,6 +9,7 @@ import '../utils/shop_date_time.dart';
 import '../widgets/app_widgets.dart';
 import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
+import 'offline_sync_recovery.dart';
 import 'sync_issues_screen.dart';
 import 'sync_countdown.dart';
 
@@ -119,6 +120,10 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
     try {
       await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
       if (mounted) widget.onSynced?.call();
+    } on OfflineMigrationFailure catch (error) {
+      if (mounted) {
+        showAppMessage(context, error.message, isError: true);
+      }
     } on SyncAccessFailure {
       if (mounted) {
         showAppMessage(context, SyncAccessFailure.message, isError: true);
