@@ -188,6 +188,16 @@ class OnlineRenewalService {
         'RATE_LIMITED' => 'Ek minute baad dobara koshish karein.',
         _ => 'Server se license nahi mil saka. Dobara koshish karein.',
       });
+    } on AuthException catch (error) {
+      if (const ['refresh_token_not_found', 'refresh_token_already_used',
+        'session_not_found', 'user_not_found', 'session_expired'].contains(error.code)) {
+        throw const RenewalFailure(
+          'Device session valid nahi hai. Admin se rabta karein. Local records mehfooz hain.',
+        );
+      }
+      throw const RenewalFailure(
+        'Device session verify nahi ho saki. Dobara koshish karein.',
+      );
     } catch (_) {
       throw const RenewalFailure(
         'Online renewal nahi ho saki. Internet check karein.',

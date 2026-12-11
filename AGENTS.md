@@ -235,3 +235,6 @@ Owner requested demo shop cleanup from Super Admin, with manual uninstall/local 
 
 ## Implementation checkpoint — admin delete compilation fix (2026-12-10)
 Add explicit null guard for nullable showDialog<String> result before passing it to the non-nullable deletion repository method. Cancellation, exact DELETE confirmation, existing authorization and deletion behavior unchanged. No database, Android, Windows or dependency changes. Source-level fix only; Flutter analyzer and browser compilation require local verification.
+
+## Implementation checkpoint — sync access diagnostics (2026-12-11)
+Owner requested fix for deleted-shop/device authentication failures. Classify missing device session and sync authorization errors separately from connectivity failures; keep failed outbox payload and retry state, never recreate or transfer deleted identities. Renewal distinguishes invalid refresh/session errors from internet failure; existing explicit server denial rules unchanged. No backend or financial writes. Source-level verification only; Flutter compilation and real-device verification pending. Offline-to-online historical migration is a separate work item.

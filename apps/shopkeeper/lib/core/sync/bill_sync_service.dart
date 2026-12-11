@@ -59,6 +59,13 @@ final billSyncServiceProvider = Provider<BillSyncService>(
   ),
 );
 
+class SyncAccessFailure implements Exception {
+  const SyncAccessFailure();
+
+  static const message =
+      'Shop ya device ki cloud access valid nahi hai. Admin se rabta karein. Local records mehfooz hain.';
+}
+
 class BillSyncService {
   BillSyncService(
     this._db,
@@ -428,7 +435,7 @@ class BillSyncService {
       return 0;
     }
     if (_supabase.auth.currentUser?.id != d.authUserId) {
-      throw StateError('Device session unavailable');
+      throw const SyncAccessFailure();
     }
     final installation = await _installationId();
     final existing = await _db
@@ -548,6 +555,11 @@ class BillSyncService {
             attempts,
           ],
         );
+        if (error is AuthException ||
+            (error is PostgrestException &&
+                (error.code == '42501' || error.code == 'PGRST301'))) {
+          throw const SyncAccessFailure();
+        }
         return uploaded;
       }
     }
@@ -657,6 +669,13 @@ class BillSyncService {
         dataChanged = dataChanged || (applied && next > cursor);
         if (!applied || !hasMore) break;
       }
+    } on AuthException {
+      throw const SyncAccessFailure();
+    } on PostgrestException catch (error) {
+      if (error.code == '42501' || error.code == 'PGRST301') {
+        throw const SyncAccessFailure();
+      }
+      rethrow;
     } finally {
       if (dataChanged) onDataChanged?.call();
     }

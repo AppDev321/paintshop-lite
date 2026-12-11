@@ -119,6 +119,10 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
     try {
       await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
       if (mounted) widget.onSynced?.call();
+    } on SyncAccessFailure {
+      if (mounted) {
+        showAppMessage(context, SyncAccessFailure.message, isError: true);
+      }
     } catch (_) {
       if (mounted) {
         showAppMessage(context, 'Sync nahi ho saki. Internet check karein.', isError: true);
