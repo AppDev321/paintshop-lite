@@ -180,7 +180,6 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
               deviceId: details.deviceId,
             );
       if (!mounted) return;
-      _publish(result);
       final license = result?.license;
       if (details != null && result?.canWrite == true && license != null) {
         try {
@@ -194,6 +193,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
         } catch (_) {}
       }
       if (!mounted) return;
+      _publish(result);
       if (_foreground && result?.license?.connectivityMode == ConnectivityMode.offlineOnly) {
         unawaited(_autoBackup());
       }

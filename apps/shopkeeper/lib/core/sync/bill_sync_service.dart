@@ -54,6 +54,9 @@ final billSyncServiceProvider = Provider<BillSyncService>(
     onDataChanged: () {
       if (ref.mounted) ref.read(syncDataRevisionProvider.notifier).advance();
     },
+    onFailureChanged: (failed) {
+      if (ref.mounted) ref.read(syncFailureProvider.notifier).update(failed);
+    },
     onActivityChanged: (running) {
       if (!ref.mounted) return;
       ref.read(syncActivityProvider.notifier).syncing(running);
@@ -78,6 +81,7 @@ class BillSyncService {
     this._access, {
     this.onDataChanged,
     this.onActivityChanged,
+    this.onFailureChanged,
     this.hasRestoredBackup,
   });
   final AppDatabase _db;
@@ -88,6 +92,7 @@ class BillSyncService {
   final Future<bool> Function(ActivationDetails)? hasRestoredBackup;
   final void Function()? onDataChanged;
   final void Function(bool running)? onActivityChanged;
+  final void Function(bool failed)? onFailureChanged;
   Future<int>? _inFlight;
 
   static const _sales = {
@@ -422,13 +427,22 @@ class BillSyncService {
     }
     final current = _inFlight;
     if (current != null) return current;
-    final future = _sync(limit, manual: manual).whenComplete(() {
+    final future = _runSync(limit, manual: manual).whenComplete(() {
       _inFlight = null;
       onActivityChanged?.call(false);
     });
     _inFlight = future;
     onActivityChanged?.call(true);
     return future;
+  }
+
+  Future<int> _runSync(int limit, {required bool manual}) async {
+    try {
+      return await _sync(limit, manual: manual);
+    } catch (_) {
+      onFailureChanged?.call(true);
+      rethrow;
+    }
   }
 
   Future<int> _sync(int limit, {required bool manual}) async {
@@ -448,6 +462,21 @@ class BillSyncService {
         .getSingleOrNull();
     if (existing != null && existing.read<String>('id') != d.shopId) {
       throw StateError('Shop mismatch');
+    }
+    if (existing != null) {
+      await _db.applyVerifiedShopMode(
+        shopId: d.shopId,
+        deviceId: d.deviceId,
+        authUserId: d.authUserId,
+        mode: 'online_offline',
+      );
+      final local = await _db.customSelect(
+        'SELECT connectivity_mode FROM shops WHERE id=?',
+        variables: [Variable(d.shopId)],
+      ).getSingle();
+      if (local.read<String>('connectivity_mode') != 'online_offline') {
+        throw const SyncAccessFailure();
+      }
     }
     try {
       final restored = await hasRestoredBackup?.call(d) ?? false;
@@ -693,6 +722,7 @@ class BillSyncService {
           return true;
         });
         dataChanged = dataChanged || (applied && next > cursor);
+        if (applied && !hasMore) onFailureChanged?.call(false);
         if (!applied || !hasMore) break;
       }
     } on AuthException {

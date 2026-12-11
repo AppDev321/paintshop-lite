@@ -25,11 +25,13 @@ class SyncStatusCard extends ConsumerWidget {
     final status = ref.watch(syncStatusProvider);
     final value = status.asData?.value;
     final remaining = (value?.pending ?? 0) + (value?.attention ?? 0) + (value?.deferred ?? 0);
-    final attention = (value?.attention ?? 0) > 0;
+    final attention = (value?.attention ?? 0) > 0 || value?.attemptFailed == true;
     final label = activity.running
         ? 'Sync ho rahi hai'
         : status.hasError
         ? 'Sync status check karein'
+        : value?.attemptFailed == true
+        ? 'Sync dobara karein'
         : attention
         ? 'Sync record check karein'
         : status.isLoading
@@ -184,7 +186,7 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
                   : 'Ab sync karein',
               icon: LucideIcons.refreshCw,
               loading: _busy || activity.running,
-              style: value.attention == 0 && value.pending == 0
+              style: !value.attemptFailed && value.attention == 0 && value.pending == 0
                   ? AppButtonStyle.secondary
                   : AppButtonStyle.primary,
               fullWidth: true,
@@ -210,7 +212,7 @@ class _SyncOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final hasIssues = value.attention > 0;
+    final hasIssues = value.attention > 0 || value.attemptFailed;
     final complete = !running &&
         !hasIssues &&
         value.pending == 0 &&
@@ -231,6 +233,14 @@ class _SyncOverview extends StatelessWidget {
             LucideIcons.refreshCw,
             AppColors.primary,
             AppColors.primaryLight,
+          )
+        : value.attemptFailed
+        ? (
+            'Sync mukammal nahi hui',
+            'Local records mehfooz hain. Dobara sync karein.',
+            LucideIcons.triangleAlert,
+            AppColors.errorText,
+            AppColors.errorSurface,
           )
         : hasIssues
         ? (

@@ -22,7 +22,7 @@ class OfflineSyncRecovery {
 
   static const _review =
       'Purane offline records ki mukammal migration ke liye admin se rabta karein. Local data mehfooz hai.';
-  static const _types = '''
+  static const operationTypesSql = '''
     'create_customer','edit_customer','create_painter','edit_painter',
     'create_worker','edit_worker','worker_status','create_product','edit_product',
     'create_expense','edit_expense','add_previous_due','recover_customer','pay_painter',
@@ -44,7 +44,7 @@ class OfflineSyncRecovery {
             AND b.device_id<>?2 AND b.status IN ('confirmed','cancelled'))
           OR EXISTS(SELECT 1 FROM audit_history a WHERE a.shop_id=s.id
             AND a.device_id IS NOT NULL AND a.device_id<>?2
-            AND a.entity_type=a.action AND a.action IN ($_types))
+            AND a.entity_type=a.action AND a.action IN ($operationTypesSql))
           OR EXISTS(SELECT 1 FROM returns r WHERE r.shop_id=s.id AND r.device_id<>?2)
         )
       LIMIT 1
@@ -182,7 +182,7 @@ class OfflineSyncRecovery {
         SELECT a.id,a.shop_id,a.action,a.entity_id,a.after_data,a.created_at
         FROM audit_history a
         WHERE a.shop_id=?1 AND a.device_id=?2 AND a.entity_type=a.action
-          AND a.action IN ($_types) AND a.after_data IS NOT NULL
+          AND a.action IN ($operationTypesSql) AND a.after_data IS NOT NULL
           AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=a.shop_id
             AND (o.id=a.id OR (o.operation_type=a.action AND o.entity_id=a.entity_id
               AND o.created_at=a.created_at AND o.payload=a.after_data)))
