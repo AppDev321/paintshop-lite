@@ -24,6 +24,9 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
   String? _error;
   String? _keepDevice;
   bool _syncConfirmed = false;
+  List<String> _confirmedDevices = const [];
+  bool _matchesConfirmed(List<String> ids) =>
+      _confirmedDevices.length == ids.length && _confirmedDevices.every(ids.contains);
   String get _shopId => widget.shop['id'].toString();
   bool get _converting => !_online && widget.shop['connectivity_mode'] == 'online_offline';
   @override
@@ -47,9 +50,9 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
             .where((d) => d['status'] == 'active').toList()
         : null;
     final ids = active?.map((d) => d['id'].toString()).toList();
-    final keep = ids?.length == 1 ? ids!.single : _keepDevice;
+    final keep = ids?.isEmpty == true ? null : ids?.length == 1 ? ids!.single : _keepDevice;
     if (_converting && (ids == null || !_syncConfirmed ||
-        (ids.isNotEmpty && !ids.contains(keep)))) return;
+        !_matchesConfirmed(ids) || (ids.isNotEmpty && !ids.contains(keep)))) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -57,7 +60,7 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
     try {
       if (_converting) {
         await ref.read(deviceControllerProvider).convertOffline(
-          _shopId, _status, keep, ids!, _syncConfirmed,
+          _shopId, _status, keep, _confirmedDevices, _syncConfirmed,
         );
       } else {
         await ref
@@ -98,9 +101,9 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
     final devices = _converting ? ref.watch(devicesProvider(_shopId)) : null;
     final active = devices?.asData?.value.where((d) => d['status'] == 'active').toList();
     final ids = active?.map((d) => d['id'].toString()).toList();
-    final keep = ids?.length == 1 ? ids!.single : _keepDevice;
+    final keep = ids?.isEmpty == true ? null : ids?.length == 1 ? ids!.single : _keepDevice;
     final canSave = !_busy && (!_converting || (ids != null && _syncConfirmed &&
-        (ids.isEmpty || ids.contains(keep))));
+        _matchesConfirmed(ids) && (ids.isEmpty || ids.contains(keep))));
     return AlertDialog(
     titlePadding: const EdgeInsets.fromLTRB(28, 28, 28, 12),
     contentPadding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
@@ -196,9 +199,11 @@ class _ShopAccessDialogState extends ConsumerState<ShopAccessDialog> {
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
                     title: const Text('I confirm all active devices have finished syncing.'),
-                    value: _syncConfirmed,
-                    onChanged: _busy ? null : (value) =>
-                        setState(() => _syncConfirmed = value == true),
+                    value: _syncConfirmed && _matchesConfirmed(ids),
+                    onChanged: _busy ? null : (value) => setState(() {
+                      _syncConfirmed = value == true;
+                      _confirmedDevices = _syncConfirmed ? List<String>.of(ids) : const [];
+                    }),
                   ),
                 ],
               ],
