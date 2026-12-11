@@ -62,7 +62,7 @@ class OfflineSyncRecovery {
       ORDER BY b.confirmed_at,b.id LIMIT 21
     ''', variables: args).get();
 
-    final unsupported = await _db.customSelect('''
+    final unsupported = await _db.customSelect(r'''
       SELECT 1 AS present FROM returns r
       WHERE r.shop_id=?1 AND r.device_id=?2
         AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=r.shop_id
@@ -75,11 +75,11 @@ class OfflineSyncRecovery {
         AND a.entity_type='bill' AND a.action IN ('correct_bill','cancel_bill')
         AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=a.shop_id
           AND o.entity_id=a.entity_id AND o.operation_type=a.action
-          AND o.created_at=a.created_at)
+          AND json_extract(CASE WHEN json_valid(o.payload) THEN o.payload ELSE '{}' END,'$.audit_id')=a.id)
         AND NOT EXISTS(SELECT 1 FROM audit_history j WHERE j.shop_id=a.shop_id
           AND j.device_id=a.device_id AND j.entity_id=a.entity_id
-          AND j.entity_type=a.action AND j.action=a.action AND j.created_at=a.created_at
-          AND j.after_data IS NOT NULL)
+          AND j.entity_type=a.action AND j.action=a.action
+          AND json_extract(CASE WHEN json_valid(j.after_data) THEN j.after_data ELSE '{}' END,'$.audit_id')=a.id)
       LIMIT 1
     ''', variables: args).getSingleOrNull();
     if (unsupported != null || missing.any((r) =>
