@@ -59,7 +59,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
       ref.read(subscriptionControllerProvider).load();
 
   void _refresh() {
-    setState(() => _license = _load());
+    if (!mounted) return;
+    final license = _load();
+    setState(() {
+      _license = license;
+    });
   }
 
   String _date(DateTime value) {
