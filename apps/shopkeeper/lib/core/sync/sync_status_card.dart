@@ -12,6 +12,7 @@ import 'bill_sync_service.dart';
 import 'offline_sync_recovery.dart';
 import 'sync_issues_screen.dart';
 import 'sync_countdown.dart';
+import '../../features/subscription/data/license_lifecycle_state.dart';
 
 class SyncStatusCard extends ConsumerWidget {
   const SyncStatusCard({super.key, this.onSynced});
@@ -20,7 +21,9 @@ class SyncStatusCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activity = ref.watch(syncActivityProvider);
-    if (!activity.connected) return const SizedBox.shrink();
+    if (!activity.connected || ref.watch(licenseLifecycleProvider)?.canWrite == false) {
+      return const SizedBox.shrink();
+    }
 
     final status = ref.watch(syncStatusProvider);
     final value = status.asData?.value;
@@ -117,7 +120,8 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
 
   Future<void> _syncNow() async {
     final activity = ref.read(syncActivityProvider);
-    if (_busy || activity.running || !activity.connected) return;
+    if (_busy || activity.running || !activity.connected ||
+        ref.read(licenseLifecycleProvider)?.canWrite == false) return;
     setState(() => _busy = true);
     try {
       await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
@@ -146,6 +150,9 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
   Widget build(BuildContext context) {
     final activity = ref.watch(syncActivityProvider);
     final status = ref.watch(syncStatusProvider);
+    if (ref.watch(licenseLifecycleProvider)?.canWrite == false) {
+      return const Text('Admin ne access rok di hai. Local records mehfooz hain.');
+    }
     return status.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) => AppErrorState(

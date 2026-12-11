@@ -12,6 +12,7 @@ import '../../activation/data/activation_storage.dart';
 import '../domain/shop_license.dart';
 import 'subscription_access_controller.dart';
 import 'subscription_access_provider.dart';
+import 'license_lifecycle_state.dart';
 
 final onlineRenewalProvider = Provider<OnlineRenewalService>((ref) {
   return OnlineRenewalService(
@@ -19,6 +20,9 @@ final onlineRenewalProvider = Provider<OnlineRenewalService>((ref) {
     ref.watch(deviceIdentityProvider),
     ref.watch(activationStorageProvider),
     ref.watch(subscriptionAccessProvider),
+    onBlocked: (result) {
+      if (ref.mounted) ref.read(licenseLifecycleProvider.notifier).update(result);
+    },
   );
 });
 
@@ -32,13 +36,17 @@ class OnlineRenewalService {
     this._client,
     this._identity,
     this._storage,
-    this._access,
-  );
+    this._access, {
+    this.onBlocked,
+  });
 
   final SupabaseClient _client;
   final DeviceIdentity _identity;
   final ActivationStorage _storage;
   final SubscriptionAccessController _access;
+  final void Function(LicenseVerification)? onBlocked;
+  static const _deletedReason =
+      'Admin ne access rok di hai. Shop ya device delete ho chuki hai. Local records mehfooz hain.';
   Future<bool>? _inFlight;
   final Stopwatch _cooldown = Stopwatch();
   Duration _interval = const Duration(minutes: 5);
@@ -70,10 +78,38 @@ class OnlineRenewalService {
     _ => 'Subscription active nahi hai. Admin se renewal karwayein.',
   };
 
+  Future<void> _block(ActivationDetails details, String reason) async {
+    final current = await _storage.read();
+    if (current == null || current.shopId != details.shopId ||
+        current.deviceId != details.deviceId ||
+        current.authUserId != details.authUserId) return;
+    final result = await _access.blockFromServer(
+      shopId: details.shopId,
+      deviceId: details.deviceId,
+      reason: reason,
+    );
+    onBlocked?.call(result);
+  }
+
+  Future<bool> _deletedUser(Session session) async {
+    try {
+      await _client.auth.getUser(session.accessToken).timeout(
+        const Duration(seconds: 5),
+      );
+      return false;
+    } on AuthException catch (error) {
+      return error.code == 'user_not_found';
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _refresh({required bool automatic}) async {
     if (automatic && _cooldown.isRunning && _cooldown.elapsed < _interval) {
       return false;
     }
+    ActivationDetails? verifiedDetails;
+    Session? verifiedSession;
     try {
       final details = await _storage.read();
       if (details == null) return false;
@@ -101,6 +137,8 @@ class OnlineRenewalService {
           'Device session mojood nahi hai. Admin se rabta karein.',
         );
       }
+      verifiedDetails = details;
+      verifiedSession = session;
       if (session.isExpired) {
         session = (await _client.auth.refreshSession().timeout(
           const Duration(seconds: 5),
@@ -111,6 +149,7 @@ class OnlineRenewalService {
           !session.user.isAnonymous) {
         throw const RenewalFailure('Device session verify nahi ho saki.');
       }
+      verifiedSession = session;
       final installationId = await _identity.getInstallationId();
       final result = await _client.functions
           .invoke(
@@ -131,11 +170,7 @@ class OnlineRenewalService {
             'SUBSCRIPTION_REQUIRED',
           ].contains(data['error'])) {
         final reason = _denialMessage(data['error']);
-        await _access.blockFromServer(
-          shopId: details.shopId,
-          deviceId: details.deviceId,
-          reason: reason,
-        );
+        await _block(details, reason);
         throw RenewalFailure(reason);
       }
       if (data is! Map ||
@@ -161,20 +196,20 @@ class OnlineRenewalService {
       final raw = error.details;
       final data = raw is String ? _decodeError(raw) : raw;
       final code = data is Map ? data['error'] : null;
+      final details = verifiedDetails;
+      final session = verifiedSession;
+      if (error.status == 401 && details != null && session != null &&
+          await _deletedUser(session)) {
+        await _block(details, _deletedReason);
+        throw const RenewalFailure(_deletedReason);
+      }
       if (error.status == 403 &&
           const [
             'DEVICE_NOT_FOUND',
             'SHOP_INACTIVE',
             'SUBSCRIPTION_REQUIRED',
           ].contains(code)) {
-        final details = await _storage.read();
-        if (details != null) {
-          await _access.blockFromServer(
-            shopId: details.shopId,
-            deviceId: details.deviceId,
-            reason: _denialMessage(code),
-          );
-        }
+        if (details != null) await _block(details, _denialMessage(code));
       }
       throw RenewalFailure(switch (code) {
         'SUBSCRIPTION_REQUIRED' =>
@@ -189,6 +224,11 @@ class OnlineRenewalService {
         _ => 'Server se license nahi mil saka. Dobara koshish karein.',
       });
     } on AuthException catch (error) {
+      final details = verifiedDetails;
+      if (details != null && error.code == 'user_not_found') {
+        await _block(details, _deletedReason);
+        throw const RenewalFailure(_deletedReason);
+      }
       if (const ['refresh_token_not_found', 'refresh_token_already_used',
         'session_not_found', 'user_not_found', 'session_expired'].contains(error.code)) {
         throw const RenewalFailure(

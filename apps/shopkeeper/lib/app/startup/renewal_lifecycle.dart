@@ -41,6 +41,9 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(licenseLifecycleProvider, (previous, next) {
+      if (next?.canWrite == false) _cancelScheduledSync();
+    });
     ref.listenManual(syncActivityProvider, (previous, next) {
       if (previous?.running == next.running) return;
       if (next.running) {
@@ -121,6 +124,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
 
   void _scheduleSync() {
     if (!mounted || !_foreground || !_connected ||
+        ref.read(licenseLifecycleProvider)?.canWrite == false ||
         ref.read(licenseLifecycleProvider)?.license?.connectivityMode == ConnectivityMode.offlineOnly) return;
     _cancelScheduledSync();
     final next = DateTime.now().add(autoSyncInterval);
@@ -134,6 +138,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   Future<void> _sync() async {
     if (_syncing || !mounted || !_foreground || !_connected ||
         ref.read(syncActivityProvider).running || _syncTimer != null ||
+        ref.read(licenseLifecycleProvider)?.canWrite == false ||
         ref.read(licenseLifecycleProvider)?.license?.connectivityMode ==
             ConnectivityMode.offlineOnly) {
       return;
@@ -217,7 +222,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
     ref.read(licenseLifecycleProvider.notifier).update(result);
     final oldMode = previous?.license?.connectivityMode;
     final mode = result?.license?.connectivityMode;
-    if (mode == ConnectivityMode.offlineOnly) {
+    if (result?.canWrite == false || mode == ConnectivityMode.offlineOnly) {
       _cancelScheduledSync();
     }
     if (previous?.status != result?.status || oldMode != mode) {
