@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/database/operation_recorder.dart';
 import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
@@ -151,7 +152,7 @@ class LiteExpensesRepository {
     await _guard.requireWrite(shopId: d.shopId);
     final timestamp = now.toIso8601String();
     return _db.transaction(() async {
-      final online = await _online(d);
+      await _online(d);
       final id = _uuid.v4();
       final row = <String, Object?>{
         'id': id,
@@ -165,7 +166,7 @@ class LiteExpensesRepository {
         'updated_at': timestamp,
       };
       await _insert('expenses', row);
-      if (online) await _enqueue(d, 'create_expense', id, row, timestamp);
+      await _enqueue(d, 'create_expense', id, row, timestamp);
       return id;
     });
   }
@@ -183,7 +184,7 @@ class LiteExpensesRepository {
     await _guard.requireWrite(shopId: d.shopId);
     final now = DateTime.now().toUtc().toIso8601String();
     await _db.transaction(() async {
-      final online = await _online(d);
+      await _online(d);
       final current = await _db
           .customSelect(
             "SELECT description,version FROM expenses WHERE shop_id=? AND id=? AND status='confirmed'",
@@ -217,14 +218,12 @@ class LiteExpensesRepository {
         'created_at': now,
         'updated_at': now,
       });
-      if (online) {
-        await _enqueue(d, 'edit_expense', id, {
+      await _enqueue(d, 'edit_expense', id, {
           'expense_id': id,
           'expected_version': version,
           'changes': changes,
           'audit_id': auditId,
         }, now);
-      }
     });
   }
 
@@ -250,14 +249,7 @@ class LiteExpensesRepository {
     String id,
     Map<String, Object?> row,
     String now,
-  ) => _insert('sync_outbox', {
-    'id': _uuid.v4(),
-    'shop_id': d.shopId,
-    'operation_type': type,
-    'entity_id': id,
-    'payload': jsonEncode(row),
-    'created_at': now,
-  });
+  ) => OperationRecorder(_db).record(d, now, _uuid.v4(), type, id, row);
 
   Future<void> _insert(
     String table,

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../database/app_database.dart';
+import '../database/operation_recorder.dart';
 import '../../features/activation/data/activation_storage.dart';
 
 String _encodeRecovery(Map<String, Object?> payload) => jsonEncode(payload);
@@ -102,7 +103,80 @@ class OfflineSyncRecovery {
       }
     }
 
+    final missingPeople = await _db.customSelect('''
+      WITH linked AS (
+        SELECT 'customers' AS table_name,'create_customer' AS operation_type,
+          c.id,c.name,c.phone,c.version,c.created_at,c.updated_at,c.is_active
+        FROM sync_outbox o JOIN bills b ON b.shop_id=o.shop_id AND b.id=o.entity_id
+        JOIN customers c ON c.shop_id=b.shop_id AND c.id=b.customer_id
+        WHERE o.shop_id=?1 AND b.device_id=?2 AND o.operation_type='confirm_bill'
+          AND o.status='conflict' AND o.last_error IN ('CUSTOMER_NOT_FOUND','DATA_CONFLICT')
+          AND c.created_at<=b.confirmed_at AND c.merged_into_id IS NULL
+        UNION
+        SELECT 'painters','create_painter',p.id,p.name,p.phone,p.version,
+          p.created_at,p.updated_at,p.is_active
+        FROM sync_outbox o JOIN bills b ON b.shop_id=o.shop_id AND b.id=o.entity_id
+        JOIN painter_commissions pc ON pc.shop_id=b.shop_id AND pc.bill_id=b.id
+        JOIN painters p ON p.shop_id=pc.shop_id AND p.id=pc.painter_id
+        WHERE o.shop_id=?1 AND b.device_id=?2 AND o.operation_type='confirm_bill'
+          AND o.status='conflict' AND o.last_error IN ('CUSTOMER_NOT_FOUND','DATA_CONFLICT')
+          AND p.created_at<=b.confirmed_at AND p.merged_into_id IS NULL
+          AND p.personal_customer_id IS NULL
+      )
+      SELECT * FROM linked l WHERE l.version=1 AND l.is_active=1
+        AND l.created_at=l.updated_at
+        AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=?1
+          AND o.entity_id=l.id AND o.operation_type=l.operation_type)
+        AND NOT EXISTS(SELECT 1 FROM audit_history a WHERE a.shop_id=?1
+          AND a.entity_id=l.id AND a.action=l.operation_type)
+      ORDER BY l.created_at,l.id LIMIT 20
+    ''', variables: args).get();
+    final absentPeople = <QueryRow>[];
+    for (final person in missingPeople) {
+      final id = person.read<String>('id');
+      final operation = person.read<String>('operation_type');
+      final table = person.read<String>('table_name');
+      final remote = await _client.rpc('lite_sync_conflict_snapshot', params: {
+        'p_installation_id': installation,
+        'p_operation_type': operation,
+        'p_entity_id': id,
+      }).timeout(const Duration(seconds: 20));
+      final snapshot = Map<String, dynamic>.from(remote as Map);
+      final rows = snapshot['rows'];
+      if (snapshot['shop_id'] != d.shopId || snapshot['device_id'] != d.deviceId ||
+          snapshot['entity_id'] != id || snapshot['target_table'] != table ||
+          rows is! Map || rows[table] is! List) {
+        throw const OfflineMigrationFailure(_review);
+      }
+      if ((rows[table] as List).isEmpty) absentPeople.add(person);
+    }
+
     await _db.transaction(() async {
+      for (final person in absentPeople) {
+        final id = person.read<String>('id');
+        final table = person.read<String>('table_name');
+        final operation = person.read<String>('operation_type');
+        final stamp = person.read<String>('created_at');
+        final current = await _db.customSelect(
+          'SELECT id,name,phone,created_at,updated_at,version FROM $table '
+          'WHERE shop_id=? AND id=? AND version=1 AND is_active=1 '
+          'AND created_at=? AND updated_at=?',
+          variables: [Variable(d.shopId),Variable(id),Variable(stamp),Variable(stamp)],
+        ).getSingleOrNull();
+        if (current == null || current.data['name'] != person.data['name'] ||
+            current.data['phone'] != person.data['phone']) {
+          throw const OfflineMigrationFailure(_review);
+        }
+        final exists = await _db.customSelect('''
+          SELECT 1 AS present FROM audit_history WHERE shop_id=? AND entity_id=? AND action=?
+          UNION ALL SELECT 1 FROM sync_outbox WHERE shop_id=? AND entity_id=? AND operation_type=?
+          LIMIT 1
+        ''', variables: [Variable(d.shopId),Variable(id),Variable(operation),
+          Variable(d.shopId),Variable(id),Variable(operation)]).getSingleOrNull();
+        if (exists != null) continue;
+        await OperationRecorder.recordOffline(_db,d.shopId,d.deviceId,id,operation,id,
+          jsonEncode({...current.data,'shop_id':d.shopId}),stamp);
+      }
       final inserted = await _db.customUpdate('''
         INSERT INTO sync_outbox(id,shop_id,operation_type,entity_id,payload,created_at)
         SELECT a.id,a.shop_id,a.action,a.entity_id,a.after_data,a.created_at
