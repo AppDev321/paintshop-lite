@@ -119,7 +119,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                         ]);
                 },
               ),
-              if (onlineShop) ...[
+              if (onlineShop && !blocked) ...[
                 SyncStatusCard(
                   onSynced: () => ref.invalidate(dashboardProvider),
                 ),

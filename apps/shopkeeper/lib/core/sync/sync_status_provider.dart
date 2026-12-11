@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart';
 
 import '../database/database_provider.dart';
+import 'offline_sync_recovery.dart';
 import '../../features/activation/data/shop_setup_service.dart';
 
 final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
+  final attemptFailed = ref.watch(syncFailureProvider);
   final db = ref.watch(databaseProvider);
   final details = await ref.watch(shopSetupProvider).details();
   final row = await db
@@ -28,15 +30,36 @@ final syncStatusProvider = FutureProvider.autoDispose<SyncStatus>((ref) async {
     'SELECT count(*) AS total FROM sync_deferred_groups WHERE shop_id=?',
     variables: [Variable<String>(details.shopId)],
   ).getSingle();
+  final journal = await db.customSelect('''
+    SELECT count(*) AS total FROM audit_history a
+    WHERE a.shop_id=?1 AND a.device_id=?2 AND a.entity_type=a.action
+      AND a.action IN (${OfflineSyncRecovery.operationTypesSql})
+      AND a.after_data IS NOT NULL
+      AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.shop_id=a.shop_id
+        AND (o.id=a.id OR (o.operation_type=a.action AND o.entity_id=a.entity_id
+          AND o.created_at=a.created_at AND o.payload=a.after_data)))
+  ''', variables: [Variable(details.shopId), Variable(details.deviceId)]).getSingle();
   return SyncStatus(
     deferred: held.read<int>('total'),
-    pending: row.read<int>('pending'),
+    attemptFailed: attemptFailed,
+    pending: row.read<int>('pending') + journal.read<int>('total'),
     failed: row.read<int>('failed'),
     conflicts: row.read<int>('conflicts'),
     synced: row.read<int>('synced'),
     lastSyncedAt: state?.readNullable<String>('last_synced_at'),
   );
 });
+
+final syncFailureProvider = NotifierProvider<SyncFailure, bool>(SyncFailure.new);
+
+class SyncFailure extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void update(bool failed) {
+    if (state != failed) state = failed;
+  }
+}
 
 const autoSyncInterval = Duration(minutes: 5);
 
@@ -84,12 +107,14 @@ class SyncStatus {
     required this.synced,
     required this.lastSyncedAt,
     this.deferred = 0,
+    this.attemptFailed = false,
   });
   final int pending;
   final int failed;
   final int conflicts;
   final int synced;
   final int deferred;
+  final bool attemptFailed;
   final String? lastSyncedAt;
   int get attention => failed + conflicts;
 }

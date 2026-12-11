@@ -9,8 +9,10 @@ import '../utils/shop_date_time.dart';
 import '../widgets/app_widgets.dart';
 import 'sync_status_provider.dart';
 import 'bill_sync_service.dart';
+import 'offline_sync_recovery.dart';
 import 'sync_issues_screen.dart';
 import 'sync_countdown.dart';
+import '../../features/subscription/data/license_lifecycle_state.dart';
 
 class SyncStatusCard extends ConsumerWidget {
   const SyncStatusCard({super.key, this.onSynced});
@@ -19,16 +21,20 @@ class SyncStatusCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activity = ref.watch(syncActivityProvider);
-    if (!activity.connected) return const SizedBox.shrink();
+    if (!activity.connected || ref.watch(licenseLifecycleProvider)?.canWrite == false) {
+      return const SizedBox.shrink();
+    }
 
     final status = ref.watch(syncStatusProvider);
     final value = status.asData?.value;
     final remaining = (value?.pending ?? 0) + (value?.attention ?? 0) + (value?.deferred ?? 0);
-    final attention = (value?.attention ?? 0) > 0;
+    final attention = (value?.attention ?? 0) > 0 || value?.attemptFailed == true;
     final label = activity.running
         ? 'Sync ho rahi hai'
         : status.hasError
         ? 'Sync status check karein'
+        : value?.attemptFailed == true
+        ? 'Sync dobara karein'
         : attention
         ? 'Sync record check karein'
         : status.isLoading
@@ -114,11 +120,16 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
 
   Future<void> _syncNow() async {
     final activity = ref.read(syncActivityProvider);
-    if (_busy || activity.running || !activity.connected) return;
+    if (_busy || activity.running || !activity.connected ||
+        ref.read(licenseLifecycleProvider)?.canWrite == false) return;
     setState(() => _busy = true);
     try {
       await ref.read(billSyncServiceProvider).syncPendingBills(manual: true);
       if (mounted) widget.onSynced?.call();
+    } on OfflineMigrationFailure catch (error) {
+      if (mounted) {
+        showAppMessage(context, error.message, isError: true);
+      }
     } on SyncAccessFailure {
       if (mounted) {
         showAppMessage(context, SyncAccessFailure.message, isError: true);
@@ -139,6 +150,9 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
   Widget build(BuildContext context) {
     final activity = ref.watch(syncActivityProvider);
     final status = ref.watch(syncStatusProvider);
+    if (ref.watch(licenseLifecycleProvider)?.canWrite == false) {
+      return const Text('Admin ne access rok di hai. Local records mehfooz hain.');
+    }
     return status.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) => AppErrorState(
@@ -179,7 +193,7 @@ class _SyncDetailsState extends ConsumerState<_SyncDetails> {
                   : 'Ab sync karein',
               icon: LucideIcons.refreshCw,
               loading: _busy || activity.running,
-              style: value.attention == 0 && value.pending == 0
+              style: !value.attemptFailed && value.attention == 0 && value.pending == 0
                   ? AppButtonStyle.secondary
                   : AppButtonStyle.primary,
               fullWidth: true,
@@ -205,7 +219,7 @@ class _SyncOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final hasIssues = value.attention > 0;
+    final hasIssues = value.attention > 0 || value.attemptFailed;
     final complete = !running &&
         !hasIssues &&
         value.pending == 0 &&
@@ -226,6 +240,14 @@ class _SyncOverview extends StatelessWidget {
             LucideIcons.refreshCw,
             AppColors.primary,
             AppColors.primaryLight,
+          )
+        : value.attemptFailed
+        ? (
+            'Sync mukammal nahi hui',
+            'Local records mehfooz hain. Dobara sync karein.',
+            LucideIcons.triangleAlert,
+            AppColors.errorText,
+            AppColors.errorSurface,
           )
         : hasIssues
         ? (

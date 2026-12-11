@@ -12,6 +12,7 @@ import '../../features/subscription/data/subscription_access_provider.dart';
 import '../../features/subscription/domain/shop_license.dart';
 import '../router/app_router.dart';
 import '../../core/sync/bill_sync_service.dart';
+import '../../core/database/database_provider.dart';
 import '../../core/sync/sync_status_provider.dart';
 import '../../features/backup/data/local_backup_service.dart';
 
@@ -40,6 +41,9 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(licenseLifecycleProvider, (previous, next) {
+      if (next?.canWrite == false) _cancelScheduledSync();
+    });
     ref.listenManual(syncActivityProvider, (previous, next) {
       if (previous?.running == next.running) return;
       if (next.running) {
@@ -119,7 +123,9 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   }
 
   void _scheduleSync() {
-    if (!mounted || !_foreground || !_connected) return;
+    if (!mounted || !_foreground || !_connected ||
+        ref.read(licenseLifecycleProvider)?.canWrite == false ||
+        ref.read(licenseLifecycleProvider)?.license?.connectivityMode == ConnectivityMode.offlineOnly) return;
     _cancelScheduledSync();
     final next = DateTime.now().add(autoSyncInterval);
     _syncTimer = Timer(autoSyncInterval, () {
@@ -132,6 +138,7 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   Future<void> _sync() async {
     if (_syncing || !mounted || !_foreground || !_connected ||
         ref.read(syncActivityProvider).running || _syncTimer != null ||
+        ref.read(licenseLifecycleProvider)?.canWrite == false ||
         ref.read(licenseLifecycleProvider)?.license?.connectivityMode ==
             ConnectivityMode.offlineOnly) {
       return;
@@ -178,6 +185,19 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
               deviceId: details.deviceId,
             );
       if (!mounted) return;
+      final license = result?.license;
+      if (details != null && result?.canWrite == true && license != null) {
+        try {
+          await ref.read(databaseProvider).applyVerifiedShopMode(
+            shopId: details.shopId,
+            deviceId: details.deviceId,
+            authUserId: details.authUserId,
+            mode: license.connectivityMode == ConnectivityMode.offlineOnly
+                ? 'offline_only' : 'online_offline',
+          );
+        } catch (_) {}
+      }
+      if (!mounted) return;
       _publish(result);
       if (_foreground && result?.license?.connectivityMode == ConnectivityMode.offlineOnly) {
         unawaited(_autoBackup());
@@ -200,9 +220,19 @@ class _RenewalLifecycleState extends ConsumerState<RenewalLifecycle>
   void _publish(LicenseVerification? result) {
     final previous = ref.read(licenseLifecycleProvider);
     ref.read(licenseLifecycleProvider.notifier).update(result);
-    if (previous?.status != result?.status ||
-        previous?.license?.revision != result?.license?.revision) {
+    final oldMode = previous?.license?.connectivityMode;
+    final mode = result?.license?.connectivityMode;
+    if (result?.canWrite == false || mode == ConnectivityMode.offlineOnly) {
+      _cancelScheduledSync();
+    }
+    if (previous?.status != result?.status || oldMode != mode) {
       ref.read(appRouterProvider).refresh();
+    }
+    if (mode == ConnectivityMode.onlineOffline &&
+        oldMode == ConnectivityMode.offlineOnly && result?.canWrite == true &&
+        _foreground && _connected) {
+      _cancelScheduledSync();
+      unawaited(_sync());
     }
   }
 

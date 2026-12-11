@@ -10,6 +10,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_provider.dart';
 import 'sync_status_provider.dart';
 import 'sync_pull_protection.dart';
+import 'offline_sync_recovery.dart';
+import '../../features/backup/data/local_backup_service.dart';
 import '../utils/money.dart';
 import '../../features/khata/data/customer_due_query.dart';
 import '../../features/reports/data/lite_reports_repository.dart';
@@ -48,8 +50,12 @@ final billSyncServiceProvider = Provider<BillSyncService>(
     ref.watch(shopSetupProvider),
     () => ref.read(installationIdProvider.future),
     ref.watch(subscriptionAccessProvider),
+    hasRestoredBackup: ref.watch(localBackupProvider).hasRestoredBackup,
     onDataChanged: () {
       if (ref.mounted) ref.read(syncDataRevisionProvider.notifier).advance();
+    },
+    onFailureChanged: (failed) {
+      if (ref.mounted) ref.read(syncFailureProvider.notifier).update(failed);
     },
     onActivityChanged: (running) {
       if (!ref.mounted) return;
@@ -75,14 +81,18 @@ class BillSyncService {
     this._access, {
     this.onDataChanged,
     this.onActivityChanged,
+    this.onFailureChanged,
+    this.hasRestoredBackup,
   });
   final AppDatabase _db;
   final SupabaseClient _supabase;
   final ShopSetupService _setup;
   final Future<String> Function() _installationId;
   final SubscriptionAccessController _access;
+  final Future<bool> Function(ActivationDetails)? hasRestoredBackup;
   final void Function()? onDataChanged;
   final void Function(bool running)? onActivityChanged;
+  final void Function(bool failed)? onFailureChanged;
   Future<int>? _inFlight;
 
   static const _sales = {
@@ -417,13 +427,22 @@ class BillSyncService {
     }
     final current = _inFlight;
     if (current != null) return current;
-    final future = _sync(limit, manual: manual).whenComplete(() {
+    final future = _runSync(limit, manual: manual).whenComplete(() {
       _inFlight = null;
       onActivityChanged?.call(false);
     });
     _inFlight = future;
     onActivityChanged?.call(true);
     return future;
+  }
+
+  Future<int> _runSync(int limit, {required bool manual}) async {
+    try {
+      return await _sync(limit, manual: manual);
+    } catch (_) {
+      onFailureChanged?.call(true);
+      rethrow;
+    }
   }
 
   Future<int> _sync(int limit, {required bool manual}) async {
@@ -444,12 +463,38 @@ class BillSyncService {
     if (existing != null && existing.read<String>('id') != d.shopId) {
       throw StateError('Shop mismatch');
     }
+    if (existing != null) {
+      await _db.applyVerifiedShopMode(
+        shopId: d.shopId,
+        deviceId: d.deviceId,
+        authUserId: d.authUserId,
+        mode: 'online_offline',
+      );
+      final local = await _db.customSelect(
+        'SELECT connectivity_mode FROM shops WHERE id=?',
+        variables: [Variable(d.shopId)],
+      ).getSingle();
+      if (local.read<String>('connectivity_mode') != 'online_offline') {
+        throw const SyncAccessFailure();
+      }
+    }
+    try {
+      final restored = await hasRestoredBackup?.call(d) ?? false;
+      final ready = await OfflineSyncRecovery(_db, _supabase)
+          .prepare(d, installation, restoredBackup: restored);
+      if (!ready) return 0;
+    } on AuthException {
+      throw const SyncAccessFailure();
+    } on PostgrestException catch (error) {
+      if (error.code == '42501' || error.code == 'PGRST301') {
+        throw const SyncAccessFailure();
+      }
+      rethrow;
+    }
     var uploaded = 0;
-    var after = 0;
     for (var i = 0; i < limit; i++) {
-      final row = await _nextUpload(d.shopId, after, manual: manual);
+      final row = await _nextUpload(d.shopId, manual: manual);
       if (row == null) break;
-      after = row.read<int>('queue_order');
       final id = row.read<String>('id');
       final raw = row.read<String>('payload');
       final type = row.read<String>('operation_type');
@@ -508,11 +553,21 @@ class BillSyncService {
             result['entity_id'] != entity) {
           throw StateError('Unexpected sync response');
         }
-        uploaded += await _db.customUpdate(
+        final synced = await _db.transaction(() async {
+          final changed = await _db.customUpdate(
           "UPDATE sync_outbox SET status='synced',last_error=NULL,next_retry_at=NULL "
           "WHERE shop_id=? AND id=? AND status='processing' AND attempt_count=?",
           variables: [Variable(d.shopId), Variable(id), Variable(attempts)],
         );
+          if (changed == 1) {
+            await _db.customStatement(
+              "UPDATE sync_conflicts SET status='resolved',resolved_at=? WHERE shop_id=? AND operation_id=? AND status='pending'",
+              [DateTime.now().toUtc().toIso8601String(), d.shopId, id],
+            );
+          }
+          return changed;
+        });
+        uploaded += synced;
       } catch (error) {
         final String reason;
         if (error is PostgrestException) {
@@ -667,6 +722,7 @@ class BillSyncService {
           return true;
         });
         dataChanged = dataChanged || (applied && next > cursor);
+        if (applied && !hasMore) onFailureChanged?.call(false);
         if (!applied || !hasMore) break;
       }
     } on AuthException {
@@ -683,12 +739,11 @@ class BillSyncService {
   }
 
   Future<QueryRow?> _nextUpload(
-    String shopId,
-    int after, {
+    String shopId, {
     required bool manual,
   }) => _db.customSelect(
     r'''WITH pending AS (
-      SELECT o.rowid AS queue_order,o.id,o.status,o.next_retry_at,
+      SELECT row_number() OVER (ORDER BY o.created_at,o.rowid) AS queue_order,o.id,o.status,o.next_retry_at,
         o.operation_type,o.entity_id,o.attempt_count,
         b.id AS bill_id,
         coalesce(b.customer_id,cp.customer_id,cd.customer_id,c.id) AS customer_id,
@@ -755,11 +810,11 @@ class BillSyncService {
     )
     SELECT p.queue_order,p.id,p.status,p.next_retry_at,p.operation_type,p.entity_id,
       p.attempt_count,o.payload
-    FROM pending p JOIN sync_outbox o ON o.rowid=p.queue_order
-    WHERE p.queue_order>?2 AND p.status<>'conflict'
+    FROM pending p JOIN sync_outbox o ON o.id=p.id
+    WHERE p.status<>'conflict'
       AND (p.next_retry_at IS NULL OR julianday(p.next_retry_at) IS NULL
-        OR julianday(p.next_retry_at)<=julianday(?3)
-        OR (?4=1 AND p.status='failed'))
+        OR julianday(p.next_retry_at)<=julianday(?2)
+        OR (?3=1 AND p.status='failed'))
       AND NOT EXISTS (
         SELECT 1 FROM pending earlier WHERE earlier.queue_order<p.queue_order
           AND (
@@ -784,7 +839,6 @@ class BillSyncService {
     ORDER BY p.queue_order LIMIT 1''',
     variables: [
       Variable(shopId),
-      Variable(after),
       Variable(DateTime.now().toUtc().toIso8601String()),
       Variable(manual ? 1 : 0),
     ],
@@ -811,7 +865,7 @@ class BillSyncService {
     );
     if (updated != 1) return;
     await _db.customStatement(
-      'INSERT INTO sync_conflicts(id,shop_id,operation_id,local_payload,server_payload,reason,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
+      'INSERT INTO sync_conflicts(id,shop_id,operation_id,local_payload,server_payload,reason,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET server_payload=excluded.server_payload,reason=excluded.reason,status=\'pending\',resolved_at=NULL',
       [
         id,
         shopId,
@@ -974,7 +1028,8 @@ class BillSyncService {
     if (values[key] is! String) throw StateError('Missing row identity');
     final keys = values.keys.toList();
     final updates = keys
-        .where((k) => k != key && k != 'shop_id')
+        .where((k) => k != key && k != 'shop_id' &&
+            !(table == 'shops' && k == 'connectivity_mode'))
         .map((k) => '$k=excluded.$k')
         .join(',');
     final guard =

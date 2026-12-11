@@ -28,7 +28,23 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      await customStatement('CREATE INDEX IF NOT EXISTS lite_outbox_operation ON sync_outbox(shop_id,operation_type,entity_id,created_at)');
+      await customStatement('CREATE INDEX IF NOT EXISTS lite_audit_device ON audit_history(shop_id,device_id,entity_type,entity_id,created_at)');
     },
+  );
+
+  Future<void> applyVerifiedShopMode({
+    required String shopId,
+    required String deviceId,
+    required String authUserId,
+    required String mode,
+  }) => customStatement(
+    '''UPDATE shops SET connectivity_mode=?
+       WHERE id=? AND connectivity_mode<>?
+         AND EXISTS (SELECT 1 FROM shop_devices d
+           WHERE d.shop_id=shops.id AND d.id=? AND d.auth_user_id=?
+             AND d.status='active')''',
+    [mode, shopId, mode, deviceId, authUserId],
   );
 
   Future<void> _createDeferredGroups() => customStatement(

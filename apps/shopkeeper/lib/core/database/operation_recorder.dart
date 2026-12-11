@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../features/activation/data/activation_storage.dart';
 import 'app_database.dart';
@@ -10,7 +9,22 @@ class OperationRecorder {
   OperationRecorder(this.db);
 
   final AppDatabase db;
-  static const _uuid = Uuid();
+
+  static Future<void> recordOffline(
+    AppDatabase db,
+    String shopId,
+    String deviceId,
+    String operationId,
+    String type,
+    String entity,
+    String payload,
+    String timestamp,
+  ) => db.customStatement(
+    '''INSERT INTO audit_history
+    (id,shop_id,device_id,entity_type,entity_id,action,after_data,reason,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)''',
+    [operationId,shopId,deviceId,type,entity,type,payload,'offline_sync_journal',timestamp,timestamp],
+  );
 
   Future<void> record(
     ActivationDetails d,
@@ -29,7 +43,7 @@ class OperationRecorder {
       (id,shop_id,device_id,entity_type,entity_id,action,before_data,after_data,reason,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
       [
-        _uuid.v4(),
+        op,
         d.shopId,
         d.deviceId,
         type,

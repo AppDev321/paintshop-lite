@@ -46,6 +46,25 @@ class DeviceRepository {
     );
   }
 
+  Future<void> convertOffline(
+    String shopId,
+    String status,
+    String? keepDevice,
+    List<String> expectedDevices,
+    bool syncConfirmed,
+  ) async {
+    await client.rpc(
+      'admin_convert_shop_offline',
+      params: {
+        'p_shop': shopId,
+        'p_status': status,
+        'p_keep_device': keepDevice,
+        'p_expected_devices': expectedDevices,
+        'p_sync_confirmed': syncConfirmed,
+      },
+    );
+  }
+
   Future<String> activationCode(String shopId) async {
     final result = await client.rpc(
       'admin_create_activation_code',

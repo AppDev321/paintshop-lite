@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/database/operation_recorder.dart';
 import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/shop_setup_service.dart';
 import '../../khata/data/customer_due_query.dart';
@@ -329,7 +330,7 @@ class LiteBillingRepository {
         'UPDATE local_device_state SET next_bill_sequence=? WHERE device_id=?',
         [sequence + 1, device],
       );
-      if (actor.read<String>('connectivity_mode') == 'online_offline') {
+      {
         final payload = await compute(_encodeBillPayload, <String, Object?>{
           'bill': bill,
           'items': items,
@@ -337,14 +338,21 @@ class LiteBillingRepository {
           'recoveries': recovery,
           'commissions': earned,
         });
-        await _insert('sync_outbox', {
-          'id': _uuid.v4(),
+        final operationId = _uuid.v4();
+        if (actor.read<String>('connectivity_mode') != 'online_offline') {
+          await OperationRecorder.recordOffline(
+            _db, shop, device, operationId, 'confirm_bill', billId, payload, timestamp,
+          );
+        } else {
+          await _insert('sync_outbox', {
+          'id': operationId,
           'shop_id': shop,
           'operation_type': 'confirm_bill',
           'entity_id': billId,
           'payload': payload,
           'created_at': timestamp,
-        });
+          });
+        }
       }
       return BillSummary(
         id: billId,
@@ -1133,7 +1141,7 @@ class LiteBillingRepository {
         'created_at': now,
         'updated_at': now,
       });
-      if (shop.read<String>('connectivity_mode') == 'online_offline') {
+      {
         final payload = await compute(_encodeBillPayload, <String, Object?>{
           'bill_id': id,
           'expected_version': version,
@@ -1149,14 +1157,21 @@ class LiteBillingRepository {
             'Bill correction ki tafseel bohat zyada hai.',
           );
         }
-        await _insert('sync_outbox', {
-          'id': _uuid.v4(),
+        final operationId = _uuid.v4();
+        if (shop.read<String>('connectivity_mode') != 'online_offline') {
+          await OperationRecorder.recordOffline(
+            _db, d.shopId, d.deviceId, operationId, action, id, payload, now,
+          );
+        } else {
+          await _insert('sync_outbox', {
+          'id': operationId,
           'shop_id': d.shopId,
           'operation_type': action,
           'entity_id': id,
           'created_at': now,
           'payload': payload,
-        });
+          });
+        }
       }
     });
   }

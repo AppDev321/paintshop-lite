@@ -72,6 +72,9 @@ class LocalBackupService {
   String _dailyKey(ActivationDetails d) => 'paintshop_lite.daily_backup.v1.${d.shopId}.${d.deviceId}';
   String _restoredKey(ActivationDetails d) => 'paintshop_lite.restored_backup.v1.${d.shopId}.${d.deviceId}';
 
+  Future<bool> hasRestoredBackup(ActivationDetails d) async =>
+      await _storage.read(key: _restoredKey(d)) != null;
+
   Future<(ActivationDetails, ShopLicense)> _identity({required bool restore}) async {
     final d = await _setup.details();
     final access = await _access.check(shopId: d.shopId, deviceId: d.deviceId);

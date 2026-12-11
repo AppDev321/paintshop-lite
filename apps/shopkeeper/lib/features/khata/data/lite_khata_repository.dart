@@ -1,9 +1,8 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart' show AppDatabase;
+import '../../../core/database/operation_recorder.dart';
 import '../../../core/widgets/history_day_summary.dart';
 import '../../activation/data/activation_storage.dart';
 import '../../activation/data/shop_setup_service.dart';
@@ -81,7 +80,7 @@ class LiteKhataRepository {
     await _guard.requireWrite(shopId:d.shopId);
     final now=DateTime.now().toUtc().toIso8601String();
     return _db.transaction(() async {
-      final online=await _online(d);
+      await _online(d);
       final key=id??_uuid.v4();
       final duplicate=await _db.customSelect(
         'SELECT id FROM customers WHERE shop_id=? AND id<>? AND phone IN (?,?) LIMIT 1',
@@ -106,7 +105,7 @@ class LiteKhataRepository {
           [name,phone,now,version,d.shopId,id]);
       }
       row['version']=version;
-      if(online) await _enqueue(d,id==null?'create_customer':'edit_customer',key,row,now);
+      await _enqueue(d,id==null?'create_customer':'edit_customer',key,row,now);
       return key;
     });
   }
@@ -125,7 +124,7 @@ class LiteKhataRepository {
     final now=time.toIso8601String();
     final date=time.add(const Duration(hours:5)).toIso8601String().substring(0,10);
     await _db.transaction(() async {
-      final online=await _online(d);
+      await _online(d);
       final customer=await _db.customSelect(
         'SELECT id FROM customers WHERE shop_id=? AND id=? AND is_active=1',
         variables:[Variable(d.shopId),Variable(customerId)],
@@ -143,7 +142,7 @@ class LiteKhataRepository {
       };
       final table=method==null?'customer_previous_dues':'customer_payments';
       await _insert(table,row);
-      if(online) await _enqueue(d,method==null?'add_previous_due':'recover_customer',id,row,now);
+      await _enqueue(d,method==null?'add_previous_due':'recover_customer',id,row,now);
     });
   }
 
@@ -231,7 +230,7 @@ class LiteKhataRepository {
     await _guard.requireWrite(shopId: d.shopId);
     final now = DateTime.now().toUtc().toIso8601String();
     return _db.transaction(() async {
-      final online = await _online(d);
+      await _online(d);
       final key = id ?? _uuid.v4();
       final duplicate = await _db.customSelect(
         '''SELECT id FROM painters WHERE shop_id=? AND id<>?
@@ -263,7 +262,7 @@ class LiteKhataRepository {
         );
         row['version'] = version;
       }
-      if (online) await _enqueue(d,id==null?'create_painter':'edit_painter',key,row,now);
+      await _enqueue(d,id==null?'create_painter':'edit_painter',key,row,now);
       return key;
     });
   }
@@ -278,7 +277,7 @@ class LiteKhataRepository {
     final now = time.toIso8601String();
     final date = time.add(const Duration(hours:5)).toIso8601String().substring(0,10);
     await _db.transaction(() async {
-      final online = await _online(d);
+      await _online(d);
       final painter = await _loadPainter(d.shopId,id);
       if (payment.amount > painter.remaining) {
         throw StateError('Payment baqi commission se zyada nahi ho sakti.');
@@ -291,7 +290,7 @@ class LiteKhataRepository {
         'created_at':now,'updated_at':now,
       };
       await _insert('painter_payments',row);
-      if (online) await _enqueue(d,'pay_painter',paymentId,row,now);
+      await _enqueue(d,'pay_painter',paymentId,row,now);
     });
   }
 
@@ -379,8 +378,7 @@ class LiteKhataRepository {
   }
 
   Future<void> _enqueue(ActivationDetails d,String type,String id,Map<String,Object?> row,String now) =>
-      _insert('sync_outbox',{'id':_uuid.v4(),'shop_id':d.shopId,'operation_type':type,
-        'entity_id':id,'payload':jsonEncode(row),'created_at':now});
+      OperationRecorder(_db).record(d,now,_uuid.v4(),type,id,row);
 
   Future<void> _insert(String table,Map<String,Object?> row) =>
       _db.customStatement('INSERT INTO $table (${row.keys.join(',')}) VALUES (${List.filled(row.length,'?').join(',')})',row.values.toList());
